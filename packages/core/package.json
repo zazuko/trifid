@@ -63,7 +63,7 @@
     "@fastify/cors": "^11.4.3",
     "@fastify/formbody": "^9.0.2",
     "@fastify/otel": "^1.0.2",
-    "@fastify/static": "^10.1.12",
+    "@fastify/static": "^11.0.0",
     "@fontsource/playfair-display": "^5.3.1",
     "@fontsource/roboto": "^5.3.1",
     "@opentelemetry/api": "^1.10.0",

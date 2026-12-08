@@ -82,4 +82,38 @@ describe('redirect plugin', () => {
 
     strictEqual(response.status, 404);
   });
+
+  it('should not serve dotfiles by default', async () => {
+    const trifidInstance = await createTrifidInstance(
+      { directory: `${currentDir}/../support/` },
+      [],
+    );
+    const trifidListener = await trifidInstance.start();
+    const pluginUrl = `${getListenerURL(trifidListener)}/.well-known/hidden.txt`;
+    const response = await fetch(pluginUrl);
+    await trifidListener.close();
+
+    strictEqual(response.status, 404);
+  });
+
+  it('should serve dotfiles if allowed', async () => {
+    const trifidInstance = await createTrifidInstance(
+      { directory: `${currentDir}/../support/`, dotfiles: 'allow' },
+      [],
+    );
+    const trifidListener = await trifidInstance.start();
+    const pluginUrl = `${getListenerURL(trifidListener)}/.well-known/hidden.txt`;
+    const response = await fetch(pluginUrl);
+    const responseText = await response.text();
+    await trifidListener.close();
+
+    strictEqual(response.status, 200);
+    strictEqual(responseText.trim(), 'some hidden text');
+  });
+
+  it('should throw if the dotfiles parameter is not supported', async () => {
+    return assertRejection(
+      createTrifidInstance({ directory: `${currentDir}/../support/`, dotfiles: 'yes' }, []),
+    );
+  });
 });
