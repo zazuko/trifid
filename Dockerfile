@@ -1,5 +1,5 @@
 # Build stage: install dependencies
-FROM dhi.io/node:24-alpine3.24-dev AS build
+FROM dhi.io/node:26-alpine3.24-dev AS build
 WORKDIR /app
 
 # Copy everything, so that it uses local dependencies
@@ -10,7 +10,7 @@ RUN pnpm run build \
   && chmod +x /app/packages/trifid/dist/server.js
 
 # Runtime stage
-FROM dhi.io/node:24-alpine3.24 AS runtime
+FROM dhi.io/node:26-alpine3.24 AS runtime
 
 EXPOSE 8080
 
