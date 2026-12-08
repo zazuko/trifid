@@ -39,7 +39,7 @@
     "@zazuko/env": "^3.0.6",
     "jsonld": "^9.0.0",
     "sparql-http-client": "^3.1.0",
-    "through2": "^5.0.12"
+    "through2": "^5.0.13"
   },
   "devDependencies": {
     "@rdfjs/types": "^2.0.1",
