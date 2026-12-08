@@ -1,5 +1,15 @@
 # @zazuko/trifid-plugin-ckan
 
+## 5.0.2
+
+### Patch Changes
+
+- 88ad169: Upgrade dependencies:
+  
+  - `trifid-core`: `@fastify/compress` to 9.3.1, `@fontsource/playfair-display` and `@fontsource/roboto` to 5.3.1
+  - `@zazuko/trifid-plugin-ckan`: `xmlbuilder2` to 4.1.0
+  - `@zazuko/trifid-plugin-iiif`: `through2` to 5.0.13
+
 ## 5.0.1
 
 ### Patch Changes

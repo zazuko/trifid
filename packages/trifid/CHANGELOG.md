@@ -1,5 +1,24 @@
 # trifid
 
+## 6.2.0
+
+### Minor Changes
+
+- 2919ef9: Upgrade container base image to Node 26.
+
+### Patch Changes
+
+- Updated dependencies [a7b8f43]
+- Updated dependencies [7407730]
+- Updated dependencies [7407730]
+- Updated dependencies [5842852]
+- Updated dependencies [88ad169]
+  - @zazuko/trifid-entity-renderer@2.1.1
+  - trifid-core@6.2.0
+  - trifid-plugin-graph-explorer@3.3.1
+  - trifid-plugin-spex@4.1.1
+  - trifid-plugin-yasgui@4.2.1
+
 ## 6.1.0
 
 ### Minor Changes

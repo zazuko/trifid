@@ -1,5 +1,13 @@
 # trifid-plugin-spex
 
+## 4.1.1
+
+### Patch Changes
+
+- 7407730: Upgrade `@fastify/static` to v11.
+  
+  The bundled assets do not contain any dotfile, so they are served as before.
+
 ## 4.1.0
 
 ### Minor Changes

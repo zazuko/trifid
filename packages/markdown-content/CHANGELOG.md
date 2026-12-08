@@ -1,5 +1,13 @@
 # @zazuko/trifid-markdown-content
 
+## 3.0.2
+
+### Patch Changes
+
+- 79c1e15: Upgrade `hast-util-select` to v7.
+  
+  Selectors configured in `classes` that use a namespace (`svg|a`) or a column combinator (`col || td`) are now rejected with an error, instead of silently matching nothing.
+
 ## 3.0.1
 
 ### Patch Changes
