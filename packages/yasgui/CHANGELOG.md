@@ -1,5 +1,13 @@
 # trifid-plugin-yasgui
 
+## 4.2.1
+
+### Patch Changes
+
+- 7407730: Upgrade `@fastify/static` to v11.
+  
+  The bundled assets do not contain any dotfile, so they are served as before.
+
 ## 4.2.0
 
 ### Minor Changes

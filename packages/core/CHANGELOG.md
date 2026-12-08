@@ -1,5 +1,36 @@
 # trifid-core
 
+## 6.2.0
+
+### Minor Changes
+
+- 7407730: Upgrade `@fastify/static` to v11, and stop serving dotfiles from the `static` plugin by default.
+  
+  Files and directories whose name starts with a dot (`.env`, `.git`, `.well-known`, …) in the configured `directory` now return a 404, so that sensitive files left in it are not exposed.
+  
+  The new `dotfiles` option (`ignore` by default, `allow` or `deny`) restores the previous behavior, for example to serve `/.well-known/security.txt`:
+  
+  ```yaml
+  plugins:
+    static:
+      module: trifid-core/plugins/static.js
+      paths: /
+      config:
+        directory: file:public
+        dotfiles: allow
+  ```
+
+### Patch Changes
+
+- 5842852: Upgrade the OpenTelemetry SDK packages (`@opentelemetry/sdk-node` and the OTLP exporters to 0.302.0, `@opentelemetry/resources` and `@opentelemetry/sdk-metrics` to 3.1.2, `@opentelemetry/auto-instrumentations-node` to 0.84.1) and `@fastify/otel` to 1.0.2.
+  
+  The exported traces and metrics are unchanged.
+- 88ad169: Upgrade dependencies:
+  
+  - `trifid-core`: `@fastify/compress` to 9.3.1, `@fontsource/playfair-display` and `@fontsource/roboto` to 5.3.1
+  - `@zazuko/trifid-plugin-ckan`: `xmlbuilder2` to 4.1.0
+  - `@zazuko/trifid-plugin-iiif`: `through2` to 5.0.13
+
 ## 6.1.0
 
 ### Minor Changes
