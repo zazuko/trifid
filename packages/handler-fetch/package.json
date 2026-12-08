@@ -48,7 +48,7 @@
     "uuid": "^14.0.3"
   },
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "c8": "^12.0.0",
     "fastify": "^5.12.8",
     "rimraf": "^6.1.4",

@@ -22,7 +22,7 @@
     "clean": "rimraf *.tgz dist/ coverage/"
   },
   "dependencies": {
-    "@fastify/static": "^10.1.12",
+    "@fastify/static": "^11.0.0",
     "@zazuko/spex": "^0.2.2",
     "import-meta-resolve": "^4.2.0"
   },
@@ -40,7 +40,7 @@
     "CHANGELOG.md"
   ],
   "devDependencies": {
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "c8": "^12.0.0",
     "fastify": "^5.12.8",
     "rimraf": "^6.1.4",
