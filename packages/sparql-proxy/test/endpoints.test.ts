@@ -1,0 +1,310 @@
+import { createServer } from 'node:http';
+import { describe, it, before, after, afterEach } from 'node:test';
+import { equal, ok, match, doesNotMatch } from 'node:assert';
+import trifidCore, { assertRejection, getListenerURL } from 'trifid-core';
+import sparqlProxy from '../index.ts';
+
+import type { AddressInfo } from 'node:net';
+import type { IncomingHttpHeaders, Server } from 'node:http';
+import type { FastifyInstance } from 'fastify';
+import type { ConfigRecord } from 'trifid-core';
+
+interface ReceivedRequest {
+  headers: IncomingHttpHeaders;
+  query: string;
+}
+
+interface FakeEndpoint {
+  url: string;
+  requests: ReceivedRequest[];
+  server: Server;
+}
+
+/**
+ * Start a fake SPARQL endpoint that answers every query with its own name,
+ * and records the requests it receives.
+ *
+ * @param name Name returned in the body of every response.
+ * @returns The fake endpoint.
+ */
+const startFakeEndpoint = async (name: string): Promise<FakeEndpoint> => {
+  const requests: ReceivedRequest[] = [];
+  const server = createServer((req, res) => {
+    let body = '';
+    req.on('data', (chunk) => (body += chunk));
+    req.on('end', () => {
+      requests.push({
+        headers: req.headers,
+        query: new URLSearchParams(body).get('query') || '',
+      });
+      res.writeHead(200, { 'content-type': 'text/plain' });
+      res.end(name);
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address() as AddressInfo;
+  return { url: `http://127.0.0.1:${port}/sparql`, requests, server };
+};
+
+describe('sparql-proxy with multiple endpoints', () => {
+  let trifidListener: FastifyInstance | undefined;
+  let defaultEndpoint: FakeEndpoint;
+  let otherEndpoint: FakeEndpoint;
+
+  const startTrifid = async (config: ConfigRecord) => {
+    const server = await trifidCore(
+      {
+        server: {
+          listener: {
+            port: 0,
+          },
+          logLevel: 'warn',
+        },
+      },
+      {
+        sparqlProxy: {
+          module: sparqlProxy,
+          config: {
+            serviceDescriptionWorkerUrl: new URL('./support/workerDouble.js', import.meta.url),
+            serviceDescriptionTimeout: 1000,
+            ...config,
+          },
+        },
+      },
+    );
+
+    trifidListener = await server.start();
+    return getListenerURL(trifidListener);
+  };
+
+  const startWithEndpoints = async (config: ConfigRecord = {}) => {
+    return await startTrifid({
+      endpoints: {
+        default: { url: defaultEndpoint.url },
+        other: { url: otherEndpoint.url },
+      },
+      ...config,
+    });
+  };
+
+  const query = async (url: string, params: Record<string, string> = {}, cookie?: string) => {
+    const search = new URLSearchParams({ query: 'ASK {}', ...params });
+    return await fetch(`${url}/query?${search}`, {
+      headers: cookie ? { cookie } : {},
+    });
+  };
+
+  before(async () => {
+    defaultEndpoint = await startFakeEndpoint('default');
+    otherEndpoint = await startFakeEndpoint('other');
+  });
+
+  after(async () => {
+    defaultEndpoint.server.close();
+    otherEndpoint.server.close();
+  });
+
+  afterEach(async () => {
+    await trifidListener?.close();
+    trifidListener = undefined;
+    defaultEndpoint.requests.length = 0;
+    otherEndpoint.requests.length = 0;
+  });
+
+  describe('configuration', () => {
+    it('should start with the default endpoint only defined in `endpoints`', async () => {
+      const url = await startWithEndpoints();
+
+      const response = await query(url);
+
+      equal(response.status, 200);
+      equal(await response.text(), 'default');
+    });
+
+    it('should use `endpoints.default.url` over `endpointUrl`', async () => {
+      const url = await startWithEndpoints({ endpointUrl: 'http://example.com/unused' });
+
+      const response = await query(url);
+
+      equal(await response.text(), 'default');
+    });
+
+    it('should keep `endpointUrl` if `endpoints.default.url` is not an absolute URL', async () => {
+      const url = await startTrifid({
+        endpointUrl: defaultEndpoint.url,
+        endpoints: {
+          default: { url: '/query' },
+          other: { url: otherEndpoint.url },
+        },
+      });
+
+      const response = await query(url);
+
+      equal(await response.text(), 'default');
+    });
+
+    it('should throw if there is no default endpoint', async () => {
+      return assertRejection(
+        startTrifid({
+          endpoints: {
+            other: { url: otherEndpoint.url },
+          },
+        }),
+      );
+    });
+
+    it('should throw if the default endpoint has no URL', async () => {
+      return assertRejection(
+        startTrifid({
+          endpoints: {
+            default: {},
+            other: { url: otherEndpoint.url },
+          },
+        }),
+      );
+    });
+
+    it('should throw if another endpoint has no URL', async () => {
+      return assertRejection(
+        startTrifid({
+          endpoints: {
+            default: { url: defaultEndpoint.url },
+            other: {},
+          },
+        }),
+      );
+    });
+  });
+
+  describe('endpoint selection', () => {
+    it('should use the default endpoint without any parameter or cookie', async () => {
+      const url = await startWithEndpoints();
+
+      const response = await query(url);
+
+      equal(await response.text(), 'default');
+      equal(response.headers.getSetCookie().length, 0);
+      equal(defaultEndpoint.requests.length, 1);
+      equal(otherEndpoint.requests.length, 0);
+    });
+
+    it('should use the endpoint from the `endpoint` query parameter and remember it in a cookie', async () => {
+      const url = await startWithEndpoints();
+
+      const response = await query(url, { endpoint: 'other' });
+
+      equal(await response.text(), 'other');
+      equal(defaultEndpoint.requests.length, 0);
+      equal(otherEndpoint.requests.length, 1);
+
+      const [cookie] = response.headers.getSetCookie();
+      match(cookie ?? '', /^endpointName=other;/);
+      match(cookie ?? '', /Path=\//);
+    });
+
+    it('should use the endpoint from the `endpointName` cookie', async () => {
+      const url = await startWithEndpoints();
+
+      const response = await query(url, {}, 'endpointName=other');
+
+      equal(await response.text(), 'other');
+      // The cookie already has the right value, so it is not set again
+      equal(response.headers.getSetCookie().length, 0);
+    });
+
+    it('should prefer the `endpoint` query parameter over the cookie', async () => {
+      const url = await startWithEndpoints();
+
+      const response = await query(url, { endpoint: 'default' }, 'endpointName=other');
+
+      equal(await response.text(), 'default');
+    });
+
+    it('should clear the cookie when switching back to the default endpoint', async () => {
+      const url = await startWithEndpoints();
+
+      const response = await query(url, { endpoint: 'default' }, 'endpointName=other');
+
+      const [cookie] = response.headers.getSetCookie();
+      match(cookie ?? '', /^endpointName=;/);
+    });
+
+    it('should ignore unsupported characters in the endpoint name', async () => {
+      const url = await startWithEndpoints();
+
+      const response = await query(url, { endpoint: 'ot<h>er' });
+
+      equal(await response.text(), 'other');
+    });
+
+    it('should return a 404 for an unknown endpoint', async () => {
+      const url = await startWithEndpoints();
+
+      const response = await query(url, { endpoint: 'unknown' });
+
+      equal(response.status, 404);
+      equal(defaultEndpoint.requests.length, 0);
+      equal(otherEndpoint.requests.length, 0);
+    });
+  });
+
+  describe('per-endpoint configuration', () => {
+    it('should send the credentials and headers of the selected endpoint', async () => {
+      const url = await startTrifid({
+        endpoints: {
+          default: {
+            url: defaultEndpoint.url,
+            username: 'admin1',
+            password: 'secret1',
+            headers: { 'X-Custom-Header': 'default-value' },
+          },
+          other: {
+            url: otherEndpoint.url,
+            username: 'admin2',
+            password: 'secret2',
+            headers: { 'X-Custom-Header': 'other-value' },
+          },
+        },
+      });
+
+      await query(url);
+      await query(url, { endpoint: 'other' });
+
+      const [defaultRequest] = defaultEndpoint.requests;
+      const [otherRequest] = otherEndpoint.requests;
+      ok(defaultRequest);
+      ok(otherRequest);
+      equal(
+        defaultRequest.headers.authorization,
+        `Basic ${Buffer.from('admin1:secret1').toString('base64')}`,
+      );
+      equal(defaultRequest.headers['x-custom-header'], 'default-value');
+      equal(
+        otherRequest.headers.authorization,
+        `Basic ${Buffer.from('admin2:secret2').toString('base64')}`,
+      );
+      equal(otherRequest.headers['x-custom-header'], 'other-value');
+    });
+
+    it('should apply the rewriting configuration of the selected endpoint', async () => {
+      const url = await startTrifid({
+        endpoints: {
+          default: { url: defaultEndpoint.url },
+          other: {
+            url: otherEndpoint.url,
+            datasetBaseUrl: 'http://example.org/',
+            rewrite: true,
+          },
+        },
+      });
+      const sparqlQuery = `DESCRIBE <${url}/thing>`;
+
+      await query(url, { query: sparqlQuery });
+      await query(url, { query: sparqlQuery, endpoint: 'other' });
+
+      equal(defaultEndpoint.requests[0]?.query, sparqlQuery);
+      equal(otherEndpoint.requests[0]?.query, 'DESCRIBE <http://example.org/thing>');
+      doesNotMatch(otherEndpoint.requests[0]?.query ?? '', /127\.0\.0\.1/);
+    });
+  });
+});
