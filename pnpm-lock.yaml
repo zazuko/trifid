@@ -47,6 +47,9 @@ importers:
       sparql-http-client:
         specifier: ^3.1.0
         version: 3.1.0
+      trifid-core:
+        specifier: workspace:^
+        version: link:../core
       xmlbuilder2:
         specifier: ^4.1.0
         version: 4.1.0
@@ -72,9 +75,6 @@ importers:
       rimraf:
         specifier: ^6.1.4
         version: 6.1.4
-      trifid-core:
-        specifier: workspace:^
-        version: link:../core
       trifid-handler-fetch:
         specifier: workspace:^
         version: link:../handler-fetch
@@ -278,6 +278,9 @@ importers:
       import-meta-resolve:
         specifier: ^4.2.0
         version: 4.2.0
+      trifid-core:
+        specifier: workspace:^
+        version: link:../core
     devDependencies:
       '@types/node':
         specifier: ^26.6.11
@@ -291,9 +294,6 @@ importers:
       rimraf:
         specifier: ^6.1.4
         version: 6.1.4
-      trifid-core:
-        specifier: workspace:^
-        version: link:../core
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -429,6 +429,9 @@ importers:
       remark-rehype:
         specifier: ^11.1.2
         version: 11.1.2
+      trifid-core:
+        specifier: workspace:^
+        version: link:../core
       unified:
         specifier: ^11.0.5
         version: 11.0.5
@@ -448,9 +451,6 @@ importers:
       rimraf:
         specifier: ^6.1.4
         version: 6.1.4
-      trifid-core:
-        specifier: workspace:^
-        version: link:../core
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -500,6 +500,9 @@ importers:
       import-meta-resolve:
         specifier: ^4.2.0
         version: 4.2.0
+      trifid-core:
+        specifier: workspace:^
+        version: link:../core
     devDependencies:
       '@types/node':
         specifier: ^26.6.11
@@ -513,9 +516,6 @@ importers:
       rimraf:
         specifier: ^6.1.4
         version: 6.1.4
-      trifid-core:
-        specifier: workspace:^
-        version: link:../core
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
@@ -571,6 +571,9 @@ importers:
       import-meta-resolve:
         specifier: ^4.2.0
         version: 4.2.0
+      trifid-core:
+        specifier: workspace:^
+        version: link:../core
     devDependencies:
       '@types/node':
         specifier: ^26.6.11
@@ -593,9 +596,6 @@ importers:
       rimraf:
         specifier: ^6.1.4
         version: 6.1.4
-      trifid-core:
-        specifier: workspace:^
-        version: link:../core
       typescript:
         specifier: ^7.0.2
         version: 7.0.2

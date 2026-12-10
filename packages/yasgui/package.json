@@ -47,7 +47,8 @@
   "dependencies": {
     "@fastify/static": "^11.0.0",
     "@zazuko/yasgui": "^4.6.2",
-    "import-meta-resolve": "^4.2.0"
+    "import-meta-resolve": "^4.2.0",
+    "trifid-core": "workspace:^"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
@@ -57,7 +58,6 @@
     "fastify": "^5.12.8",
     "leaflet": "^1.9.4",
     "rimraf": "^6.1.4",
-    "trifid-core": "workspace:^",
     "typescript": "^7.0.2"
   },
   "publishConfig": {
