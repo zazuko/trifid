@@ -1,6 +1,6 @@
 /* Import fonts */
-@import url('/static/core-fonts/roboto/index.css');
-@import url('/static/core-fonts/playfair-display/index.css');
+@import url('../core-fonts/roboto/index.css');
+@import url('../core-fonts/playfair-display/index.css');
 
 /* Design tokens */
 :root {
