@@ -49,15 +49,34 @@ port.postMessage({
   data: 'Created store',
 });
 
+/**
+ * Tell the parent that the store could not be initialized, and why.
+ *
+ * @param message Error message.
+ */
+const reportInitializationError = (message: string) => {
+  port.postMessage({
+    type: 'error',
+    data: message,
+  });
+  port.postMessage({
+    type: 'ready',
+    data: false,
+  });
+};
+
 // Handle configuration
 const handleConfig = async (config: WorkerConfig) => {
   const { graphName, unionDefaultGraph, url, contentType, baseIri } = config;
-  let graphNameIri: string | ReturnType<typeof oxigraph.defaultGraph> | undefined = graphName;
+  let toGraphName: ReturnType<typeof oxigraph.defaultGraph | typeof oxigraph.namedNode> | undefined;
   if (
     (typeof unionDefaultGraph === 'boolean' && unionDefaultGraph) ||
     unionDefaultGraph === 'true'
   ) {
-    graphNameIri = oxigraph.defaultGraph();
+    toGraphName = oxigraph.defaultGraph();
+  } else if (graphName) {
+    // Oxigraph expects a term, not a string
+    toGraphName = oxigraph.namedNode(graphName);
   }
 
   // Read data from file or URL
@@ -69,27 +88,25 @@ const handleConfig = async (config: WorkerConfig) => {
     if (error instanceof Error) {
       errorMessage = `Error loading data from ${url}: ${error.message}`;
     }
-    port.postMessage({
-      type: 'log',
-      data: errorMessage,
-    });
-    port.postMessage({
-      type: 'ready',
-      data: false,
-    });
+    reportInitializationError(errorMessage);
     return;
   }
   port.postMessage({
     type: 'log',
     data: `Loaded ${data.length} bytes of data from ${url}`,
   });
-  // Load the data into the store (the configured values are forwarded as-is,
-  // matching the original runtime behaviour)
-  store.load(data, {
-    format: contentType as string,
-    base_iri: baseIri,
-    to_graph_name: graphNameIri as never,
-  });
+  // Load the data into the store
+  try {
+    store.load(data, {
+      format: contentType as string,
+      base_iri: baseIri,
+      to_graph_name: toGraphName,
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    reportInitializationError(`Error loading data from ${url} into the store: ${reason}`);
+    return;
+  }
   port.postMessage({
     type: 'log',
     data: 'Loaded data into store',

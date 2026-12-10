@@ -1,4 +1,4 @@
-import { strictEqual } from 'node:assert';
+import { ok, strictEqual } from 'node:assert';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
@@ -158,5 +158,93 @@ describe('trifid-handler-fetch', () => {
     }
 
     strictEqual(errored, false);
+  });
+
+  describe('named graph', () => {
+    /**
+     * Start an instance with the given configuration, and run an ASK query.
+     *
+     * @param config Configuration of the plugin.
+     * @param query The ASK query.
+     * @returns The boolean result of the query.
+     */
+    const ask = async (config: ConfigRecord, query: string): Promise<boolean> => {
+      const trifidInstance = await createTrifidInstance(config);
+      const trifidListener = await trifidInstance.start();
+      try {
+        const pluginUrl = `${getListenerURL(trifidListener)}/query?query=${encodeURIComponent(query)}`;
+        const response = await fetch(pluginUrl);
+        const jsonResponse = await response.json();
+        return jsonResponse.boolean;
+      } finally {
+        await trifidListener.close();
+      }
+    };
+
+    const graphConfig = {
+      url: join(currentDir, 'support', 'data.ttl'),
+      contentType: 'text/turtle',
+      baseIri: 'http://example.com/',
+      graphName: 'http://example.com/graph',
+    };
+
+    it('should load the data into the configured named graph', async () => {
+      const result = await ask(
+        graphConfig,
+        'ASK { GRAPH <http://example.com/graph> { ?s ?p ?o } }',
+      );
+      strictEqual(result, true);
+    });
+
+    it('should not load the data into another named graph', async () => {
+      const result = await ask(
+        graphConfig,
+        'ASK { GRAPH <http://example.com/other> { ?s ?p ?o } }',
+      );
+      strictEqual(result, false);
+    });
+
+    it('should ignore the named graph with `unionDefaultGraph`', async () => {
+      const result = await ask(
+        { ...graphConfig, unionDefaultGraph: true },
+        'ASK { GRAPH <http://example.com/graph> { ?s ?p ?o } }',
+      );
+      strictEqual(result, false);
+    });
+  });
+
+  describe('loading errors', () => {
+    /**
+     * Assert that starting an instance with this configuration fails quickly.
+     *
+     * @param config Configuration of the plugin.
+     */
+    const assertFailsQuickly = async (config: ConfigRecord) => {
+      const start = performance.now();
+      await assertRejection(
+        (async () => {
+          const trifidInstance = await createTrifidInstance(config);
+          const trifidListener = await trifidInstance.start();
+          await trifidListener.close();
+        })(),
+      );
+      // The worker gives up after 30 seconds if it is never told that loading failed
+      ok(performance.now() - start < 10000, 'startup should not wait for the timeout');
+    };
+
+    it('should fail quickly if the data cannot be parsed', async () => {
+      await assertFailsQuickly({
+        url: join(currentDir, 'support', 'data.ttl'),
+        contentType: 'application/n-triples',
+        baseIri: 'http://example.com/',
+      });
+    });
+
+    it('should fail quickly if the file does not exist', async () => {
+      await assertFailsQuickly({
+        url: join(currentDir, 'support', 'does-not-exist.ttl'),
+        contentType: 'text/turtle',
+      });
+    });
   });
 });
