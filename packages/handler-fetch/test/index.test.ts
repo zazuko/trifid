@@ -1,4 +1,4 @@
-import { strictEqual } from 'node:assert';
+import { ok, strictEqual } from 'node:assert';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
@@ -210,6 +210,41 @@ describe('trifid-handler-fetch', () => {
         'ASK { GRAPH <http://example.com/graph> { ?s ?p ?o } }',
       );
       strictEqual(result, false);
+    });
+  });
+
+  describe('loading errors', () => {
+    /**
+     * Assert that starting an instance with this configuration fails quickly.
+     *
+     * @param config Configuration of the plugin.
+     */
+    const assertFailsQuickly = async (config: ConfigRecord) => {
+      const start = performance.now();
+      await assertRejection(
+        (async () => {
+          const trifidInstance = await createTrifidInstance(config);
+          const trifidListener = await trifidInstance.start();
+          await trifidListener.close();
+        })(),
+      );
+      // The worker gives up after 30 seconds if it is never told that loading failed
+      ok(performance.now() - start < 10000, 'startup should not wait for the timeout');
+    };
+
+    it('should fail quickly if the data cannot be parsed', async () => {
+      await assertFailsQuickly({
+        url: join(currentDir, 'support', 'data.ttl'),
+        contentType: 'application/n-triples',
+        baseIri: 'http://example.com/',
+      });
+    });
+
+    it('should fail quickly if the file does not exist', async () => {
+      await assertFailsQuickly({
+        url: join(currentDir, 'support', 'does-not-exist.ttl'),
+        contentType: 'text/turtle',
+      });
     });
   });
 });

@@ -66,6 +66,9 @@ export const factory: TrifidPlugin = async (trifid) => {
     if (type === 'log') {
       logger.debug(data);
     }
+    if (type === 'error') {
+      logger.error(data);
+    }
     if (type === 'ready') {
       if (!data) {
         logger.error('There was an error in the worker during initialization.');
@@ -77,6 +80,8 @@ export const factory: TrifidPlugin = async (trifid) => {
 
   worker.on('error', (error) => {
     ready = false;
+    // Do not wait for a worker that crashed to become ready
+    stopWait = true;
     if (error instanceof Error) {
       logger.error(`Error from worker: ${error.message}`);
     } else {
@@ -86,6 +91,7 @@ export const factory: TrifidPlugin = async (trifid) => {
 
   worker.on('exit', (code) => {
     ready = false;
+    stopWait = true;
     logger.info(`Worker exited with code ${code}`);
   });
 
