@@ -26,7 +26,7 @@ plugins:
   iiif:
     module: "@zazuko/trifid-plugin-iiif"
     paths:
-      - /iiif/
+      - "/data/*"
     config:
       uriPrefix: https://website
       endpointUrl: https://website/query
@@ -34,6 +34,17 @@ plugins:
       endpointPassword: optional
 ```
 
-Then, http://localhost:8080/data/1 will use the URI: <https://website/data/1> to fetch all the related data from the https://website/query SPARQL endpoint.
+The options are:
 
-If no `uriPrefix` is given, the plugin will accept a `uri` query parameter.
+- `endpointUrl` (required): URL of the SPARQL endpoint to fetch the data from.
+- `endpointUser`: user to connect to the SPARQL endpoint.
+- `endpointPassword`: password to connect to the SPARQL endpoint.
+- `uriPrefix`: prefix to build the URI of the resource from the path of the request.
+
+The plugin only answers on the configured `paths`, which are [Fastify routes](https://fastify.dev/docs/latest/Reference/Routes/#url-building) (wildcards like `/data/*` are supported).
+
+With `uriPrefix`, the URI of the resource is the `uriPrefix` followed by the path of the request.
+With the configuration above, http://localhost:8080/data/1 will use the URI <https://website/data/1> to fetch all the related data from the https://website/query SPARQL endpoint.
+
+If no `uriPrefix` is given, the plugin uses the value of the `uri` query parameter as the URI of the resource.
+For example, with `paths: [/iiif/]` and no `uriPrefix`, http://localhost:8080/iiif/?uri=https://website/data/1 will use the URI <https://website/data/1>.
