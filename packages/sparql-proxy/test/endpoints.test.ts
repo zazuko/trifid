@@ -146,7 +146,7 @@ describe('sparql-proxy with multiple endpoints', () => {
       const response = await query(url);
 
       equal(response.body, 'default');
-      equal(response.headers.getSetCookie().length, 0);
+      equal(response.setCookies.length, 0);
       equal(defaultEndpoint.requests.length, 1);
       equal(otherEndpoint.requests.length, 0);
     });
@@ -160,7 +160,7 @@ describe('sparql-proxy with multiple endpoints', () => {
       equal(defaultEndpoint.requests.length, 0);
       equal(otherEndpoint.requests.length, 1);
 
-      const [cookie] = response.headers.getSetCookie();
+      const [cookie] = response.setCookies;
       match(cookie ?? '', /^endpointName=other;/);
       match(cookie ?? '', /Path=\//);
       // One month, in seconds
@@ -174,7 +174,7 @@ describe('sparql-proxy with multiple endpoints', () => {
 
       equal(response.body, 'other');
       // The cookie already has the right value, so it is not set again
-      equal(response.headers.getSetCookie().length, 0);
+      equal(response.setCookies.length, 0);
     });
 
     it('should prefer the `endpoint` query parameter over the cookie', async () => {
@@ -190,7 +190,7 @@ describe('sparql-proxy with multiple endpoints', () => {
 
       const response = await query(url, { endpoint: 'default' }, 'endpointName=other');
 
-      const [cookie] = response.headers.getSetCookie();
+      const [cookie] = response.setCookies;
       match(cookie ?? '', /^endpointName=;/);
     });
 
@@ -211,7 +211,7 @@ describe('sparql-proxy with multiple endpoints', () => {
       equal(defaultEndpoint.requests.length, 0);
       equal(otherEndpoint.requests.length, 0);
       // The unknown endpoint is not remembered, so that the following requests still work
-      equal(response.headers.getSetCookie().length, 0);
+      equal(response.setCookies.length, 0);
     });
 
     it('should not change the cookie when requesting an unknown endpoint', async () => {
@@ -220,7 +220,7 @@ describe('sparql-proxy with multiple endpoints', () => {
       const response = await query(url, { endpoint: 'unknown' }, 'endpointName=other');
 
       equal(response.status, 404);
-      equal(response.headers.getSetCookie().length, 0);
+      equal(response.setCookies.length, 0);
     });
 
     it('should ignore and clear a cookie with an unknown endpoint', async () => {
@@ -230,7 +230,7 @@ describe('sparql-proxy with multiple endpoints', () => {
 
       equal(response.status, 200);
       equal(response.body, 'default');
-      const [cookie] = response.headers.getSetCookie();
+      const [cookie] = response.setCookies;
       match(cookie ?? '', /^endpointName=;/);
     });
   });
