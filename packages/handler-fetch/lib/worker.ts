@@ -52,12 +52,15 @@ port.postMessage({
 // Handle configuration
 const handleConfig = async (config: WorkerConfig) => {
   const { graphName, unionDefaultGraph, url, contentType, baseIri } = config;
-  let graphNameIri: string | ReturnType<typeof oxigraph.defaultGraph> | undefined = graphName;
+  let toGraphName: ReturnType<typeof oxigraph.defaultGraph | typeof oxigraph.namedNode> | undefined;
   if (
     (typeof unionDefaultGraph === 'boolean' && unionDefaultGraph) ||
     unionDefaultGraph === 'true'
   ) {
-    graphNameIri = oxigraph.defaultGraph();
+    toGraphName = oxigraph.defaultGraph();
+  } else if (graphName) {
+    // Oxigraph expects a term, not a string
+    toGraphName = oxigraph.namedNode(graphName);
   }
 
   // Read data from file or URL
@@ -83,12 +86,11 @@ const handleConfig = async (config: WorkerConfig) => {
     type: 'log',
     data: `Loaded ${data.length} bytes of data from ${url}`,
   });
-  // Load the data into the store (the configured values are forwarded as-is,
-  // matching the original runtime behaviour)
+  // Load the data into the store
   store.load(data, {
     format: contentType as string,
     base_iri: baseIri,
-    to_graph_name: graphNameIri as never,
+    to_graph_name: toGraphName,
   });
   port.postMessage({
     type: 'log',

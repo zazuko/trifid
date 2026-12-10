@@ -159,4 +159,57 @@ describe('trifid-handler-fetch', () => {
 
     strictEqual(errored, false);
   });
+
+  describe('named graph', () => {
+    /**
+     * Start an instance with the given configuration, and run an ASK query.
+     *
+     * @param config Configuration of the plugin.
+     * @param query The ASK query.
+     * @returns The boolean result of the query.
+     */
+    const ask = async (config: ConfigRecord, query: string): Promise<boolean> => {
+      const trifidInstance = await createTrifidInstance(config);
+      const trifidListener = await trifidInstance.start();
+      try {
+        const pluginUrl = `${getListenerURL(trifidListener)}/query?query=${encodeURIComponent(query)}`;
+        const response = await fetch(pluginUrl);
+        const jsonResponse = await response.json();
+        return jsonResponse.boolean;
+      } finally {
+        await trifidListener.close();
+      }
+    };
+
+    const graphConfig = {
+      url: join(currentDir, 'support', 'data.ttl'),
+      contentType: 'text/turtle',
+      baseIri: 'http://example.com/',
+      graphName: 'http://example.com/graph',
+    };
+
+    it('should load the data into the configured named graph', async () => {
+      const result = await ask(
+        graphConfig,
+        'ASK { GRAPH <http://example.com/graph> { ?s ?p ?o } }',
+      );
+      strictEqual(result, true);
+    });
+
+    it('should not load the data into another named graph', async () => {
+      const result = await ask(
+        graphConfig,
+        'ASK { GRAPH <http://example.com/other> { ?s ?p ?o } }',
+      );
+      strictEqual(result, false);
+    });
+
+    it('should ignore the named graph with `unionDefaultGraph`', async () => {
+      const result = await ask(
+        { ...graphConfig, unionDefaultGraph: true },
+        'ASK { GRAPH <http://example.com/graph> { ?s ?p ?o } }',
+      );
+      strictEqual(result, false);
+    });
+  });
 });
