@@ -51,3 +51,32 @@ Adding a locale to `locales` does not make it selectable with the `lang` query p
 
 The options of the i18n package that detect the locale from the request (`queryParameter`, `cookie`, `header`) have no effect.
 `defaultLocale` does not change the default language either; the i18n package only uses it for its own fallbacks, such as `retryInDefaultLocale`.
+
+## Using the translations
+
+The translations are read from one JSON file per locale in the `directory` folder, for example `locales/de.json`:
+
+```json
+{
+  "nav": {
+    "home": "Startseite"
+  }
+}
+```
+
+In Handlebars templates, use the `i18n` helper:
+
+```hbs
+<a href="/">{{i18n "nav.home"}}</a>
+```
+
+In plugins, the translation function is stored as `t` in the session of the request:
+
+```js
+const t = request.session.get('t');
+const label = t('nav.home');
+```
+
+If a key has no translation, the key itself is returned.
+A default text can be given after a `:`, for example `{{i18n "nav.home:Home"}}` returns `Home` if `nav.home` has no translation.
+Note that by default the i18n package also writes missing keys to the JSON files; set `updateFiles: false` to prevent this.
