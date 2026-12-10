@@ -21,6 +21,9 @@ plugins:
         - /query
 ```
 
+The plugin answers a 404 for the paths listed in `ignorePaths` (default value is `["/query"]`).
+They are compared with the full path of the request, without the query string and including the subpath: with `server.subpath: /SUBPATH`, write `/SUBPATH/query`.
+
 ## Define your own css/template
 
 Specify the path where the handlebars template is located:
@@ -37,6 +40,7 @@ plugins:
 ## Rendering options
 
 Under the hood, this plugin uses [rdf-entity-webcomponent](https://github.com/zazuko/rdf-entity-webcomponent), that accepts the same configuration options.
+The plugin uses its own defaults, which differ from the ones of the web component: `compactMode`, `technicalCues`, `showImages`, `embedBlankNodes` and `embedLists` are `true` by default.
 
 Add any of these options under the config section:
 
@@ -51,6 +55,20 @@ plugins:
       embedNamedNodes: false
 ```
 
+| Option               | Default                    | Description                                                                                           |
+| -------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `compactMode`        | `true`                     | Group the values of a same property, and the properties having a same value                           |
+| `technicalCues`      | `true`                     | Show the vocabulary, language and datatype next to the labels                                         |
+| `simplifiedMode`     | `false`                    | Hide `rdf:type` and the label properties (`foaf:name`, `skos:prefLabel`, `schema:name`, `rdfs:label`) |
+| `showImages`         | `true`                     | Show the values of `schema:image` and `foaf:img` as images                                            |
+| `preferredLanguages` | `["en", "fr", "de", "it"]` | The languages to show the labels in, ordered by priority                                              |
+| `embedBlankNodes`    | `true`                     | Show the blank nodes used as objects inline                                                           |
+| `embedNamedNodes`    | `false`                    | Show the named nodes used as objects inline                                                           |
+| `embedLists`         | `true`                     | Show the RDF lists as ordered lists                                                                   |
+| `maxLevel`           | `3`                        | The maximum depth of the embedded nodes                                                               |
+| `debug`              | `false`                    | Add a table with all the triples fetched for the resource below it                                    |
+| `showNamedGraphs`    | `true`                     | Add a table with the number of triples in each named graph below the resource                         |
+
 ## Rewriting
 
 You can configure if the plugin needs to perform any rewriting on the result to the SPARQL queries.
@@ -60,6 +78,21 @@ You can use the following configuration option `rewrite` and set it to one of th
 - `auto` (default value): if the `datasetBaseUrl` configuration value is defined (globally or at the scope of this plugin), then it will behaves as if the value was set to `true`, else like `false`
 - `true`: rewrite the result of the SPARQL queries by replacing the `datasetBaseUrl` value with the current domain.
 - `false`: this will disable the rewriting mechanism. This is useful if your triples are already matching the domain name where your Trifid instance is deployed.
+
+`datasetBaseUrl` can also be a list, if the data uses more than one domain:
+
+```yaml
+plugins:
+  # […]
+  entity-renderer:
+    module: "@zazuko/trifid-entity-renderer"
+    config:
+      datasetBaseUrl:
+        - http://example.org/
+        - http://other.example.org/
+```
+
+The plugin tries them in order, and renders the resource using the first one for which the resource exists.
 
 ## Follow redirects
 
@@ -78,52 +111,94 @@ plugins:
       redirectQuery: "…" # Select query used to get the redirect target ; needs to return a row with `?responseCode` and `?location` bindings.
 ```
 
+The `{{iri}}` placeholder of `redirectQuery` is replaced by the IRI of the requested resource, as it appears in the data (after rewriting).
+Only the first row is used: `?location` is the target of the redirect, and `?responseCode` the HTTP status code of the redirect, as a number like `301` or `302`.
+
 The default redirect query supports `http://www.w3.org/2011/http#` and `http://www.w3.org/2006/http#` prefixes.
+
+## Formats
+
+The plugin renders an HTML page by default.
+It can also return the triples of the resource in other formats, using the `format` query parameter, for example `/path/resource?format=ttl`:
+
+| `format` | Media type              |
+| -------- | ----------------------- |
+| `html`   | `text/html`             |
+| `ttl`    | `text/turtle`           |
+| `jsonld` | `application/ld+json`   |
+| `xml`    | `application/rdf+xml`   |
+| `nt`     | `application/n-triples` |
+| `trig`   | `application/trig`      |
+| `csv`    | `text/csv`              |
+
+Without a known `format` value, the format is negotiated using the `Accept` header of the request, among the media types above.
+If none of them is acceptable, the HTML page is returned.
+
+## Query parameters
+
+The following query parameters change the rendering of a single request:
+
+- `technicalCues`, `compactMode`, `simplifiedMode`, `embedBlankNodes`, `embedNamedNodes`, `embedLists`, `debug` and `showNamedGraphs`: override the [rendering option](#rendering-options) of the same name, with `true` or `false`
+- `maxLevel`: override the `maxLevel` rendering option
+- `lang`: the language to show the labels in first; the default `preferredLanguages` follow it
+- `highlightLanguage`: highlight the literals in this language (by default, the language of the current session)
+- `format`: the format of the response, see [Formats](#formats)
+- `disableSchemaUrlRedirect`: see `enableSchemaUrlRedirect` below
+- `endpoint`: see `allowEndpointSwitch` below
 
 ## Other configuration options
 
-- `resourceExistsQuery`: The `ASK` query to check whether the resources exists or not
-- `resourceGraphQuery`: The query to fetch the actual triples of the resource
+The custom queries below can use the `{{iri}}` placeholder, which is replaced by the IRI of the requested resource, as it appears in the data (after rewriting).
+
+- `resourceExistsQuery`: The `ASK` query to check whether the resources exists or not (default value is `ASK { <{{iri}}> ?p ?o }`).
+- `resourceGraphQuery`: The query to fetch the actual triples of the resource (default value is `DESCRIBE <{{iri}}>`).
 - `resourceGraphQueryAcceptHeader`: The value to set in the `Accept` header when performing the resource graph query (default value is `application/n-quads`).
-- `containerExistsQuery`: The `ASK` query to check whether the container exists or not
-- `containerGraphQuery`: The query to fetch the actual triples of the container
+- `containerExistsQuery`: The `ASK` query to check whether the container exists or not.
+  By default, a container exists if the IRI of some subject starts with the IRI of the container.
+- `containerGraphQuery`: The query to fetch the actual triples of the container.
+  By default, it returns the types of the subjects whose IRI starts with the IRI of the container.
 - `containerGraphQueryAcceptHeader`: The value to set in the `Accept` header when performing the container graph query (default value is `application/n-quads`).
-- `resourceNoSlash`: The handler will also check if there is a resource with a URL ending with a slash before running the container logic.
-  Set this option to true to disable the resource exists query.
-  Useful if you know there are no triples with container URLs.
+- `resourceNoSlash`: If set to `true`, an IRI ending with a `/` is handled as a container, using `containerExistsQuery` and `containerGraphQuery` instead of the resource queries.
+  If set to `false`, it is handled as any other resource, and the container logic never runs.
+  Set it to `false` if the IRIs of your resources end with a `/`.
+  The default value is `true`.
 - `additionalRewrites`: An array of additional rewrite rules, in case the default rewriting is enabled but it not enough.
   Each rule is either a string or an object with the following properties:
   - `find`: the string to find
-  - `replace`: the string to replace with (optional, the default value will be the current hostname)
-- `enableSchemaUrlRedirect`: If set to `true`, the plugin will perform a redirect if the URI contains a `schema:URL` predicate pointing to a resource of type `xsd:anyURI`.
+  - `replace`: the string to replace with (optional, the default value is the origin of the instance, including its subpath, for example `https://example.com/SUBPATH/`)
+- `enableSchemaUrlRedirect`: If set to `true`, a request for the HTML page of a resource that has a `schema:URL` value with the `xsd:anyURI` datatype is redirected (HTTP 302) to that URL.
+  Requests for other formats are not redirected.
   The default value is `false`.
   If enabled, the user can still disable this behavior by either:
   - setting the `disableSchemaUrlRedirect` query parameter to `true`
   - setting the `x-disable-schema-url-redirect` header to `true`
+- `labelLoader`: Fetch the labels of the IRIs that the resource references but that have no label in its data, using additional queries.
+  Labels are only fetched if this option is set; use `labelLoader: {}` to enable it with the default values.
+  It supports the following options:
+  - `chunkSize`: The number of IRIs labels are fetched for in each query, `30` by default.
+  - `concurrency`: The number of queries running at the same time, `2` by default.
+  - `timeout`: The timeout of each query, in milliseconds, `1000` by default.
+    When a query fails or times out, the queries that have not started yet are dropped, and the page is rendered with the labels fetched so far.
+  - `labelNamespaces`: Only fetch labels for the IRIs starting with one of these values, as a list.
+    `labelNamespace` accepts a single value.
+    By default, labels are fetched for all IRIs.
 - `labelLoader.labelQuery`: The `CONSTRUCT` query used to fetch the labels of the terms that do not have one yet.
-  The `{{iris}}` placeholder is replaced by the IRIs of the current chunk, as a space separated list of `<...>` terms.
-  By default, labels are fetched from `schema:name`:
+  The `{{iris}}` placeholder is replaced by the IRIs of the current chunk, and the `{{predicates}}` placeholder by the configured `labelLoader.predicates`, both as a space separated list of `<...>` terms.
+  The default query is:
 
-  ```yaml
-  labelLoader:
-    chunkSize: 30
-    concurrency: 2
-    timeout: 4000
-    labelQuery: |
-      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-
-      CONSTRUCT {
-        ?uri rdfs:label ?label .
-      } WHERE {
-        GRAPH ?g {
-          ?uri rdfs:label ?label
-          VALUES ?uri { {{iris}} }
-        }
-      }
+  ```sparql
+  CONSTRUCT {
+    ?uri ?predicate ?label .
+  } WHERE {
+    GRAPH ?g {
+      ?uri ?predicate ?label
+      VALUES ?predicate { {{predicates}} }
+      VALUES ?uri { {{iris}} }
+    }
+  }
   ```
 
-  The `{{predicates}}` placeholder is replaced by the configured `labelLoader.predicates`, so in most cases configuring the
-  predicates is enough and the query does not have to be replaced at all.
+  In most cases configuring the predicates is enough and the query does not have to be replaced at all.
 - `labelLoader.predicates`: The predicates a label can be found under, as a list of IRIs.
   They are used both to decide which terms are still missing a label, and — through the `{{predicates}}` placeholder — in the query that fetches them.
   The default value is `["http://schema.org/name"]`.
