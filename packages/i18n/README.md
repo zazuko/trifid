@@ -11,12 +11,11 @@ npm install trifid-plugin-i18n
 ```
 
 The plugin needs to be added to the Trifid config under the `plugins` property.
-It should be loaded before the `locals` plugin and the template engine.
-In the following example order 5 is used which works for the default config where the `locals` plugin uses a higher order value.
+It must run after the `locals` plugin of Trifid core (order `11`), which selects the language of the request.
+The default order (`100`) works; with an order lower than `11`, the plugin would always use `en`.
 The config for the [i18n](https://www.npmjs.com/package/i18n) package can be set using the `config` property.
-The `directory` configuration field is required, and should point to the directory where you i18n JSON files are stored.
+The `directory` configuration field is required, and should point to the directory where your i18n JSON files are stored.
 See the [i18n list of configuration options](https://www.npmjs.com/package/i18n#list-of-all-configuration-options) for more details.
-Some default values are defined in the `index.js` file.
 
 Example of configuration:
 
@@ -25,7 +24,6 @@ plugins:
   # […] your other plugins
   i18n:
     module: "trifid-plugin-i18n"
-    order: 5
     config:
       directory: file:locales
       locales:
@@ -33,3 +31,23 @@ plugins:
         - de
       # …other configuration fields
 ```
+
+The plugin uses the following defaults for the i18n package:
+
+- `extension`: `.json`
+- `indent`: two spaces
+- `objectNotation`: `true`, so that a key like `nav.home` reads the `home` field of the `nav` object
+- `logDebugFn`, `logWarnFn`, `logErrorFn`: functions that do nothing, so that the i18n package does not log anything
+
+## Language selection
+
+The language of each request is selected by Trifid core, not by the i18n package:
+
+1. the `lang` query parameter (for example `?lang=de`), if it is one of `en`, `fr`, `de` or `it`; it is then also stored in the `i18n` cookie for 30 days;
+2. otherwise, the value of the `i18n` cookie;
+3. otherwise, `en`.
+
+Adding a locale to `locales` does not make it selectable with the `lang` query parameter.
+
+The options of the i18n package that detect the locale from the request (`queryParameter`, `cookie`, `header`) have no effect.
+`defaultLocale` does not change the default language either; the i18n package only uses it for its own fallbacks, such as `retryInDefaultLocale`.
