@@ -461,4 +461,43 @@ describe('sparql-proxy with multiple endpoints', () => {
       equal(response.status, 200);
     });
   });
+
+  describe('trailing slash', () => {
+    it('should keep the query string when redirecting a GET request', async () => {
+      const url = await startWithEndpoints();
+      const search = new URLSearchParams({ query: 'ASK { ?s ?p ?o }', endpoint: 'other' });
+
+      const response = await fetch(`${url}/query/?${search}`, { redirect: 'manual' });
+      await response.text();
+
+      equal(response.status, 302);
+      equal(response.headers.get('location'), `/query?${search}`);
+    });
+
+    it('should forward the query of a GET request to the selected endpoint', async () => {
+      const url = await startWithEndpoints();
+      const search = new URLSearchParams({ query: 'ASK { ?s ?p ?o }', endpoint: 'other' });
+
+      const response = await fetch(`${url}/query/?${search}`);
+
+      equal(response.status, 200);
+      equal(await response.text(), 'other');
+      equal(otherEndpoint.requests[0]?.query, 'ASK { ?s ?p ?o }');
+    });
+
+    it('should keep the method and the body when redirecting a POST request', async () => {
+      const url = await startWithEndpoints();
+      const body = new URLSearchParams({ query: 'ASK { ?s ?p ?o }' });
+
+      const redirect = await fetch(`${url}/query/`, { method: 'POST', body, redirect: 'manual' });
+      await redirect.text();
+      equal(redirect.status, 307);
+      equal(redirect.headers.get('location'), '/query');
+
+      const response = await fetch(`${url}/query/`, { method: 'POST', body });
+      equal(response.status, 200);
+      equal(await response.text(), 'default');
+      equal(defaultEndpoint.requests[0]?.query, 'ASK { ?s ?p ?o }');
+    });
+  });
 });
