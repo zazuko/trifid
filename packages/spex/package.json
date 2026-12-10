@@ -24,7 +24,8 @@
   "dependencies": {
     "@fastify/static": "^11.0.0",
     "@zazuko/spex": "^0.2.2",
-    "import-meta-resolve": "^4.2.0"
+    "import-meta-resolve": "^4.2.0",
+    "trifid-core": "workspace:^"
   },
   "author": {
     "name": "Zazuko GmbH",
@@ -44,7 +45,6 @@
     "c8": "^12.0.0",
     "fastify": "^5.12.8",
     "rimraf": "^6.1.4",
-    "trifid-core": "workspace:^",
     "typescript": "^7.0.2"
   },
   "publishConfig": {

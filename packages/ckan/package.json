@@ -41,6 +41,7 @@
     "@zazuko/prefixes": "^3.0.1",
     "is-graph-pointer": "^2.2.0",
     "sparql-http-client": "^3.1.0",
+    "trifid-core": "workspace:^",
     "xmlbuilder2": "^4.1.0"
   },
   "devDependencies": {
@@ -51,7 +52,6 @@
     "c8": "^12.0.0",
     "fastify": "^5.12.8",
     "rimraf": "^6.1.4",
-    "trifid-core": "workspace:^",
     "trifid-handler-fetch": "workspace:^",
     "typescript": "^7.0.2",
     "xml2js": "^0.6.2",
