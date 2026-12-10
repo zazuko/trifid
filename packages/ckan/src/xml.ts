@@ -114,12 +114,12 @@ const toXML = (dataset: DatasetCore<Quad, Quad>): string => {
 
               const publishers = dataset.out(rdf.ns.dcterms.publisher).map((publisher: any) => {
                 const attr: Record<string, string> = {};
-                let name: string | string[] = publisher.value;
+                let name: string | Array<Record<string, unknown> | null> = publisher.value;
 
                 if (isNamedNode(publisher)) {
                   attr['rdf:about'] = publisher.value;
                   if (publisher.out(rdf.ns.schema.name).values.length > 0) {
-                    name = publisher.out(rdf.ns.schema.name).values;
+                    name = publisher.out(rdf.ns.schema.name).map(serializeLiteral);
                   }
                 }
 
