@@ -30,11 +30,16 @@ plugins:
 
 The following options are supported:
 
-- `endpointUrl`: URL to the SPARQL endpoint queried by Graph Explorer
+- `endpointUrl`: URL to the SPARQL endpoint queried by Graph Explorer.
+  A path is resolved against the URL of the instance, including its subpath (default: `/query`)
 - `template`: Path to an alternative template (default: `views/graph-explorer.hbs`)
-- `acceptBlankNodes`: Show blank nodes
-- `title`: Title of the Graph Explorer page
+- `acceptBlankNodes`: Show blank nodes (default: `false`)
+- `title`: Title of the Graph Explorer page (default: `Graph Explorer`)
 - `settingsPreset`: SPARQL dialect preset to use (default: `OWLStatsSettings`)
+- `dataLabelProperty`: SPARQL property path used to read the labels of resources and links (default: `rdfs:label`)
+- `schemaLabelProperty`: SPARQL property path used to read the labels of classes, link types and properties (default: `rdfs:label`)
+- `language`: Language selected by default to display the labels (default: `en`)
+- `languages`: Languages users can choose from to display the labels, as a list of `code` and `label` pairs (default: English, German, French and Italian, as in the example below)
 
 ### Settings presets
 
@@ -76,3 +81,15 @@ config:
     - code: it
       label: Italian
 ```
+
+## Preloading resources
+
+The `resources` query parameter adds resources to the diagram when the page loads.
+Its value is a list of IRIs separated by `;`, for example:
+
+```text
+/graph-explorer/?resources=http://example.org/alice;http://example.org/bob
+```
+
+IRIs containing characters such as `#` or `&` need to be URL-encoded.
+The links between these resources are added too, and the diagram is laid out automatically.
