@@ -6,6 +6,7 @@ The URL can be a remote resource (`http://` or `https://` URL) or a path to a lo
 
 At the start of the server, the dataset is loaded from the URL and stored in memory, using [Oxigraph](https://github.com/oxigraph/oxigraph).
 The dataset is not updated automatically when the resource changes.
+Trifid fails to start if the dataset cannot be loaded within 30 seconds.
 
 ## Usage
 
@@ -33,6 +34,24 @@ plugins:
       baseIri: http://example.com
       graphName: http://example.com/graph
 ```
+
+By default, the plugin is mounted on `/query` and accepts `GET` and `POST` requests.
+
+## Querying
+
+The SPARQL query is read from:
+
+- the `query` parameter of the query string, for `GET` requests;
+- the `query` field of the body (for example with `application/x-www-form-urlencoded`), or else the whole body (for example with `application/sparql-query`), for `POST` requests.
+
+A request without a query gets a `400` response.
+
+The format of the response depends on the query type:
+
+- `SELECT` and `ASK` queries: `application/sparql-results+json`
+- `CONSTRUCT` and `DESCRIBE` queries: `application/n-quads`
+
+If a query does not complete within 30 seconds, the response is a `500` error.
 
 ## Options
 
