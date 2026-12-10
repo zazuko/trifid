@@ -399,6 +399,15 @@ const factory: TrifidPlugin = async (trifid) => {
           if (`${queryParams.rewrite}` === 'false') {
             rewriteConfigValueFromQuery = false;
           } else if (`${queryParams.rewrite}` === 'true') {
+            // Rewriting needs to know the domain used by the data
+            if (!endpoint.datasetBaseUrl) {
+              reply
+                .code(400)
+                .send(
+                  'Rewriting cannot be enabled: no `datasetBaseUrl` is configured for this endpoint',
+                );
+              return reply;
+            }
             rewriteConfigValueFromQuery = true;
           }
           currentRewriteConfig = sparqlGetRewriteConfiguration(

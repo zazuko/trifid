@@ -431,4 +431,34 @@ describe('sparql-proxy with multiple endpoints', () => {
       equal(otherEndpoint.requests[0]?.query, sparqlQuery);
     });
   });
+
+  describe('rewrite toggle', () => {
+    it('should reject `rewrite=true` if there is no `datasetBaseUrl`', async () => {
+      const url = await startWithEndpoints();
+
+      const response = await query(url, { rewrite: 'true' });
+
+      equal(response.status, 400);
+      match(await response.text(), /datasetBaseUrl/);
+      equal(defaultEndpoint.requests.length, 0);
+    });
+
+    it('should accept `rewrite=true` if there is a `datasetBaseUrl`', async () => {
+      const url = await startWithEndpoints({ datasetBaseUrl: 'http://example.org/' });
+      const sparqlQuery = `DESCRIBE <${url}/thing>`;
+
+      const response = await query(url, { query: sparqlQuery, rewrite: 'true' });
+
+      equal(response.status, 200);
+      equal(defaultEndpoint.requests[0]?.query, 'DESCRIBE <http://example.org/thing>');
+    });
+
+    it('should accept `rewrite=false` if there is no `datasetBaseUrl`', async () => {
+      const url = await startWithEndpoints();
+
+      const response = await query(url, { rewrite: 'false' });
+
+      equal(response.status, 200);
+    });
+  });
 });
