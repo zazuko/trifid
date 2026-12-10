@@ -12,3 +12,7 @@ allowBuilds:
   "@fortawesome/free-solid-svg-icons": false
   esbuild: true
   protobufjs: false
+
+overrides:
+  # @lit-labs/ssr only declares the type definitions up to Node.js 24, but Trifid targets Node.js 26
+  "@lit-labs/ssr>@types/node:peer": ">=20.0.0"

@@ -2,6 +2,8 @@ import { render as renderWebComponent } from '@lit-labs/ssr';
 import { DEFAULT_LABEL_PROPERTIES } from '@zazuko/rdf-entity-webcomponent/src/builder/entityBuilder.js';
 import { getLabel } from '@zazuko/rdf-entity-webcomponent/src/builder/labels.js';
 import { ns } from '@zazuko/rdf-entity-webcomponent/src/namespaces.js';
+import { getBuilderOptions } from '@zazuko/rdf-entity-webcomponent/src/options.js';
+import type { BuilderOptions } from '@zazuko/rdf-entity-webcomponent/src/types.js';
 import rdf from '@zazuko/env';
 import { LabelLoader } from './labels/labelLoader.ts';
 import { TrifidResourceDescription } from './web-component/TrifidResourceDescription.ts';
@@ -57,6 +59,71 @@ const parseLabelProperties = (value: unknown) => {
 };
 
 /**
+ * The options of the rich literals (Markdown, HTML and XML), as configured in
+ * the plugin configuration. They have the same names as the attributes of the
+ * web component.
+ */
+const richLiteralOptions = {
+  boolean: ['renderMarkdown', 'renderHtml', 'renderXml'],
+  list: [
+    'markdownDatatypes',
+    'markdownProperties',
+    'markdownFeatures',
+    'htmlDatatypes',
+    'htmlProperties',
+    'htmlFeatures',
+    'xmlDatatypes',
+    'xmlProperties',
+    'xmlFeatures',
+  ],
+} as const;
+
+/**
+ * Read the options of the rich literals (Markdown, HTML and XML) from the
+ * plugin configuration, and turn them into the options of the renderer.
+ *
+ * The rendering of each format is disabled by default; the default datatypes
+ * and features are the ones of `@zazuko/rdf-entity-webcomponent`.
+ *
+ * @param options The plugin configuration.
+ * @returns The `markdown`, `html` and `xml` options of the renderer.
+ */
+const parseRichLiteralOptions = (
+  options: Record<string, unknown>,
+): Required<Pick<BuilderOptions, 'markdown' | 'html' | 'xml'>> => {
+  const webComponentOptions: Record<string, unknown> = {};
+
+  for (const name of richLiteralOptions.boolean) {
+    const value = options[name];
+    if (value === undefined || value === null) {
+      continue;
+    }
+    if (typeof value !== 'boolean') {
+      throw new Error(`The \`${name}\` configuration must be a boolean`);
+    }
+    webComponentOptions[name] = value;
+  }
+
+  for (const name of richLiteralOptions.list) {
+    const value = options[name];
+    if (value === undefined || value === null) {
+      continue;
+    }
+    const values = typeof value === 'string' ? [value] : value;
+    if (!Array.isArray(values) || !values.every((item) => typeof item === 'string')) {
+      throw new Error(`The \`${name}\` configuration must be a list of strings`);
+    }
+    webComponentOptions[name] = values;
+  }
+
+  // `getBuilderOptions` always sets the three formats, but its result is typed as partial
+  const { markdown, html, xml } = getBuilderOptions(
+    webComponentOptions,
+  ) as Required<BuilderOptions>;
+  return { markdown, html, xml };
+};
+
+/**
  * Compute the rendering options for a request: the configured options,
  * overridden by the query parameters of the request.
  *
@@ -69,6 +136,7 @@ const getRendererConfig = (req: any, options: Record<string, any> = {}) => {
     req.session.get('currentLanguage') || req.session.get('defaultLanguage') || 'en';
   const rendererConfig: Record<string, any> = { ...DEFAULTS, ...options };
   rendererConfig.labelProperties = parseLabelProperties(options.labelProperties);
+  Object.assign(rendererConfig, parseRichLiteralOptions(options));
 
   // Honor parameters in the request
   if (req.query.technicalCues !== undefined) {
@@ -139,8 +207,9 @@ const createEntityRenderer = ({
   logger?: any;
   query?: any;
 }) => {
-  // Fail at startup if the label properties are invalid
+  // Fail at startup if the label properties or the rich literal options are invalid
   parseLabelProperties(options.labelProperties);
+  parseRichLiteralOptions(options);
 
   return async (req: any, { dataset, rewriteResponse, replaceIri, entityRoot, headers }: any) => {
     const rendererConfig = getRendererConfig(req, options);
@@ -179,7 +248,14 @@ const createEntityRenderer = ({
     const stringIterator = renderWebComponent(resourceWebComponent);
     const entityHtml = Array.from(stringIterator).join('');
 
-    const entityLabel = cf.term ? getLabel(cf, rendererConfig)?.value : '';
+    const entityLabel = cf.term
+      ? getLabel(rdf.clownface({ dataset, term: cf.term }), {
+          labelProperties: rendererConfig.labelProperties,
+          preferredLanguages: rendererConfig.preferredLanguages,
+          highlightLanguage: rendererConfig.highlightLanguage,
+          externalLabels: rendererConfig.externalLabels,
+        })?.value
+      : '';
     const entityUrl = cf.term?.value;
     logger?.debug(`Label for term: ${entityUrl}: ${entityLabel}`);
 
@@ -191,4 +267,4 @@ const createEntityRenderer = ({
   };
 };
 
-export { createEntityRenderer, getRendererConfig };
+export { createEntityRenderer, getRendererConfig, parseRichLiteralOptions };
