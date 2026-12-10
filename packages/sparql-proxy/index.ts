@@ -387,9 +387,13 @@ const factory: TrifidPlugin = async (trifid) => {
           return reply;
         }
 
-        // Enforce non-trailing slash
+        // Enforce non-trailing slash, keeping the query string; a 307 keeps the method and the body
         if (fullUrlPathname.slice(-1) === '/') {
-          reply.redirect(`${fullUrlPathname.slice(0, -1)}`);
+          const { search } = new URL(fullUrl);
+          reply.redirect(
+            `${fullUrlPathname.slice(0, -1)}${search}`,
+            request.method === 'GET' ? 302 : 307,
+          );
           return reply;
         }
 
