@@ -63,9 +63,13 @@ const templateEngine = async (
     Handlebars.registerHelper(name, fn);
   };
 
-  registerHelper('ifEquals', (arg1: unknown, arg2: unknown, options: Handlebars.HelperOptions) => {
-    return arg1 === arg2 ? options.fn(this) : options.inverse(this);
-  });
+  // A regular function, so that `this` is the current context of the template
+  registerHelper(
+    'ifEquals',
+    function (this: unknown, arg1: unknown, arg2: unknown, options: Handlebars.HelperOptions) {
+      return arg1 === arg2 ? options.fn(this) : options.inverse(this);
+    },
+  );
 
   const templateOptions = merge({}, defaultConfig, defaultOptions) as TemplateOptions;
 
@@ -90,13 +94,12 @@ const templateEngine = async (
     throw new Error("no 'main' template was defined");
   }
 
-  // Register all partials
-  Object.entries(templateOptions.partials).map(async (t) => {
-    const partialName = t[0];
-    const partialPath = t[1];
-    const resolvedPartial = await resolveTemplate(partialPath);
-    Handlebars.registerPartial(partialName, resolvedPartial);
-  });
+  // Register all partials before the first render, and fail at startup if one cannot be loaded
+  await Promise.all(
+    Object.entries(templateOptions.partials).map(async ([partialName, partialPath]) => {
+      Handlebars.registerPartial(partialName, await resolveTemplate(partialPath));
+    }),
+  );
 
   const templates = Object.fromEntries(
     await Promise.all(
