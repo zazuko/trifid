@@ -219,6 +219,17 @@ const trifid = async (
       reply.callNotFound();
     });
 
+  // Relative endpoint URLs resolve against the instance, which lives under the
+  // subpath. The port is read once the server listens, so that a random port
+  // (`0`) works too.
+  const getInstanceUrl = () => {
+    const address = server.server.address();
+    const listeningPort =
+      address !== null && typeof address === 'object' ? address.port : portNumber;
+    const urlHost = host.includes(':') ? `[${host}]` : host;
+    return `http://${urlHost}:${listeningPort}${subpath}`;
+  };
+
   const plugins = await pluginsAssembler(fullConfig, additionalPlugins);
   await applyPlugins(
     server,
@@ -226,9 +237,7 @@ const trifid = async (
     plugins,
     logger,
     templateEngineInstance,
-    // Relative endpoint URLs resolve against the instance, which lives under
-    // the subpath
-    `http://${host}:${portNumber}${subpath}`,
+    getInstanceUrl,
     trifidEvents,
     notFound,
     subpath,

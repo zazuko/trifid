@@ -370,31 +370,57 @@ export interface SPARQLEndpointConfig {
  *
  * @param logger Logger instance.
  * @param configuredEndpoints Configured endpoints.
- * @param instanceHostname Instance hostname, used to resolve relative URLs.
+ * @param getInstanceUrl Get the URL of the instance (including its subpath), used to resolve
+ *   relative endpoint URLs. It is called for each query, so that it can return the port the
+ *   instance actually listens on.
  * @returns Query function.
  */
 export const initQuery = (
   logger: Logger,
   configuredEndpoints: Record<string, SPARQLEndpointConfig> = {},
-  instanceHostname?: string,
+  getInstanceUrl: () => string | undefined = () => undefined,
 ): {
-  endpoints: Record<string, SPARQLClient>;
   query: (pluginLogger: Logger) => TrifidQuery;
 } => {
-  const endpoints = Object.fromEntries(
-    Object.entries(configuredEndpoints).map(([name, options]) => {
-      logger.debug(`Configured following SPARQL endpoint: ${name}`);
-      const { url: endpointUrl, ...otherOptions } = options;
-      // A root-relative endpoint URL (e.g. `/query`) points at a route of this
-      // very Trifid instance, which lives under the configured subpath, so it
-      // is resolved against the instance base rather than the host root.
-      // Absolute URLs are unaffected, and with the default subpath (`/`) this
-      // resolves exactly as before.
-      const relativeEndpointUrl = endpointUrl.startsWith('/') ? endpointUrl.slice(1) : endpointUrl;
-      const url = new URL(relativeEndpointUrl, instanceHostname);
-      return [name, generateClient(url.toString(), otherOptions)];
-    }),
-  );
+  for (const [name, options] of Object.entries(configuredEndpoints)) {
+    if (typeof options?.url !== 'string') {
+      throw new Error(`The SPARQL endpoint '${name}' has no URL configured`);
+    }
+    logger.debug(`Configured following SPARQL endpoint: ${name}`);
+  }
+
+  // One client per endpoint and resolved URL
+  const clients = new Map<string, SPARQLClient>();
+
+  /**
+   * Get the client of a configured endpoint.
+   *
+   * @param name The name of the endpoint.
+   * @returns The client, or `undefined` if the endpoint is not configured.
+   */
+  const getClient = (name: string): SPARQLClient | undefined => {
+    const options = configuredEndpoints[name];
+    if (!options) {
+      return undefined;
+    }
+
+    const { url: endpointUrl, ...otherOptions } = options;
+    // A root-relative endpoint URL (e.g. `/query`) points at a route of this
+    // very Trifid instance, which lives under the configured subpath, so it
+    // is resolved against the instance base rather than the host root.
+    // Absolute URLs are unaffected, and with the default subpath (`/`) this
+    // resolves exactly as before.
+    const relativeEndpointUrl = endpointUrl.startsWith('/') ? endpointUrl.slice(1) : endpointUrl;
+    const url = new URL(relativeEndpointUrl, getInstanceUrl()).toString();
+
+    const key = `${name}\n${url}`;
+    let client = clients.get(key);
+    if (!client) {
+      client = generateClient(url, otherOptions);
+      clients.set(key, client);
+    }
+    return client;
+  };
 
   /**
    * Execute a SPARQL query.
@@ -410,7 +436,7 @@ export const initQuery = (
       const { endpoint: configuredEndpoint, ...otherOptions } = options;
 
       const endpoint = configuredEndpoint || 'default';
-      const client = endpoints[endpoint];
+      const client = getClient(endpoint);
       if (!client) {
         throw new Error(`Unknown SPARQL endpoint: ${endpoint}`);
       }
@@ -419,7 +445,6 @@ export const initQuery = (
     };
 
   return {
-    endpoints,
     query,
   };
 };
