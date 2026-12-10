@@ -127,8 +127,15 @@ describe('renderer options', () => {
       const dataset = rdf.dataset([rdf.quad(rdf.namedNode(iri), description, value)]);
       const render = createEntityRenderer({ options });
       const { entityHtml } = await render(createRequest(), { dataset, entityRoot: iri });
-      // Remove the markers that Lit adds to the rendered HTML
-      return entityHtml.replace(/<!--.*?-->/gs, '');
+      // Remove the markers (HTML comments) that Lit adds to the rendered HTML, until there is
+      // none left, since removing one could join the text around it into a new one
+      let html = entityHtml;
+      let previous;
+      do {
+        previous = html;
+        html = html.replace(/<!--.*?-->/gs, '');
+      } while (html !== previous);
+      return html;
     };
 
     const markdown = rdf.namedNode('https://www.iana.org/assignments/media-types/text/markdown');
