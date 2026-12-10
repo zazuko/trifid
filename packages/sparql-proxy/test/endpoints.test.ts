@@ -306,5 +306,88 @@ describe('sparql-proxy with multiple endpoints', () => {
       equal(otherEndpoint.requests[0]?.query, 'DESCRIBE <http://example.org/thing>');
       doesNotMatch(otherEndpoint.requests[0]?.query ?? '', /127\.0\.0\.1/);
     });
+
+    it('should apply the rewriting configuration of the default endpoint', async () => {
+      const url = await startTrifid({
+        endpoints: {
+          default: {
+            url: defaultEndpoint.url,
+            datasetBaseUrl: 'http://example.org/',
+            rewrite: true,
+          },
+          other: { url: otherEndpoint.url },
+        },
+      });
+      const sparqlQuery = `DESCRIBE <${url}/thing>`;
+
+      await query(url, { query: sparqlQuery });
+      await query(url, { query: sparqlQuery, endpoint: 'other' });
+
+      equal(defaultEndpoint.requests[0]?.query, 'DESCRIBE <http://example.org/thing>');
+      // The other endpoints fall back to the top-level values, not to the ones of the default endpoint
+      equal(otherEndpoint.requests[0]?.query, sparqlQuery);
+    });
+
+    it('should prefer the `datasetBaseUrl` of the default endpoint over the top-level one', async () => {
+      const url = await startTrifid({
+        datasetBaseUrl: 'http://top-level.example.org/',
+        rewrite: true,
+        endpoints: {
+          default: {
+            url: defaultEndpoint.url,
+            datasetBaseUrl: 'http://example.org/',
+          },
+        },
+      });
+
+      await query(url, { query: `DESCRIBE <${url}/thing>` });
+
+      equal(defaultEndpoint.requests[0]?.query, 'DESCRIBE <http://example.org/thing>');
+    });
+
+    it('should use the top-level rewriting configuration if the default endpoint does not override it', async () => {
+      const url = await startTrifid({
+        datasetBaseUrl: 'http://example.org/',
+        rewrite: true,
+        endpoints: {
+          default: { url: defaultEndpoint.url },
+          other: { url: otherEndpoint.url },
+        },
+      });
+      const sparqlQuery = `DESCRIBE <${url}/thing>`;
+
+      await query(url, { query: sparqlQuery });
+      await query(url, { query: sparqlQuery, endpoint: 'other' });
+
+      equal(defaultEndpoint.requests[0]?.query, 'DESCRIBE <http://example.org/thing>');
+      equal(otherEndpoint.requests[0]?.query, 'DESCRIBE <http://example.org/thing>');
+    });
+
+    it('should let the default endpoint disable the rewrite toggle', async () => {
+      const url = await startTrifid({
+        endpoints: {
+          default: {
+            url: defaultEndpoint.url,
+            datasetBaseUrl: 'http://example.org/',
+            rewrite: true,
+            allowRewriteToggle: false,
+          },
+          other: {
+            url: otherEndpoint.url,
+            datasetBaseUrl: 'http://example.org/',
+            rewrite: true,
+          },
+        },
+      });
+      const sparqlQuery = `DESCRIBE <${url}/thing>`;
+
+      await query(url, { query: sparqlQuery, rewrite: 'false' });
+      await query(url, { query: sparqlQuery, rewrite: 'false', endpoint: 'other' });
+
+      // The toggle is ignored by the default endpoint…
+      equal(defaultEndpoint.requests[0]?.query, 'DESCRIBE <http://example.org/thing>');
+      // …but still allowed by the other one, as the top-level `allowRewriteToggle` is `true`
+      equal(otherEndpoint.requests[0]?.query, sparqlQuery);
+    });
   });
 });
