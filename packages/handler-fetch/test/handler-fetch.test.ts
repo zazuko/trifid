@@ -101,6 +101,43 @@ describe('trifid-handler-fetch', () => {
     });
   });
 
+  describe('query form', () => {
+    it('should not treat a SELECT query that mentions CONSTRUCT as a graph query', async () => {
+      const query = `# CONSTRUCT and DESCRIBE in a comment
+        SELECT ?name WHERE {
+          ?s <http://xmlns.com/foaf/0.1/name> ?name
+          FILTER(?name != "CONSTRUCT" && ?s != <http://example.org/DESCRIBE>)
+        }`;
+      const { response, contentType } = await performOxigraphQuery(store, query);
+      strictEqual(contentType, 'application/sparql-results+json');
+      strictEqual(JSON.parse(response).results.bindings.length, 2);
+    });
+
+    it('should not treat an ASK query that mentions DESCRIBE as a graph query', async () => {
+      const query = 'ASK { ?s ?p "describe" }';
+      const { response, contentType } = await performOxigraphQuery(store, query);
+      strictEqual(contentType, 'application/sparql-results+json');
+      strictEqual(JSON.parse(response).boolean, false);
+    });
+
+    it('should detect a CONSTRUCT query after the prologue and comments', async () => {
+      const query = `# A comment with SELECT
+        BASE <http://example.org/>
+        PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+        prefix : <http://example.org/select#>
+        construct { ?s foaf:name ?name } WHERE { ?s foaf:name ?name }`;
+      const { response, contentType } = await performOxigraphQuery(store, query);
+      strictEqual(contentType, 'application/n-quads');
+      strictEqual(response.trim().split('\n').length, 2);
+    });
+
+    it('should detect a lowercase DESCRIBE query', async () => {
+      const query = 'describe <http://example.org/person1>';
+      const { contentType } = await performOxigraphQuery(store, query);
+      strictEqual(contentType, 'application/n-quads');
+    });
+  });
+
   describe('Invalid queries', () => {
     it('simple', async () => {
       const query = 'INVALID_KEYWORD { ?s ?p ?o } WHERE { ?s ?p ?o }';
