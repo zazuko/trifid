@@ -1,9 +1,11 @@
+import { createServer } from 'node:http';
 import { describe, it, beforeEach, afterEach } from 'node:test';
-import { equal, deepEqual, match, ok } from 'node:assert';
+import { equal, deepEqual, ok } from 'node:assert';
 import trifidCore, { getListenerURL } from 'trifid-core';
 import rdf from '@zazuko/env-node';
 import sparqlProxy from '../index.ts';
 
+import type { AddressInfo } from 'node:net';
 import type { FastifyInstance } from 'fastify';
 import type { ConfigRecord } from 'trifid-core';
 
@@ -55,21 +57,33 @@ describe('sparql-proxy', () => {
     const forwardedProperties = rdf.termMap([[rdf.ns.sd.feature, undefined]]);
 
     it('does not serve Service Description when there are any query string', async () => {
-      // given
-      const url = await startTrifid({
-        serviceDescriptionTimeout: 0,
+      // given: a local endpoint, which the request is proxied to
+      const endpoint = createServer((req, res) => {
+        req.resume();
+        req.on('end', () => {
+          res.writeHead(200, { 'content-type': 'text/plain' });
+          res.end('proxied');
+        });
       });
+      await new Promise<void>((resolve) => endpoint.listen(0, '127.0.0.1', resolve));
+      const { port } = endpoint.address() as AddressInfo;
 
-      // when
-      const response = await rdf.fetch(`${url}/query?foo=bar`);
-      // Read the body, so that the connection does not delay closing the instance
-      await response.text();
+      try {
+        const url = await startTrifid({
+          endpointUrl: `http://127.0.0.1:${port}/sparql`,
+          serviceDescriptionTimeout: 0,
+        });
 
-      // then
-      match(
-        response.headers.get('content-type') ?? '',
-        /^(text\/plain|text\/html|application\/json).*/,
-      );
+        // when
+        const response = await rdf.fetch(`${url}/query?foo=bar`);
+        const body = await response.text();
+
+        // then
+        equal(response.headers.get('content-type'), 'text/plain');
+        equal(body, 'proxied');
+      } finally {
+        endpoint.close();
+      }
     });
 
     for (const [property] of forwardedProperties) {

@@ -29,6 +29,6 @@ plugins:
     config:
       url: file:../data/data.ttl
       contentType: text/turtle
-      baseIRI: http://example.com
+      baseIri: http://example.com
       graphName: http://example.com/graph
       unionDefaultGraph: true

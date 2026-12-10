@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
-import { strictEqual } from 'node:assert';
+import { rejects, strictEqual } from 'node:assert';
 
-import trifidCore, { getListenerURL, assertRejection } from '../../index.ts';
+import trifidCore, { getListenerURL } from '../../index.ts';
 
 import redirectPlugin from '../../plugins/redirect.ts';
 
@@ -28,9 +28,12 @@ const createTrifidInstance = async (config: ConfigRecord) => {
 };
 
 describe('redirect plugin', () => {
-  it('should throw if the target parameter is not set', () => {
-    // @ts-expect-error
-    assertRejection(redirectPlugin({ config: {}, logger: { debug: (_: any) => {} } }));
+  it('should throw if the target parameter is not set', async () => {
+    await rejects(
+      // @ts-expect-error -- only the fields used by the plugin are given
+      redirectPlugin({ config: {}, logger: { debug: () => {} } }),
+      { message: "configuration is missing 'target' field" },
+    );
   });
 
   it('should redirect request', async () => {

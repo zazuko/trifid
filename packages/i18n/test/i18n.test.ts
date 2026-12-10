@@ -1,4 +1,4 @@
-import { strictEqual } from 'node:assert';
+import { rejects, strictEqual } from 'node:assert';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it, afterEach } from 'node:test';
@@ -69,14 +69,9 @@ describe('trifid-plugin-i18n', () => {
   });
 
   it('should throw if no directory is defined', async () => {
-    try {
-      await createTrifidInstance({});
-    } catch (error) {
-      strictEqual(
-        (error as Error).message,
-        "The 'directory' configuration field should be a non-empty string.",
-      );
-    }
+    await rejects(createTrifidInstance({}), {
+      message: "The 'directory' configuration field should be a non-empty string.",
+    });
   });
 
   it('should work with EN as default locale', async () => {
