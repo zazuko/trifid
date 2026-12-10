@@ -87,11 +87,28 @@ describe('sparql-proxy with multiple endpoints', () => {
     });
   };
 
+  /**
+   * Send a query to the proxy, and read the whole response.
+   *
+   * The body is always read: an unread body keeps the connection busy, and
+   * closing the instance then waits for the keep-alive timeout (72 seconds).
+   *
+   * @param url URL of the instance.
+   * @param params Query parameters.
+   * @param cookie Value of the `cookie` header.
+   * @returns Status, headers and body of the response.
+   */
   const query = async (url: string, params: Record<string, string> = {}, cookie?: string) => {
     const search = new URLSearchParams({ query: 'ASK {}', ...params });
-    return await fetch(`${url}/query?${search}`, {
+    const response = await fetch(`${url}/query?${search}`, {
       headers: cookie ? { cookie } : {},
     });
+    const body = await response.text();
+    return {
+      status: response.status,
+      headers: response.headers,
+      text: async () => body,
+    };
   };
 
   before(async () => {
