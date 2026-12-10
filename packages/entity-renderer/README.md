@@ -81,6 +81,43 @@ labelProperties:
   - http://www.w3.org/2000/01/rdf-schema#label
 ```
 
+### Rich literals: Markdown, HTML and XML
+
+Literals can be rendered as Markdown, HTML or XML instead of plain text.
+This is disabled by default.
+Each format is configured with the same four options, shown here for Markdown (replace `markdown` by `html` or `xml`):
+
+| Option               | Default                      | Description                                                                     |
+| -------------------- | ---------------------------- | ------------------------------------------------------------------------------- |
+| `renderMarkdown`     | `false`                      | Enable the format                                                               |
+| `markdownDatatypes`  | well-known datatypes (below) | Datatypes of the literals to render, as IRIs or prefixed names; `*` for any one |
+| `markdownProperties` | none                         | Properties whose literal values are rendered, whatever their datatype           |
+| `markdownFeatures`   | `strong`, `emphasis`, `link`, `break` | Kinds of items to render; the other ones are displayed as text         |
+
+```yaml
+plugins:
+  # […]
+  entity-renderer:
+    module: "@zazuko/trifid-entity-renderer"
+    config:
+      renderMarkdown: true
+      markdownProperties:
+        - schema:description
+      markdownFeatures: [strong, emphasis, link, break, list]
+      renderHtml: true
+```
+
+- Default datatypes:
+  - Markdown: `https://www.iana.org/assignments/media-types/text/markdown`, `http://www.w3.org/ns/iana/media-types/text/markdown#Resource` and `http://ns.ontowiki.net/SysOnt/Markdown`
+  - HTML: `rdf:HTML`, `https://www.iana.org/assignments/media-types/text/html` and `http://www.w3.org/ns/iana/media-types/text/html#Resource`
+  - XML: `rdf:XMLLiteral`, `https://www.iana.org/assignments/media-types/application/xml` and `http://www.w3.org/ns/iana/media-types/application/xml#Resource`
+- Features: `strong`, `emphasis`, `link` and `break` by default, and also `strikethrough`, `code`, `codeblock`, `heading`, `list`, `blockquote`, `image`, `table` and `rule`.
+- XML is rendered like HTML (XHTML elements, by local name); the other elements are reduced to their text.
+- The rendered content is sanitized: scripts, styles, event handlers and other attributes are removed, raw HTML in Markdown is displayed as text, links only use `http`, `https` or `mailto`, and images only use `http` or `https`.
+- The prefixed names can use these prefixes: `schema`, `rdf`, `rdfs`, `skos`, `skosxl`, `foaf`, `dash`, `xsd`, `sh` and `vcard`.
+
+The defaults are the ones of [rdf-entity-webcomponent](https://github.com/zazuko/rdf-entity-webcomponent#rich-literals-markdown-html-and-xml).
+
 ## Rewriting
 
 You can configure if the plugin needs to perform any rewriting on the result to the SPARQL queries.
