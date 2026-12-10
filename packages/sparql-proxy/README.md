@@ -63,7 +63,36 @@ plugins:
 
       # Configure the log level for the queries
       queryLogLevel: debug # Log level for the queries
+
+      # Configure the service description, see the "Service description" section below
+      serviceDescriptionTimeout: 5000 # Maximum time to wait for the service description of the endpoint, in milliseconds
+      # serviceDescriptionFormat: text/turtle # The `Accept` header used to fetch it (default: `*/*`)
 ```
+
+## Requests
+
+Without `paths`, the plugin handles `/query` and `/query/`, for the `GET` and `POST` methods.
+Send the queries to `/query`: apart from the [service description](#service-description), the requests to `/query/` are redirected to `/query` and lose their query string.
+
+The query is read from:
+
+- the `query` query parameter, for `GET` requests
+- the `query` field of a form (`application/x-www-form-urlencoded`), or the whole body with the `application/sparql-query` content type, for `POST` requests
+
+The plugin always sends the query to the endpoint as a `POST` request with a form `query` field.
+It forwards the `Accept` header of the request, or sends `Accept: application/sparql-results+json` if the request has none.
+A `format` query parameter that is configured in `formats` replaces it.
+
+## Service description
+
+A `GET` request without any query parameter returns a [service description](https://www.w3.org/TR/sparql11-service-description/) of the default endpoint.
+Its format is negotiated with the `Accept` header of the request, among JSON-LD, N-Quads, N-Triples, N3 and Turtle; if none of them is acceptable, the plugin answers with a 406 error.
+
+The plugin fetches the service description once, when it starts, using a `GET` request on the URL of the default endpoint.
+It only keeps the properties of the SPARQL service description vocabulary, and sets `sd:endpoint` to the URL of the request.
+If the endpoint does not answer within `serviceDescriptionTimeout` milliseconds (`5000` by default), or with an error, a minimal service description is returned instead.
+
+`serviceDescriptionFormat` sets the `Accept` header of that request (`*/*` by default), for endpoints that need a specific format.
 
 ## Multiple endpoints
 
@@ -109,6 +138,9 @@ plugins:
 ```
 
 If `endpoints.default.url` is not an absolute URL, the top-level `endpointUrl`, `username`, `password` and `headers` values are used for the default endpoint.
+
+This is needed because the `globals` section is merged into the configuration of every plugin, this one included.
+The `globals.endpoints` that tells the other plugins to query the SPARQL proxy (`default.url: /query`, see below) also becomes the `endpoints` of this plugin, and `/query` must not be proxied to itself.
 
 ### Selecting an endpoint
 
