@@ -12,6 +12,7 @@ import rehypeSlug from 'rehype-slug';
 import rehypeAutolinkHeadings from 'rehype-autolink-headings';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { joinSubpath } from 'trifid-core';
 import type { TrifidPlugin } from 'trifid-core';
 
 import addClasses from './addClasses.ts';
@@ -187,7 +188,7 @@ const entriesForLanguage = (
 };
 
 const factory: TrifidPlugin = async (trifid) => {
-  const { config, server, render } = trifid;
+  const { config, server, render, subpath } = trifid;
 
   const entries = (config?.entries ?? {}) as Record<string, Record<string, unknown>>;
   const defaults = (config?.defaults ?? {}) as Record<string, unknown>;
@@ -253,7 +254,8 @@ const factory: TrifidPlugin = async (trifid) => {
       const mountAtPathSlash = mountPath.endsWith('/') ? mountPath : `${mountPath}/`;
 
       for (const item of items) {
-        const routePath = `${mountAtPathSlash}${item.name}`;
+        // Routes are mounted under the subpath the instance is served from
+        const routePath = joinSubpath(subpath, `${mountAtPathSlash}${item.name}`);
 
         /**
          * Route handler for the specific content.

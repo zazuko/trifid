@@ -6,7 +6,7 @@ import markdownContentTrifidPlugin from '../src/index.ts';
 
 import type { ConfigRecord } from 'trifid-core';
 
-const createTrifidInstance = async (config?: ConfigRecord) => {
+const createTrifidInstance = async (config?: ConfigRecord, subpath?: string) => {
   return await trifidCore(
     {
       server: {
@@ -14,6 +14,7 @@ const createTrifidInstance = async (config?: ConfigRecord) => {
           port: 4242,
         },
         logLevel: 'warn',
+        ...(subpath ? { subpath } : {}),
       },
     },
     {
@@ -661,6 +662,60 @@ describe('@zazuko/trifid-markdown-content', () => {
         // eslint-disable-next-line no-useless-catch
       } catch (e) {
         throw e;
+      } finally {
+        await trifidListener.close();
+      }
+    });
+  });
+
+  describe('served under a subpath', () => {
+    const config = {
+      entries: {
+        default: {
+          directory: './test/support/content/',
+          mountPath: '/content',
+        },
+      },
+    };
+
+    it('should serve the content under the subpath', async () => {
+      const trifidInstance = await createTrifidInstance(config, '/SUBPATH');
+      const trifidListener = await trifidInstance.start();
+      try {
+        const res = await fetch(`${getListenerURL(trifidListener)}/SUBPATH/content/test-entry/`);
+        const body = await res.text();
+
+        strictEqual(res.status, 200);
+        strictEqual(/This is a test/.test(body), true);
+      } finally {
+        await trifidListener.close();
+      }
+    });
+
+    it('should redirect to the trailing slash under the subpath', async () => {
+      const trifidInstance = await createTrifidInstance(config, '/SUBPATH');
+      const trifidListener = await trifidInstance.start();
+      try {
+        const res = await fetch(`${getListenerURL(trifidListener)}/SUBPATH/content/test-entry`, {
+          redirect: 'manual',
+        });
+        await res.text();
+
+        strictEqual(res.status, 302);
+        strictEqual(res.headers.get('location'), '/SUBPATH/content/test-entry/');
+      } finally {
+        await trifidListener.close();
+      }
+    });
+
+    it('should not serve the content at the root anymore', async () => {
+      const trifidInstance = await createTrifidInstance(config, '/SUBPATH');
+      const trifidListener = await trifidInstance.start();
+      try {
+        const res = await fetch(`${getListenerURL(trifidListener)}/content/test-entry/`);
+        await res.text();
+
+        strictEqual(res.status, 404);
       } finally {
         await trifidListener.close();
       }
