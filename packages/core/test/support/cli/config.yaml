@@ -1,0 +1,4 @@
+server:
+  listener:
+    port: 0
+  logLevel: info
