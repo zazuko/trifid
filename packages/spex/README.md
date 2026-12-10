@@ -38,3 +38,6 @@ The following options are supported (all of them optional):
 - `graph`: Default graph to display
 - `prefixes`: List of custom prefixes (e.g. `[{ prefix: 'ex', namespace: 'http://example.org' }]`)
 - `forceIntrospection`: force introspection
+
+SPEX queries the SPARQL endpoint from the browser, so the `user` and `password` values are embedded in the HTML page sent to every visitor.
+Only use them for credentials that may be public, such as those of a read-only account.
