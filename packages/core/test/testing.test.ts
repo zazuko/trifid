@@ -1,0 +1,190 @@
+import { describe, it } from 'node:test';
+import { deepStrictEqual, match, ok, rejects, strictEqual, throws } from 'node:assert';
+
+import {
+  assertRejection,
+  createFakeLogger,
+  createPluginArgument,
+  fetchText,
+  startFakeSparqlEndpoint,
+  startTestInstance,
+} from '../lib/testing/index.ts';
+
+import type { TrifidPlugin } from '../types/index.ts';
+
+const helloPlugin: TrifidPlugin = async ({ config }) => ({
+  defaultConfiguration: async () => ({ methods: ['GET'], paths: ['/hello'] }),
+  routeHandler: async () => async (_request, reply) => {
+    reply.type('text/plain; charset=utf-8').send(`hello ${config.name ?? 'world'}`);
+  },
+});
+
+describe('trifid-core/test', () => {
+  describe('assertRejection', () => {
+    it('should pass when the promise rejects', async () => {
+      await assertRejection(Promise.reject(new Error('boom')));
+    });
+
+    it('should check the error message', async () => {
+      await assertRejection(Promise.reject(new Error('boom')), 'boom');
+      await assertRejection(Promise.reject(new Error('big boom')), /boom/);
+      await rejects(assertRejection(Promise.reject(new Error('boom')), 'bang'));
+      await rejects(assertRejection(Promise.reject(new Error('boom')), /bang/));
+    });
+
+    it('should fail when the promise resolves', async () => {
+      await rejects(assertRejection(Promise.resolve()));
+    });
+  });
+
+  describe('startTestInstance', () => {
+    it('should start an instance with the given plugins', async () => {
+      await using instance = await startTestInstance({
+        hello: { module: helloPlugin, config: { name: 'test' } },
+      });
+      match(instance.url, /^http:\/\/.+:\d+$/);
+
+      const response = await instance.fetch('/hello');
+      strictEqual(response.status, 200);
+      strictEqual(response.contentType, 'text/plain');
+      strictEqual(response.body, 'hello test');
+    });
+
+    it('should serve the instance under a subpath', async () => {
+      await using instance = await startTestInstance(
+        { hello: { module: helloPlugin } },
+        { subpath: '/sub' },
+      );
+
+      strictEqual((await instance.fetch('/sub/hello')).body, 'hello world');
+      strictEqual((await instance.fetch('/hello')).status, 404);
+    });
+
+    it('should merge the additional configuration', async () => {
+      await using instance = await startTestInstance(
+        { hello: { module: helloPlugin } },
+        { config: { globals: { name: 'from globals' } } },
+      );
+
+      strictEqual((await instance.fetch('/hello')).body, 'hello from globals');
+    });
+
+    it('should close only once', async () => {
+      const instance = await startTestInstance();
+      await instance.close();
+      await instance.close();
+      await rejects(fetch(`${instance.url}/`));
+    });
+  });
+
+  describe('fetchText', () => {
+    it('should read the body and parse JSON', async () => {
+      await using endpoint = await startFakeSparqlEndpoint(() => ({
+        contentType: 'application/sparql-results+json; charset=utf-8',
+        body: '{"boolean":true}',
+      }));
+
+      const response = await fetchText(endpoint.url);
+      strictEqual(response.contentType, 'application/sparql-results+json');
+      deepStrictEqual(response.json(), { boolean: true });
+    });
+  });
+
+  describe('startFakeSparqlEndpoint', () => {
+    it('should answer with an empty response by default', async () => {
+      await using endpoint = await startFakeSparqlEndpoint();
+
+      const response = await fetchText(endpoint.url);
+      strictEqual(response.status, 200);
+      strictEqual(response.body, '');
+    });
+
+    it('should record the query, whatever the way it is sent', async () => {
+      await using endpoint = await startFakeSparqlEndpoint();
+      const query = 'ASK { ?s ?p ?o }';
+
+      await fetchText(`${endpoint.url}?query=${encodeURIComponent(query)}`);
+      await fetchText(endpoint.url, { method: 'POST', body: new URLSearchParams({ query }) });
+      await fetchText(endpoint.url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/sparql-query' },
+        body: query,
+      });
+
+      deepStrictEqual(
+        endpoint.requests.map(({ method, query }) => [method, query]),
+        [
+          ['GET', query],
+          ['POST', query],
+          ['POST', query],
+        ],
+      );
+
+      endpoint.reset();
+      strictEqual(endpoint.requests.length, 0);
+    });
+
+    it('should change its response and stream it', async () => {
+      await using endpoint = await startFakeSparqlEndpoint();
+      endpoint.respond(({ query }) => ({
+        status: 201,
+        contentType: 'text/turtle',
+        body: [query, ' streamed'],
+      }));
+
+      const response = await fetchText(`${endpoint.url}?query=hello`);
+      strictEqual(response.status, 201);
+      strictEqual(response.contentType, 'text/turtle');
+      strictEqual(response.body, 'hello streamed');
+    });
+
+    it('should answer with a 500 when the handler fails', async () => {
+      await using endpoint = await startFakeSparqlEndpoint(() => {
+        throw new Error('handler failed');
+      });
+
+      const response = await fetchText(endpoint.url);
+      strictEqual(response.status, 500);
+      strictEqual(response.body, 'handler failed');
+    });
+  });
+
+  describe('createFakeLogger', () => {
+    it('should record the messages by level, including from child loggers', () => {
+      const { logger, messages } = createFakeLogger();
+      logger.info('first');
+      logger.child({}).warn({ key: 'value' }, 'second');
+      logger.error(new Error('third'));
+
+      deepStrictEqual(messages.info, ['first']);
+      deepStrictEqual(messages.warn, ['{"key":"value"} second']);
+      deepStrictEqual(messages.error, ['third']);
+      deepStrictEqual(messages.debug, []);
+    });
+  });
+
+  describe('createPluginArgument', () => {
+    it('should give a complete argument, with overrides', async () => {
+      const argument = createPluginArgument({ config: { name: 'test' } });
+
+      deepStrictEqual(argument.config, { name: 'test' });
+      strictEqual(argument.subpath, '/');
+      strictEqual(
+        await argument.render({} as Parameters<typeof argument.render>[0], 'template', {}),
+        '',
+      );
+      await rejects(argument.query('ASK {}'), /No SPARQL endpoint/);
+      ok(argument.trifidEvents);
+    });
+
+    it('should explain that the server is not available', () => {
+      const argument = createPluginArgument();
+      throws(() => argument.server.log, /startTestInstance/);
+    });
+
+    it('should be enough to call a plugin directly', async () => {
+      const plugin = await helloPlugin(createPluginArgument());
+      ok(plugin?.routeHandler);
+    });
+  });
+});

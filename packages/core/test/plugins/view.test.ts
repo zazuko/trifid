@@ -1,137 +1,91 @@
 import { describe, it, before, after } from 'node:test';
-import { strictEqual, match, ok, rejects } from 'node:assert';
+import { strictEqual, match, ok } from 'node:assert';
 import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
-import trifidCore, { getListenerURL } from '../../index.ts';
+import {
+  assertRejection,
+  createFakeLogger,
+  createPluginArgument,
+  startTestInstance,
+} from '../../lib/testing/index.ts';
 
 import viewPlugin from '../../plugins/view.ts';
 
 import type { ConfigRecord } from '../../index.ts';
 
-const currentDir = dirname(fileURLToPath(import.meta.url));
+const viewsDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'support', 'plugins', 'view');
 
-const createTrifidInstance = async (config: ConfigRecord) => {
-  return await trifidCore(
-    {
-      server: {
-        listener: {
-          port: 0,
-        },
-        logLevel: 'warn',
-      },
-    },
-    {
-      view: {
-        module: viewPlugin,
-        paths: ['/view'],
-        config,
-      },
-    },
-  );
-};
+const startInstance = (config: ConfigRecord) =>
+  startTestInstance({ view: { module: viewPlugin, paths: ['/view'], config } });
 
 describe('view plugin', () => {
   it('should throw if the path parameter is not set', async () => {
-    await rejects(
-      // @ts-expect-error -- only the fields used by the plugin are given
-      viewPlugin({ config: {}, logger: { error: () => {} } }),
-      { message: "configuration is missing 'path' field" },
+    await assertRejection(
+      viewPlugin(createPluginArgument()),
+      "configuration is missing 'path' field",
     );
   });
 
   it('should throw if the path parameter is set to an empty string', async () => {
-    await rejects(
-      // @ts-expect-error -- only the fields used by the plugin are given
-      viewPlugin({ config: { path: '' }, logger: { error: () => {} } }),
-      { message: "configuration is missing 'path' field" },
+    await assertRejection(
+      viewPlugin(createPluginArgument({ config: { path: '' } })),
+      "configuration is missing 'path' field",
     );
   });
 
   it('should throw if the file does not exist', async () => {
-    const trifidInstance = await createTrifidInstance({
-      path: 'non-existant-file',
-    });
-    const trifidListener = await trifidInstance.start();
-    const pluginUrl = `${getListenerURL(trifidListener)}/view`;
-    const response = await fetch(pluginUrl);
-    await response.text();
-    await trifidListener.close();
+    await using instance = await startInstance({ path: 'non-existant-file' });
+    const response = await instance.fetch('/view');
 
     strictEqual(response.status, 500);
   });
 
   it('should work with a basic template', async () => {
-    const trifidInstance = await createTrifidInstance({
-      path: join(currentDir, '..', 'support', 'plugins', 'view', 'basic.hbs'),
-    });
-    const trifidListener = await trifidInstance.start();
-    const pluginUrl = `${getListenerURL(trifidListener)}/view`;
-    const response = await fetch(pluginUrl);
-    const text = await response.text();
-    await trifidListener.close();
-    match(text, /Hello world!/);
+    await using instance = await startInstance({ path: join(viewsDir, 'basic.hbs') });
+    const response = await instance.fetch('/view');
 
     strictEqual(response.status, 200);
+    match(response.body, /Hello world!/);
   });
 
   it('should forward the context', async () => {
-    const trifidInstance = await createTrifidInstance({
-      path: join(currentDir, '..', 'support', 'plugins', 'view', 'context.hbs'),
-      context: {
-        data: 'Hello world!',
-      },
+    await using instance = await startInstance({
+      path: join(viewsDir, 'context.hbs'),
+      context: { data: 'Hello world!' },
     });
-    const trifidListener = await trifidInstance.start();
-    const pluginUrl = `${getListenerURL(trifidListener)}/view`;
-    const response = await fetch(pluginUrl);
-    const text = await response.text();
-    await trifidListener.close();
-    match(text, /Template: Hello world!/);
+    const response = await instance.fetch('/view');
 
     strictEqual(response.status, 200);
+    match(response.body, /Template: Hello world!/);
   });
 
   it('should be able to set a custom title', async () => {
-    const trifidInstance = await createTrifidInstance({
-      path: join(currentDir, '..', 'support', 'plugins', 'view', 'context.hbs'),
-      options: {
-        title: 'Hello world!',
-      },
+    await using instance = await startInstance({
+      path: join(viewsDir, 'context.hbs'),
+      options: { title: 'Hello world!' },
     });
-    const trifidListener = await trifidInstance.start();
-    const pluginUrl = `${getListenerURL(trifidListener)}/view`;
-    const response = await fetch(pluginUrl);
-    const text = await response.text();
-    await trifidListener.close();
-    match(text.toLowerCase(), /<title>hello world!<\/title>/);
-    match(text, /Hello world!/);
+    const response = await instance.fetch('/view');
 
     strictEqual(response.status, 200);
+    match(response.body.toLowerCase(), /<title>hello world!<\/title>/);
+    match(response.body, /Hello world!/);
   });
 
   it('should be able to set a custom title and set context', async () => {
-    const trifidInstance = await createTrifidInstance({
-      path: join(currentDir, '..', 'support', 'plugins', 'view', 'context.hbs'),
-      options: {
-        title: 'Custom Title',
-      },
-      context: {
-        data: 'Hello world!',
-      },
+    await using instance = await startInstance({
+      path: join(viewsDir, 'context.hbs'),
+      options: { title: 'Custom Title' },
+      context: { data: 'Hello world!' },
     });
-    const trifidListener = await trifidInstance.start();
-    const pluginUrl = `${getListenerURL(trifidListener)}/view`;
-    const response = await fetch(pluginUrl);
-    const text = await response.text();
-    await trifidListener.close();
-    match(text.toLowerCase(), /<title>custom title<\/title>/);
-    match(text, /Custom Title/);
-    match(text, /Template: Hello world!/);
+    const response = await instance.fetch('/view');
 
     strictEqual(response.status, 200);
+    match(response.body.toLowerCase(), /<title>custom title<\/title>/);
+    match(response.body, /Custom Title/);
+    match(response.body, /Template: Hello world!/);
   });
 
   describe('template file reporting', () => {
@@ -158,21 +112,15 @@ describe('view plugin', () => {
      * @returns The reported errors.
      */
     const loadPlugin = async (config: ConfigRecord) => {
-      const errors: string[] = [];
-      const logger = {
-        error: (message: unknown) => {
-          errors.push(`${message}`);
-        },
-      };
+      const { logger, messages } = createFakeLogger();
 
       try {
-        // @ts-expect-error only the fields used by the factory are provided
-        await viewPlugin({ config, logger, render: async () => '' });
+        await viewPlugin(createPluginArgument({ config, logger }));
       } catch {
         // The missing `path` case rejects, which is asserted separately
       }
 
-      return errors;
+      return messages.error;
     };
 
     it('should report a missing path', async () => {

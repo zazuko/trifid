@@ -3,17 +3,11 @@ import { strictEqual, ok } from 'node:assert';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import trifidCore, {
-  getListenerURL,
-  normalizeSubpath,
-  joinSubpath,
-  sparqlGetRewriteConfiguration,
-} from '../index.ts';
+import { normalizeSubpath, joinSubpath, sparqlGetRewriteConfiguration } from '../index.ts';
+import { fetchText, startTestInstance } from '../lib/testing/index.ts';
 
 import staticPlugin from '../plugins/static.ts';
 import healthPlugin from '../plugins/health.ts';
-
-import type { FastifyInstance } from 'fastify';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 
@@ -21,34 +15,16 @@ const currentDir = dirname(fileURLToPath(import.meta.url));
  * Start a Trifid instance, optionally served under a subpath.
  *
  * @param subpath The subpath to serve the instance under.
- * @returns The started listener.
+ * @returns The started instance.
  */
-const startInstance = async (subpath?: string): Promise<FastifyInstance> => {
-  const trifidInstance = await trifidCore(
+const startInstance = (subpath?: string) =>
+  startTestInstance(
     {
-      server: {
-        listener: {
-          port: 0,
-        },
-        logLevel: 'warn',
-        ...(subpath ? { subpath } : {}),
-      },
+      health: { module: healthPlugin },
+      static: { module: staticPlugin, config: { directory: `${currentDir}/support/` } },
     },
-    {
-      health: {
-        module: healthPlugin,
-      },
-      static: {
-        module: staticPlugin,
-        config: {
-          directory: `${currentDir}/support/`,
-        },
-      },
-    },
+    { subpath },
   );
-
-  return await trifidInstance.start();
-};
 
 describe('subpath', () => {
   describe('normalizeSubpath', () => {
@@ -91,103 +67,79 @@ describe('subpath', () => {
 
   describe('without a configured subpath', () => {
     it('should serve routes at the root', async () => {
-      const listener = await startInstance();
-      const response = await fetch(`${getListenerURL(listener)}/healthz`);
-      await response.text();
-      await listener.close();
+      await using instance = await startInstance();
+      const response = await instance.fetch('/healthz');
 
       strictEqual(response.status, 200);
     });
 
     it('should serve static files at the root', async () => {
-      const listener = await startInstance();
-      const response = await fetch(`${getListenerURL(listener)}/test.txt`);
-      const body = await response.text();
-      await listener.close();
+      await using instance = await startInstance();
+      const response = await instance.fetch('/test.txt');
 
       strictEqual(response.status, 200);
-      strictEqual(body.trim(), 'some text');
+      strictEqual(response.body.trim(), 'some text');
     });
 
     it('should render templates with root-relative assets', async () => {
-      const listener = await startInstance();
-      const response = await fetch(`${getListenerURL(listener)}/not-found`, {
-        headers: { accept: 'text/html' },
-      });
-      const body = await response.text();
-      await listener.close();
+      await using instance = await startInstance();
+      const response = await instance.fetch('/not-found', { headers: { accept: 'text/html' } });
 
-      ok(body.includes('href="/static/core/style.css"'));
+      ok(response.body.includes('href="/static/core/style.css"'));
     });
   });
 
   describe('with a configured subpath', () => {
     it('should serve routes under the subpath', async () => {
-      const listener = await startInstance('/SUBPATH');
-      const response = await fetch(`${getListenerURL(listener)}/SUBPATH/healthz`);
-      await response.text();
-      await listener.close();
+      await using instance = await startInstance('/SUBPATH');
+      const response = await instance.fetch('/SUBPATH/healthz');
 
       strictEqual(response.status, 200);
     });
 
     it('should not serve routes at the root anymore', async () => {
-      const listener = await startInstance('/SUBPATH');
-      const response = await fetch(`${getListenerURL(listener)}/healthz`);
-      await response.text();
-      await listener.close();
+      await using instance = await startInstance('/SUBPATH');
+      const response = await instance.fetch('/healthz');
 
       strictEqual(response.status, 404);
     });
 
     it('should serve static files under the subpath', async () => {
-      const listener = await startInstance('/SUBPATH');
-      const response = await fetch(`${getListenerURL(listener)}/SUBPATH/test.txt`);
-      const body = await response.text();
-      await listener.close();
+      await using instance = await startInstance('/SUBPATH');
+      const response = await instance.fetch('/SUBPATH/test.txt');
 
       strictEqual(response.status, 200);
-      strictEqual(body.trim(), 'some text');
+      strictEqual(response.body.trim(), 'some text');
     });
 
     it('should render templates with subpath-prefixed assets', async () => {
-      const listener = await startInstance('/SUBPATH');
-      const response = await fetch(`${getListenerURL(listener)}/SUBPATH/not-found`, {
+      await using instance = await startInstance('/SUBPATH');
+      const response = await instance.fetch('/SUBPATH/not-found', {
         headers: { accept: 'text/html' },
       });
-      const body = await response.text();
-      await listener.close();
 
-      ok(body.includes('href="/SUBPATH/static/core/style.css"'));
-      ok(!body.includes('href="/static/core/style.css"'));
+      ok(response.body.includes('href="/SUBPATH/static/core/style.css"'));
+      ok(!response.body.includes('href="/static/core/style.css"'));
     });
 
     it('should serve the fonts imported by the core stylesheet under the subpath', async () => {
-      const listener = await startInstance('/SUBPATH');
-      const styleUrl = `${getListenerURL(listener)}/SUBPATH/static/core/style.css`;
-      try {
-        const style = await (await fetch(styleUrl)).text();
-        const imports = [...style.matchAll(/@import url\('([^']+)'\)/g)].map(
-          ([, path]) => new URL(path as string, styleUrl).href,
-        );
+      await using instance = await startInstance('/SUBPATH');
+      const style = await instance.fetch('/SUBPATH/static/core/style.css');
+      const imports = [...style.body.matchAll(/@import url\('([^']+)'\)/g)].map(
+        ([, path]) => new URL(path as string, style.url).href,
+      );
 
-        ok(imports.length > 0, 'the stylesheet should import the fonts');
-        for (const importUrl of imports) {
-          ok(importUrl.includes('/SUBPATH/'), `${importUrl} should be under the subpath`);
-          const response = await fetch(importUrl);
-          await response.text();
-          strictEqual(response.status, 200, `${importUrl} should be served`);
-        }
-      } finally {
-        await listener.close();
+      ok(imports.length > 0, 'the stylesheet should import the fonts');
+      for (const importUrl of imports) {
+        ok(importUrl.includes('/SUBPATH/'), `${importUrl} should be under the subpath`);
+        const response = await fetchText(importUrl);
+        strictEqual(response.status, 200, `${importUrl} should be served`);
       }
     });
 
     it('should accept a subpath configured without slashes', async () => {
-      const listener = await startInstance('SUBPATH');
-      const response = await fetch(`${getListenerURL(listener)}/SUBPATH/healthz`);
-      await response.text();
-      await listener.close();
+      await using instance = await startInstance('SUBPATH');
+      const response = await instance.fetch('/SUBPATH/healthz');
 
       strictEqual(response.status, 200);
     });

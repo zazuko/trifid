@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import { strictEqual } from 'node:assert';
 
-import trifidCore, { getListenerURL } from '../index.ts';
+import { startTestInstance } from '../lib/testing/index.ts';
 
 import type { TrifidPlugin } from '../types/index.ts';
 
@@ -30,47 +30,31 @@ const askPlugin: TrifidPlugin = async ({ query }) => ({
  * Start an instance on a random port, with a relative default endpoint.
  *
  * @param subpath The subpath of the instance.
- * @returns The URL of the instance, and a function to close it.
+ * @returns The started instance.
  */
-const start = async (subpath?: string) => {
-  const instance = await trifidCore(
-    {
-      server: { listener: { port: 0 }, logLevel: 'warn', ...(subpath ? { subpath } : {}) },
-      globals: { endpoints: { default: { url: '/query' } } },
-    },
+const start = (subpath?: string) =>
+  startTestInstance(
     {
       endpoint: { module: fakeEndpoint, paths: ['/query'], methods: ['GET', 'POST'] },
       ask: { module: askPlugin, paths: ['/ask'], methods: ['GET'] },
     },
+    { subpath, config: { globals: { endpoints: { default: { url: '/query' } } } } },
   );
-  const listener = await instance.start();
-  return { url: getListenerURL(listener), close: () => listener.close() };
-};
 
 describe('query', () => {
   it('should resolve a relative endpoint against the port the instance listens on', async () => {
-    const { url, close } = await start();
-    try {
-      const response = await fetch(`${url}/ask`);
-      const body = await response.text();
+    await using instance = await start();
+    const response = await instance.fetch('/ask');
 
-      strictEqual(response.status, 200);
-      strictEqual(body, 'true');
-    } finally {
-      await close();
-    }
+    strictEqual(response.status, 200);
+    strictEqual(response.body, 'true');
   });
 
   it('should resolve a relative endpoint under the subpath', async () => {
-    const { url, close } = await start('/SUBPATH');
-    try {
-      const response = await fetch(`${url}/SUBPATH/ask`);
-      const body = await response.text();
+    await using instance = await start('/SUBPATH');
+    const response = await instance.fetch('/SUBPATH/ask');
 
-      strictEqual(response.status, 200);
-      strictEqual(body, 'true');
-    } finally {
-      await close();
-    }
+    strictEqual(response.status, 200);
+    strictEqual(response.body, 'true');
   });
 });

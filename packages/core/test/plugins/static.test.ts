@@ -1,121 +1,75 @@
 import { describe, it } from 'node:test';
 import { strictEqual } from 'node:assert';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import trifidCore, { getListenerURL, assertRejection } from '../../index.ts';
+import {
+  assertRejection,
+  createPluginArgument,
+  startTestInstance,
+} from '../../lib/testing/index.ts';
 
 import staticPlugin from '../../plugins/static.ts';
 
 import type { ConfigRecord } from '../../index.ts';
 
-const currentDir = dirname(fileURLToPath(import.meta.url));
+const directory = join(dirname(fileURLToPath(import.meta.url)), '..', 'support');
 
-const createTrifidInstance = async (config: ConfigRecord, paths: string | string[]) => {
-  return await trifidCore(
-    {
-      server: {
-        listener: {
-          port: 0,
-        },
-        logLevel: 'warn',
-      },
-    },
-    {
-      redirect: {
-        module: staticPlugin,
-        paths,
-        config,
-      },
-    },
-  );
-};
+const startInstance = (config: ConfigRecord, paths: string[] = []) =>
+  startTestInstance({ static: { module: staticPlugin, paths, config } });
 
-describe('redirect plugin', () => {
+describe('static plugin', () => {
   it('should throw if the directory parameter is not set', async () => {
-    return assertRejection(createTrifidInstance({}, []));
+    await assertRejection(
+      staticPlugin(createPluginArgument()),
+      "configuration is missing 'directory' field",
+    );
+  });
+
+  it('should throw if the dotfiles parameter is not supported', async () => {
+    await assertRejection(
+      staticPlugin(createPluginArgument({ config: { directory, dotfiles: 'yes' } })),
+      /^'dotfiles' must be one of /,
+    );
   });
 
   it('should serve the specified resource (no path configured)', async () => {
-    const trifidInstance = await createTrifidInstance(
-      { directory: `${currentDir}/../support/` },
-      [],
-    );
-    const trifidListener = await trifidInstance.start();
-    const pluginUrl = `${getListenerURL(trifidListener)}/test.txt`;
-    const response = await fetch(pluginUrl);
-    const responseText = await response.text();
-    await trifidListener.close();
-
-    const contentType = response.headers.get('content-type') || '';
+    await using instance = await startInstance({ directory });
+    const response = await instance.fetch('/test.txt');
 
     strictEqual(response.status, 200);
-    strictEqual(contentType.split(';')[0], 'text/plain');
-    strictEqual(responseText.trim(), 'some text');
+    strictEqual(response.contentType, 'text/plain');
+    strictEqual(response.body.trim(), 'some text');
   });
 
   it('should serve the specified resource (custom path configured)', async () => {
-    const trifidInstance = await createTrifidInstance({ directory: `${currentDir}/../support/` }, [
-      '/static/',
-    ]);
-    const trifidListener = await trifidInstance.start();
-    const pluginUrl = `${getListenerURL(trifidListener)}/static/test.txt`;
-    const response = await fetch(pluginUrl);
-    const responseText = await response.text();
-    await trifidListener.close();
-
-    const contentType = response.headers.get('content-type') || '';
+    await using instance = await startInstance({ directory }, ['/static/']);
+    const response = await instance.fetch('/static/test.txt');
 
     strictEqual(response.status, 200);
-    strictEqual(contentType.split(';')[0], 'text/plain');
-    strictEqual(responseText.trim(), 'some text');
+    strictEqual(response.contentType, 'text/plain');
+    strictEqual(response.body.trim(), 'some text');
   });
 
   it('should return a 404 on non-existant resources', async () => {
-    const trifidInstance = await createTrifidInstance({ directory: `${currentDir}/../support/` }, [
-      '/static/',
-    ]);
-    const trifidListener = await trifidInstance.start();
-    const pluginUrl = `${getListenerURL(trifidListener)}/static/test-not-exist.txt`;
-    const response = await fetch(pluginUrl);
-    await response.text();
-    await trifidListener.close();
+    await using instance = await startInstance({ directory }, ['/static/']);
+    const response = await instance.fetch('/static/test-not-exist.txt');
 
     strictEqual(response.status, 404);
   });
 
   it('should not serve dotfiles by default', async () => {
-    const trifidInstance = await createTrifidInstance(
-      { directory: `${currentDir}/../support/` },
-      [],
-    );
-    const trifidListener = await trifidInstance.start();
-    const pluginUrl = `${getListenerURL(trifidListener)}/.well-known/hidden.txt`;
-    const response = await fetch(pluginUrl);
-    await response.text();
-    await trifidListener.close();
+    await using instance = await startInstance({ directory });
+    const response = await instance.fetch('/.well-known/hidden.txt');
 
     strictEqual(response.status, 404);
   });
 
   it('should serve dotfiles if allowed', async () => {
-    const trifidInstance = await createTrifidInstance(
-      { directory: `${currentDir}/../support/`, dotfiles: 'allow' },
-      [],
-    );
-    const trifidListener = await trifidInstance.start();
-    const pluginUrl = `${getListenerURL(trifidListener)}/.well-known/hidden.txt`;
-    const response = await fetch(pluginUrl);
-    const responseText = await response.text();
-    await trifidListener.close();
+    await using instance = await startInstance({ directory, dotfiles: 'allow' });
+    const response = await instance.fetch('/.well-known/hidden.txt');
 
     strictEqual(response.status, 200);
-    strictEqual(responseText.trim(), 'some hidden text');
-  });
-
-  it('should throw if the dotfiles parameter is not supported', async () => {
-    return assertRejection(
-      createTrifidInstance({ directory: `${currentDir}/../support/`, dotfiles: 'yes' }, []),
-    );
+    strictEqual(response.body.trim(), 'some hidden text');
   });
 });
