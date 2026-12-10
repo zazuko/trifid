@@ -12,7 +12,7 @@ import {
 import {
   createEntityRenderer,
   getRendererConfig,
-  parseRichLiteralOptions,
+  parseWebComponentOptions,
 } from '../renderer/entity.ts';
 
 /**
@@ -109,6 +109,72 @@ describe('renderer options', () => {
     });
   });
 
+  describe('propertyOrder', () => {
+    const iri = 'http://example.org/entity';
+    const properties = {
+      alpha: 'http://example.org/alpha',
+      description: 'http://schema.org/description',
+      name: 'http://schema.org/name',
+    };
+    const dataset = rdf.dataset(
+      Object.entries(properties).map(([value, property]) =>
+        rdf.quad(rdf.namedNode(iri), rdf.namedNode(property), rdf.literal(value)),
+      ),
+    );
+
+    /**
+     * Render the entity, and get the order of its properties.
+     *
+     * @param options The configured options.
+     * @returns The names of the properties, in the order they are displayed.
+     */
+    const renderedOrder = async (options: Record<string, unknown> = {}) => {
+      const render = createEntityRenderer({ options });
+      const { entityHtml } = await render(createRequest(), { dataset, entityRoot: iri });
+      return Object.entries(properties)
+        .map(([name, property]) => ({ name, index: entityHtml.indexOf(`href="${property}"`) }))
+        .sort((a, b) => a.index - b.index)
+        .map(({ name }) => name);
+    };
+
+    it('should sort the properties by IRI by default', async () => {
+      deepStrictEqual(await renderedOrder(), ['alpha', 'description', 'name']);
+    });
+
+    it('should display the configured properties first, as prefixed names or IRIs', async () => {
+      deepStrictEqual(
+        await renderedOrder({ propertyOrder: ['schema:name', 'http://schema.org/description'] }),
+        ['name', 'description', 'alpha'],
+      );
+    });
+
+    it('should accept a single property', async () => {
+      deepStrictEqual(await renderedOrder({ propertyOrder: 'schema:name' }), [
+        'name',
+        'alpha',
+        'description',
+      ]);
+    });
+
+    it('should read the configured properties as terms', () => {
+      const { propertyOrder } = parseWebComponentOptions({
+        propertyOrder: ['schema:name', 'http://example.org/alpha'],
+      });
+
+      deepStrictEqual(
+        propertyOrder.map((term) => term.value),
+        ['http://schema.org/name', 'http://example.org/alpha'],
+      );
+    });
+
+    it('should reject an invalid property order at startup', () => {
+      throws(
+        () => createEntityRenderer({ options: { propertyOrder: [42] } }),
+        /`propertyOrder` configuration must be a list of strings/,
+      );
+    });
+  });
+
   describe('rich literals (Markdown, HTML and XML)', () => {
     const iri = 'http://example.org/entity';
     const description = rdf.namedNode('http://schema.org/description');
@@ -165,7 +231,7 @@ describe('renderer options', () => {
         markdown: markdownOptions,
         html,
         xml,
-      } = parseRichLiteralOptions({
+      } = parseWebComponentOptions({
         renderMarkdown: true,
         markdownDatatypes: ['*'],
         markdownProperties: ['schema:description', 'http://example.org/abstract'],

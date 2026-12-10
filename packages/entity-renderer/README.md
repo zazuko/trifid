@@ -61,6 +61,7 @@ plugins:
 | `technicalCues`      | `true`                     | Show the vocabulary, language and datatype next to the labels                           |
 | `simplifiedMode`     | `false`                    | Hide `rdf:type` and the label properties (see `labelProperties`)                        |
 | `labelProperties`    | see below                  | The properties the labels are read from, as a list of IRIs ordered by priority          |
+| `propertyOrder`      | `[]`                       | The properties to display first, in this order (see below)                              |
 | `showImages`         | `true`                     | Show the values of `schema:image` and `foaf:img` as images                              |
 | `preferredLanguages` | `["en", "fr", "de", "it"]` | The languages to show the labels in, ordered by priority                                |
 | `highlightLanguage`  | language of the session    | Highlight the literals in this language, and show the label of the resource in it first |
@@ -79,6 +80,19 @@ labelProperties:
   - http://www.w3.org/2004/02/skos/core#prefLabel
   - http://schema.org/name
   - http://www.w3.org/2000/01/rdf-schema#label
+```
+
+### Property order
+
+By default, `rdf:type` is displayed first, then the other properties, sorted by IRI.
+`propertyOrder` lists the properties to display first, in this order; the other ones keep the default order.
+The properties can be IRIs, or prefixed names with these prefixes: `schema`, `rdf`, `rdfs`, `skos`, `skosxl`, `foaf`, `dash`, `xsd`, `sh` and `vcard`.
+
+```yaml
+propertyOrder:
+  - schema:name
+  - schema:description
+  - http://example.org/custom
 ```
 
 ### Rich literals: Markdown, HTML and XML
