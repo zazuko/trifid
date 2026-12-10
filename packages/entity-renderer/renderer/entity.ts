@@ -32,6 +32,102 @@ const toBoolean = (val: unknown) => {
 };
 
 /**
+ * Read the `labelProperties` option: a list of IRIs, as strings or as terms.
+ *
+ * @param value The value coming from the configuration.
+ * @returns The label properties, as named nodes.
+ */
+const parseLabelProperties = (value: unknown) => {
+  if (value === undefined || value === null) {
+    return DEFAULT_LABEL_PROPERTIES;
+  }
+  const values = typeof value === 'string' ? [value] : value;
+  if (!Array.isArray(values) || values.length === 0) {
+    throw new Error('The `labelProperties` configuration must be a non-empty list of IRIs');
+  }
+  return values.map((property) => {
+    if (typeof property === 'string') {
+      return rdf.namedNode(property);
+    }
+    if (property?.termType === 'NamedNode') {
+      return property;
+    }
+    throw new Error('The `labelProperties` configuration must be a non-empty list of IRIs');
+  });
+};
+
+/**
+ * Compute the rendering options for a request: the configured options,
+ * overridden by the query parameters of the request.
+ *
+ * @param req The request.
+ * @param options The configured options.
+ * @returns The rendering options.
+ */
+const getRendererConfig = (req: any, options: Record<string, any> = {}) => {
+  const currentLanguage =
+    req.session.get('currentLanguage') || req.session.get('defaultLanguage') || 'en';
+  const rendererConfig: Record<string, any> = { ...DEFAULTS, ...options };
+  rendererConfig.labelProperties = parseLabelProperties(options.labelProperties);
+
+  // Honor parameters in the request
+  if (req.query.technicalCues !== undefined) {
+    rendererConfig.technicalCues = toBoolean(req.query.technicalCues);
+  }
+
+  if (req.query.embedNamedNodes !== undefined) {
+    rendererConfig.embedNamedNodes = toBoolean(req.query.embedNamedNodes);
+  }
+
+  if (req.query.embedBlankNodes !== undefined) {
+    rendererConfig.embedBlankNodes = toBoolean(req.query.embedBlankNodes);
+  }
+
+  if (req.query.embedLists !== undefined) {
+    rendererConfig.embedLists = toBoolean(req.query.embedLists);
+  }
+
+  if (req.query.maxLevel !== undefined) {
+    rendererConfig.maxLevel = parseInt(req.query.maxLevel);
+  }
+
+  if (req.query.debug !== undefined) {
+    rendererConfig.debug = toBoolean(req.query.debug);
+  }
+
+  // The requested language comes first, followed by the configured ones
+  if (req.query.lang) {
+    rendererConfig.preferredLanguages = [
+      req.query.lang,
+      ...rendererConfig.preferredLanguages.filter((lang: string) => lang !== req.query.lang),
+    ];
+  }
+
+  // The configured `highlightLanguage` wins over the language of the session
+  rendererConfig.highlightLanguage =
+    req.query.highlightLanguage || options.highlightLanguage || currentLanguage;
+
+  if (req.query.compactMode !== undefined) {
+    rendererConfig.compactMode = toBoolean(req.query.compactMode);
+  }
+
+  if (rendererConfig.compactMode !== undefined) {
+    rendererConfig.groupValuesByProperty = rendererConfig.compactMode;
+    rendererConfig.groupPropertiesByValue = rendererConfig.compactMode;
+  }
+
+  if (req.query.simplifiedMode !== undefined) {
+    rendererConfig.simplifiedMode = toBoolean(req.query.simplifiedMode);
+  }
+
+  if (rendererConfig.simplifiedMode) {
+    rendererConfig.ignoreProperties = rdf.termSet([ns.rdf.type, ...rendererConfig.labelProperties]);
+  }
+
+  return rendererConfig;
+};
+
+/**
  * Render HTML.
  */
 const createEntityRenderer = ({
@@ -43,59 +139,11 @@ const createEntityRenderer = ({
   logger?: any;
   query?: any;
 }) => {
+  // Fail at startup if the label properties are invalid
+  parseLabelProperties(options.labelProperties);
+
   return async (req: any, { dataset, rewriteResponse, replaceIri, entityRoot, headers }: any) => {
-    const currentLanguage =
-      req.session.get('currentLanguage') || req.session.get('defaultLanguage') || 'en';
-    const rendererConfig: Record<string, any> = { ...DEFAULTS, ...options };
-
-    // Honor parameters in the request
-    if (req.query.technicalCues !== undefined) {
-      rendererConfig.technicalCues = toBoolean(req.query.technicalCues);
-    }
-
-    if (req.query.embedNamedNodes !== undefined) {
-      rendererConfig.embedNamedNodes = toBoolean(req.query.embedNamedNodes);
-    }
-
-    if (req.query.embedBlankNodes !== undefined) {
-      rendererConfig.embedBlankNodes = toBoolean(req.query.embedBlankNodes);
-    }
-
-    if (req.query.embedLists !== undefined) {
-      rendererConfig.embedLists = toBoolean(req.query.embedLists);
-    }
-
-    if (req.query.maxLevel !== undefined) {
-      rendererConfig.maxLevel = parseInt(req.query.maxLevel);
-    }
-
-    if (req.query.debug !== undefined) {
-      rendererConfig.debug = toBoolean(req.query.debug);
-    }
-
-    if (req.query.lang) {
-      rendererConfig.preferredLanguages = [req.query.lang, ...DEFAULTS.preferredLanguages];
-    }
-
-    rendererConfig.highlightLanguage =
-      req.query.highlightLanguage || currentLanguage || rendererConfig.preferredLanguages[0];
-
-    if (req.query.compactMode !== undefined) {
-      rendererConfig.compactMode = toBoolean(req.query.compactMode);
-    }
-
-    if (rendererConfig.compactMode !== undefined) {
-      rendererConfig.groupValuesByProperty = rendererConfig.compactMode;
-      rendererConfig.groupPropertiesByValue = rendererConfig.compactMode;
-    }
-
-    if (req.query.simplifiedMode !== undefined) {
-      rendererConfig.simplifiedMode = toBoolean(req.query.simplifiedMode);
-    }
-
-    if (rendererConfig.simplifiedMode) {
-      rendererConfig.ignoreProperties = rdf.termSet([ns.rdf.type, ...DEFAULT_LABEL_PROPERTIES]);
-    }
+    const rendererConfig = getRendererConfig(req, options);
 
     // rendererConfig.showImages = true
 
@@ -143,4 +191,4 @@ const createEntityRenderer = ({
   };
 };
 
-export { createEntityRenderer };
+export { createEntityRenderer, getRendererConfig };

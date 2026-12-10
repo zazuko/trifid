@@ -21,7 +21,7 @@ plugins:
         - /query
 ```
 
-The plugin answers a 404 for the paths listed in `ignorePaths` (default value is `["/query"]`).
+The plugin answers a 404 for the paths listed in `ignorePaths` (default value is `["/query"]`, or `["/SUBPATH/query"]` with `server.subpath: /SUBPATH`).
 They are compared with the full path of the request, without the query string and including the subpath: with `server.subpath: /SUBPATH`, write `/SUBPATH/query`.
 
 ## Define your own css/template
@@ -55,19 +55,31 @@ plugins:
       embedNamedNodes: false
 ```
 
-| Option               | Default                    | Description                                                                                           |
-| -------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `compactMode`        | `true`                     | Group the values of a same property, and the properties having a same value                           |
-| `technicalCues`      | `true`                     | Show the vocabulary, language and datatype next to the labels                                         |
-| `simplifiedMode`     | `false`                    | Hide `rdf:type` and the label properties (`foaf:name`, `skos:prefLabel`, `schema:name`, `rdfs:label`) |
-| `showImages`         | `true`                     | Show the values of `schema:image` and `foaf:img` as images                                            |
-| `preferredLanguages` | `["en", "fr", "de", "it"]` | The languages to show the labels in, ordered by priority                                              |
-| `embedBlankNodes`    | `true`                     | Show the blank nodes used as objects inline                                                           |
-| `embedNamedNodes`    | `false`                    | Show the named nodes used as objects inline                                                           |
-| `embedLists`         | `true`                     | Show the RDF lists as ordered lists                                                                   |
-| `maxLevel`           | `3`                        | The maximum depth of the embedded nodes                                                               |
-| `debug`              | `false`                    | Add a table with all the triples fetched for the resource below it                                    |
-| `showNamedGraphs`    | `true`                     | Add a table with the number of triples in each named graph below the resource                         |
+| Option               | Default                    | Description                                                                             |
+| -------------------- | -------------------------- | --------------------------------------------------------------------------------------- |
+| `compactMode`        | `true`                     | Group the values of a same property, and the properties having a same value             |
+| `technicalCues`      | `true`                     | Show the vocabulary, language and datatype next to the labels                           |
+| `simplifiedMode`     | `false`                    | Hide `rdf:type` and the label properties (see `labelProperties`)                        |
+| `labelProperties`    | see below                  | The properties the labels are read from, as a list of IRIs ordered by priority          |
+| `showImages`         | `true`                     | Show the values of `schema:image` and `foaf:img` as images                              |
+| `preferredLanguages` | `["en", "fr", "de", "it"]` | The languages to show the labels in, ordered by priority                                |
+| `highlightLanguage`  | language of the session    | Highlight the literals in this language, and show the label of the resource in it first |
+| `embedBlankNodes`    | `true`                     | Show the blank nodes used as objects inline                                             |
+| `embedNamedNodes`    | `false`                    | Show the named nodes used as objects inline                                             |
+| `embedLists`         | `true`                     | Show the RDF lists as ordered lists                                                     |
+| `maxLevel`           | `3`                        | The maximum depth of the embedded nodes                                                 |
+| `debug`              | `false`                    | Add a table with all the triples fetched for the resource below it                      |
+| `showNamedGraphs`    | `true`                     | Add a table with the number of triples in each named graph below the resource           |
+
+The default `labelProperties` are `foaf:name`, `skos:prefLabel`, `schema:name` and `rdfs:label`:
+
+```yaml
+labelProperties:
+  - http://xmlns.com/foaf/0.1/name
+  - http://www.w3.org/2004/02/skos/core#prefLabel
+  - http://schema.org/name
+  - http://www.w3.org/2000/01/rdf-schema#label
+```
 
 ## Rewriting
 
@@ -140,8 +152,8 @@ The following query parameters change the rendering of a single request:
 
 - `technicalCues`, `compactMode`, `simplifiedMode`, `embedBlankNodes`, `embedNamedNodes`, `embedLists`, `debug` and `showNamedGraphs`: override the [rendering option](#rendering-options) of the same name, with `true` or `false`
 - `maxLevel`: override the `maxLevel` rendering option
-- `lang`: the language to show the labels in first; the default `preferredLanguages` follow it
-- `highlightLanguage`: highlight the literals in this language (by default, the language of the current session)
+- `lang`: the language to show the labels in first; the configured `preferredLanguages` follow it
+- `highlightLanguage`: highlight the literals in this language (by default, the configured `highlightLanguage`, or the language of the current session)
 - `format`: the format of the response, see [Formats](#formats)
 - `disableSchemaUrlRedirect`: see `enableSchemaUrlRedirect` below
 - `endpoint`: see `allowEndpointSwitch` below
