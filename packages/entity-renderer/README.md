@@ -37,6 +37,7 @@ plugins:
 ## Rendering options
 
 Under the hood, this plugin uses [rdf-entity-webcomponent](https://github.com/zazuko/rdf-entity-webcomponent), that accepts the same configuration options.
+The plugin uses its own defaults, which differ from the ones of the web component: `compactMode`, `technicalCues`, `showImages`, `embedBlankNodes` and `embedLists` are `true` by default.
 
 Add any of these options under the config section:
 
@@ -78,52 +79,64 @@ plugins:
       redirectQuery: "…" # Select query used to get the redirect target ; needs to return a row with `?responseCode` and `?location` bindings.
 ```
 
+The `{{iri}}` placeholder of `redirectQuery` is replaced by the IRI of the requested resource, as it appears in the data (after rewriting).
+Only the first row is used: `?location` is the target of the redirect, and `?responseCode` the HTTP status code of the redirect, as a number like `301` or `302`.
+
 The default redirect query supports `http://www.w3.org/2011/http#` and `http://www.w3.org/2006/http#` prefixes.
 
 ## Other configuration options
 
-- `resourceExistsQuery`: The `ASK` query to check whether the resources exists or not
-- `resourceGraphQuery`: The query to fetch the actual triples of the resource
+The custom queries below can use the `{{iri}}` placeholder, which is replaced by the IRI of the requested resource, as it appears in the data (after rewriting).
+
+- `resourceExistsQuery`: The `ASK` query to check whether the resources exists or not (default value is `ASK { <{{iri}}> ?p ?o }`).
+- `resourceGraphQuery`: The query to fetch the actual triples of the resource (default value is `DESCRIBE <{{iri}}>`).
 - `resourceGraphQueryAcceptHeader`: The value to set in the `Accept` header when performing the resource graph query (default value is `application/n-quads`).
-- `containerExistsQuery`: The `ASK` query to check whether the container exists or not
-- `containerGraphQuery`: The query to fetch the actual triples of the container
+- `containerExistsQuery`: The `ASK` query to check whether the container exists or not.
+  By default, a container exists if the IRI of some subject starts with the IRI of the container.
+- `containerGraphQuery`: The query to fetch the actual triples of the container.
+  By default, it returns the types of the subjects whose IRI starts with the IRI of the container.
 - `containerGraphQueryAcceptHeader`: The value to set in the `Accept` header when performing the container graph query (default value is `application/n-quads`).
-- `resourceNoSlash`: The handler will also check if there is a resource with a URL ending with a slash before running the container logic.
-  Set this option to true to disable the resource exists query.
-  Useful if you know there are no triples with container URLs.
+- `resourceNoSlash`: If set to `true`, an IRI ending with a `/` is handled as a container, using `containerExistsQuery` and `containerGraphQuery` instead of the resource queries.
+  If set to `false`, it is handled as any other resource, and the container logic never runs.
+  Set it to `false` if the IRIs of your resources end with a `/`.
+  The default value is `true`.
 - `additionalRewrites`: An array of additional rewrite rules, in case the default rewriting is enabled but it not enough.
   Each rule is either a string or an object with the following properties:
   - `find`: the string to find
-  - `replace`: the string to replace with (optional, the default value will be the current hostname)
-- `enableSchemaUrlRedirect`: If set to `true`, the plugin will perform a redirect if the URI contains a `schema:URL` predicate pointing to a resource of type `xsd:anyURI`.
+  - `replace`: the string to replace with (optional, the default value is the origin of the instance, including its subpath, for example `https://example.com/SUBPATH/`)
+- `enableSchemaUrlRedirect`: If set to `true`, a request for the HTML page of a resource that has a `schema:URL` value with the `xsd:anyURI` datatype is redirected (HTTP 302) to that URL.
+  Requests for other formats are not redirected.
   The default value is `false`.
   If enabled, the user can still disable this behavior by either:
   - setting the `disableSchemaUrlRedirect` query parameter to `true`
   - setting the `x-disable-schema-url-redirect` header to `true`
+- `labelLoader`: Fetch the labels of the IRIs that the resource references but that have no label in its data, using additional queries.
+  Labels are only fetched if this option is set; use `labelLoader: {}` to enable it with the default values.
+  It supports the following options:
+  - `chunkSize`: The number of IRIs labels are fetched for in each query, `30` by default.
+  - `concurrency`: The number of queries running at the same time, `2` by default.
+  - `timeout`: The timeout of each query, in milliseconds, `1000` by default.
+    When a query fails or times out, the queries that have not started yet are dropped, and the page is rendered with the labels fetched so far.
+  - `labelNamespaces`: Only fetch labels for the IRIs starting with one of these values, as a list.
+    `labelNamespace` accepts a single value.
+    By default, labels are fetched for all IRIs.
 - `labelLoader.labelQuery`: The `CONSTRUCT` query used to fetch the labels of the terms that do not have one yet.
-  The `{{iris}}` placeholder is replaced by the IRIs of the current chunk, as a space separated list of `<...>` terms.
-  By default, labels are fetched from `schema:name`:
+  The `{{iris}}` placeholder is replaced by the IRIs of the current chunk, and the `{{predicates}}` placeholder by the configured `labelLoader.predicates`, both as a space separated list of `<...>` terms.
+  The default query is:
 
-  ```yaml
-  labelLoader:
-    chunkSize: 30
-    concurrency: 2
-    timeout: 4000
-    labelQuery: |
-      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-
-      CONSTRUCT {
-        ?uri rdfs:label ?label .
-      } WHERE {
-        GRAPH ?g {
-          ?uri rdfs:label ?label
-          VALUES ?uri { {{iris}} }
-        }
-      }
+  ```sparql
+  CONSTRUCT {
+    ?uri ?predicate ?label .
+  } WHERE {
+    GRAPH ?g {
+      ?uri ?predicate ?label
+      VALUES ?predicate { {{predicates}} }
+      VALUES ?uri { {{iris}} }
+    }
+  }
   ```
 
-  The `{{predicates}}` placeholder is replaced by the configured `labelLoader.predicates`, so in most cases configuring the
-  predicates is enough and the query does not have to be replaced at all.
+  In most cases configuring the predicates is enough and the query does not have to be replaced at all.
 - `labelLoader.predicates`: The predicates a label can be found under, as a list of IRIs.
   They are used both to decide which terms are still missing a label, and — through the `{{predicates}}` placeholder — in the query that fetches them.
   The default value is `["http://schema.org/name"]`.
