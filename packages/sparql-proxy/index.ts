@@ -89,7 +89,7 @@ const defaultConfiguration: SparqlProxyOptions = {
   serviceDescriptionFormat: undefined, // override the accept header for the service description request. by default, will use content negotiation using formats `@zazuko/env-node` can parse
 };
 
-const oneMonthMilliseconds = 60 * 60 * 24 * 30 * 1000;
+const oneMonthSeconds = 60 * 60 * 24 * 30; // `maxAge` of cookies is in seconds
 const DEFAULT_ENDPOINT_NAME = 'default';
 
 const meter = metrics.getMeter('sparql-proxy');
@@ -325,7 +325,7 @@ const factory: TrifidPlugin = async (trifid) => {
 
         // Only set the cookie if the endpoint name has changed and if it's not the default endpoint
         if (req.cookies.endpointName !== endpointName && endpointName !== DEFAULT_ENDPOINT_NAME) {
-          rep.setCookie('endpointName', endpointName, { maxAge: oneMonthMilliseconds, path: '/' });
+          rep.setCookie('endpointName', endpointName, { maxAge: oneMonthSeconds, path: '/' });
           // Clear the cookie if the endpoint name is the default one
         } else if (
           endpointName === DEFAULT_ENDPOINT_NAME &&

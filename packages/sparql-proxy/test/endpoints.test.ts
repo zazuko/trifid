@@ -200,6 +200,8 @@ describe('sparql-proxy with multiple endpoints', () => {
       const [cookie] = response.headers.getSetCookie();
       match(cookie ?? '', /^endpointName=other;/);
       match(cookie ?? '', /Path=\//);
+      // One month, in seconds
+      match(cookie ?? '', /Max-Age=2592000(;|$)/);
     });
 
     it('should use the endpoint from the `endpointName` cookie', async () => {

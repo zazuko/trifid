@@ -8,7 +8,7 @@ const factory: TrifidPlugin = async (trifid) => {
   const defaultLanguage = 'en';
   const supportedLanguages = ['en', 'fr', 'de', 'it'];
 
-  const oneMonthMilliseconds = 60 * 60 * 24 * 30 * 1000;
+  const oneMonthSeconds = 60 * 60 * 24 * 30; // `maxAge` of cookies is in seconds
 
   /**
    * Hook to configure the language in the locals.
@@ -30,7 +30,7 @@ const factory: TrifidPlugin = async (trifid) => {
     const langQuery = (request.query as { lang?: string }).lang || '';
     if (langQuery && supportedLanguages.includes(langQuery)) {
       logger.debug(`set default language to '${langQuery}'`);
-      reply.setCookie('i18n', langQuery, { maxAge: oneMonthMilliseconds, path: '/' });
+      reply.setCookie('i18n', langQuery, { maxAge: oneMonthSeconds, path: '/' });
       session.set('currentLanguage', langQuery);
     }
 
