@@ -319,9 +319,23 @@ const factory: TrifidPlugin = async (trifid) => {
         };
         const body = request.body as { query?: string } | string | undefined;
 
-        const savedEndpointName = req.cookies.endpointName || DEFAULT_ENDPOINT_NAME;
-        let endpointName = queryParams.endpoint || savedEndpointName;
-        endpointName = endpointName.replace(/[^a-z0-9-]/gi, '');
+        const sanitizeEndpointName = (name: string) => name.replace(/[^a-z0-9-]/gi, '');
+        let endpointName = DEFAULT_ENDPOINT_NAME;
+        if (queryParams.endpoint) {
+          // An explicitly requested endpoint must exist
+          endpointName = sanitizeEndpointName(queryParams.endpoint);
+          if (!endpoints.has(endpointName)) {
+            await notFound(request, reply);
+            return;
+          }
+        } else if (req.cookies.endpointName) {
+          // A saved endpoint that does not exist (anymore) is ignored, and the cookie is cleared below
+          const savedEndpointName = sanitizeEndpointName(req.cookies.endpointName);
+          if (endpoints.has(savedEndpointName)) {
+            endpointName = savedEndpointName;
+          }
+        }
+        const endpoint = endpoints.get(endpointName) as EndpointEntry;
 
         // Only set the cookie if the endpoint name has changed and if it's not the default endpoint
         if (req.cookies.endpointName !== endpointName && endpointName !== DEFAULT_ENDPOINT_NAME) {
@@ -332,12 +346,6 @@ const factory: TrifidPlugin = async (trifid) => {
           req.cookies.endpointName !== undefined
         ) {
           rep.clearCookie('endpointName', { path: '/' });
-        }
-
-        const endpoint = endpoints.get(endpointName);
-        if (!endpoint) {
-          await notFound(request, reply);
-          return;
         }
         logger.debug(`Using endpoint: ${endpointName}`);
 

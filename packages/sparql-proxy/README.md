@@ -121,7 +121,8 @@ When a request selects an endpoint other than `default`, the response sets the `
 Selecting `default` again clears the cookie.
 
 Only letters, digits and `-` are kept from the endpoint name.
-An unknown endpoint name returns a 404 error.
+An unknown endpoint name in the `endpoint` query parameter returns a 404 error, and does not change the cookie.
+An unknown endpoint name in the cookie, for example after removing that endpoint from the configuration, is ignored: the default endpoint is used, and the cookie is cleared.
 
 ### Dereferencing from a specific endpoint
 

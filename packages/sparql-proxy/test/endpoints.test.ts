@@ -247,6 +247,28 @@ describe('sparql-proxy with multiple endpoints', () => {
       equal(response.status, 404);
       equal(defaultEndpoint.requests.length, 0);
       equal(otherEndpoint.requests.length, 0);
+      // The unknown endpoint is not remembered, so that the following requests still work
+      equal(response.headers.getSetCookie().length, 0);
+    });
+
+    it('should not change the cookie when requesting an unknown endpoint', async () => {
+      const url = await startWithEndpoints();
+
+      const response = await query(url, { endpoint: 'unknown' }, 'endpointName=other');
+
+      equal(response.status, 404);
+      equal(response.headers.getSetCookie().length, 0);
+    });
+
+    it('should ignore and clear a cookie with an unknown endpoint', async () => {
+      const url = await startWithEndpoints();
+
+      const response = await query(url, {}, 'endpointName=removed');
+
+      equal(response.status, 200);
+      equal(await response.text(), 'default');
+      const [cookie] = response.headers.getSetCookie();
+      match(cookie ?? '', /^endpointName=;/);
     });
   });
 
