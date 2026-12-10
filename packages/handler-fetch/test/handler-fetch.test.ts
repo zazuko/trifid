@@ -1,4 +1,4 @@
-import { strictEqual, notStrictEqual } from 'node:assert';
+import { strictEqual, notStrictEqual, rejects } from 'node:assert';
 import { describe, it, before } from 'node:test';
 import oxigraph from 'oxigraph';
 import { performOxigraphQuery } from '../lib/query.ts';
@@ -104,8 +104,7 @@ describe('trifid-handler-fetch', () => {
   describe('Invalid queries', () => {
     it('simple', async () => {
       const query = 'INVALID_KEYWORD { ?s ?p ?o } WHERE { ?s ?p ?o }';
-      const { contentType } = await performOxigraphQuery(store, query);
-      strictEqual(contentType, 'text/plain');
+      await rejects(performOxigraphQuery(store, query));
     });
   });
 });
