@@ -55,6 +55,7 @@ The main [trifid](https://github.com/zazuko/trifid) package provides some defaul
 
 ## Documentation
 
+- See the [Configuration](#configuration) section below for the options of the configuration file.
 - See the [configuration](https://github.com/zazuko/trifid/wiki/Configuration) wiki page for more details on the configuration system.
 - See the [customize-the-templates](https://github.com/zazuko/trifid/wiki/Customize-the-templates) wiki page for more details on the template system.
 
@@ -108,6 +109,16 @@ The following parameters are available:
 ## Configuration
 
 Trifid uses YAML or JSON configuration files.
+A configuration file can contain the following top-level properties, all optional:
+
+- `extends`: other configuration files to use as base
+- `server`: the HTTP server
+- `globals`: values shared by all plugins
+- `plugins`: the plugins to load
+- `template`: the page layout
+
+### Extending other configuration files
+
 One configuration file can use other files as base, listed in the `extends` property:
 
 ```yaml
@@ -132,6 +143,165 @@ plugins:
     module: "@zazuko/trifid-entity-renderer"
     config:
       followRedirects: true
+```
+
+### Server
+
+The `server` block configures the HTTP server.
+Here are its options with their default values:
+
+```yaml
+server:
+  listener:
+    host: 0.0.0.0
+    port: 8080
+  logLevel: info
+  logFormat: pretty
+  subpath: /
+  options: {}
+```
+
+| Option                 | Default   | Description                                                                                      |
+| ---------------------- | --------- | ------------------------------------------------------------------------------------------------ |
+| `server.listener.host` | `0.0.0.0` | Address the server listens on                                                                    |
+| `server.listener.port` | `8080`    | Port the server listens on; a string such as `env:PORT` is accepted, and `0` picks a free port   |
+| `server.logLevel`      | `info`    | Log level, see [Debugging](#debugging)                                                           |
+| `server.logFormat`     | `pretty`  | `pretty` for human-readable logs, `json` for one JSON object per line                            |
+| `server.subpath`       | `/`       | Path under which the instance is served, see [Serving under a subpath](#serving-under-a-subpath) |
+| `server.options`       | `{}`      | Options passed to the [Fastify](https://fastify.dev/docs/latest/Reference/Server/) server        |
+
+Trifid creates the Fastify server with `trustProxy: true` and `logger: false`.
+Values set in `server.options` override them.
+
+### Globals
+
+The `globals` block holds values shared by all plugins.
+It is merged deeply into the `config` of every plugin; values set in the `config` of a plugin take precedence.
+
+```yaml
+globals:
+  datasetBaseUrl: https://example.com/
+  endpoints:
+    default:
+      url: /query
+```
+
+`globals.endpoints` configures the SPARQL endpoints that plugins, such as the entity renderer, query.
+Each endpoint has a name and a `url`.
+Plugins query the `default` endpoint unless they select another one by name.
+A root-relative URL, such as `/query`, points at a route of the instance itself (for example the SPARQL proxy or the fetch handler), under `server.subpath`.
+
+### Plugins
+
+The `plugins` block lists the plugins to load, by name.
+Each entry supports the following keys:
+
+```yaml
+plugins:
+  yasgui:
+    module: trifid-plugin-yasgui
+    paths:
+      - /sparql
+      - /sparql/
+    methods: GET
+    hosts: example.com
+    order: 100
+    config: {}
+```
+
+| Key       | Description                                                                                                                  |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `module`  | Required. The module to load: a package name, a module of a package (such as `trifid-core/plugins/view.js`), or a local path |
+| `paths`   | Path or list of paths the plugin is mounted on, under `server.subpath`; defaults to the paths set by the plugin              |
+| `methods` | HTTP method or list of methods the routes answer to; defaults to the methods set by the plugin                               |
+| `hosts`   | Host or list of hosts the routes answer to; by default, the routes answer to any host                                        |
+| `order`   | Plugins are loaded by ascending `order` (default: `100`)                                                                     |
+| `config`  | Configuration of the plugin, see the documentation of each plugin; the [`globals`](#globals) are merged into it              |
+
+A local `module` path starts with `.` or `/`; relative paths are resolved from the current working directory.
+Use `file:` (see [Configuration values](#configuration-values)) to resolve it from the directory of the configuration file instead.
+
+#### Built-in plugins
+
+Trifid Core provides some generic plugins:
+
+| Module                            | Description                                                                   | `config` options                                                                                                                                                     |
+| --------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `trifid-core/plugins/view.js`     | Renders a Handlebars template inside the page layout                          | `path` (required): the template file; `context`: variables given to the template; `options`: options of the page layout, such as `title` (see [Template](#template)) |
+| `trifid-core/plugins/static.js`   | Serves the files of a directory; without `paths`, they are served at the root | `directory` (required): the directory to serve; `dotfiles`: how to handle files and directories whose name starts with a dot, `allow`, `deny` or `ignore` (default)  |
+| `trifid-core/plugins/redirect.js` | Redirects the requests                                                        | `target` (required): the URL to redirect to                                                                                                                          |
+| `trifid-core/plugins/throw.js`    | Answers every request with an error, to test the error handling               | `message`: the error message                                                                                                                                         |
+
+For example:
+
+```yaml
+plugins:
+  welcome:
+    module: trifid-core/plugins/view.js
+    paths: /
+    config:
+      path: file:welcome.hbs
+
+  static-assets:
+    module: trifid-core/plugins/static.js
+    paths: /static-assets
+    config:
+      directory: file:static
+```
+
+### Template
+
+The `template` block configures the page layout used to render HTML pages.
+
+```yaml
+template:
+  title: My dataset
+  files:
+    header: file:templates/header.hbs
+  partials:
+    my-partial: file:templates/my-partial.hbs
+  styles:
+    - /static-assets/style.css
+  scripts:
+    - /static-assets/script.js
+```
+
+| Option          | Default            | Description                                                                                                                                           |
+| --------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `files`         | Trifid's templates | Handlebars templates of the layout: `main` (the page), `header` and `footer`; any other entry is rendered too and available as `{{{name}}}` in `main` |
+| `partials`      | `{}`               | Handlebars partials, by name, usable as `{{> name}}` in the templates                                                                                 |
+| `title`         | `Trifid`           | Title of the pages                                                                                                                                    |
+| `styles`        | `[]`               | URLs of style sheets added to every page                                                                                                              |
+| `scripts`       | `[]`               | URLs of scripts added to every page                                                                                                                   |
+| `disableHeader` | `false`            | Hide the header                                                                                                                                       |
+| `disableFooter` | `false`            | Hide the footer                                                                                                                                       |
+
+Other values of the `template` block are available as variables in the templates of the layout.
+
+### Configuration values
+
+String values in `server`, `globals`, `plugins` and `template` can start with one of the following prefixes:
+
+- `env:NAME`: the value of the `NAME` environment variable.
+  If the variable is not set, the value is an empty string and Trifid prints a warning.
+- `file:PATH`: `PATH` resolved from the directory of the configuration file.
+- `cwd:PATH`: `PATH` resolved from the current working directory.
+
+Absolute paths are kept as they are.
+Paths given without a prefix are used as they are, so relative paths depend on the directory Trifid is started from.
+`file:` and `cwd:` can also be used in `extends`.
+
+```yaml
+server:
+  listener:
+    port: env:PORT
+
+plugins:
+  static-assets:
+    module: trifid-core/plugins/static.js
+    paths: /static-assets
+    config:
+      directory: file:static
 ```
 
 ### Examples
@@ -204,6 +374,15 @@ const factory = async (trifid) => {
 };
 ```
 
+## Language selection
+
+Trifid keeps track of the language chosen by the user.
+Adding the `lang` query parameter with `en`, `fr`, `de` or `it` to any URL (for example `?lang=fr`) selects that language.
+The choice is stored in an `i18n` cookie and used for the next requests.
+The default language is `en`.
+
+Plugins such as the entity renderer use the selected language, and templates can read it as `session.currentLanguage`.
+
 ## Production Best Practices
 
 Note that it is not recommended to run Node applications on [well-known ports](http://en.wikipedia.org/wiki/List_of_TCP_and_UDP_port_numbers#Well-known_ports) (< 1024).
@@ -239,6 +418,11 @@ If you want to use a file that contains your triples instead of a SPARQL endpoin
 - `FETCH_HANDLER_FILE_TYPE`: the type of the file to use to fetch the data (default value: `application/n-triples`)
 - `DATASET_BASE_URL`: the base URL of the dataset; when it is set, the entity renderer rewrites the IRIs automatically
 
+### Health check
+
+Trifid answers `GET /healthz` (under `server.subpath`) with `200` and the body `OK`.
+Use it for the health checks of your container orchestrator or load balancer.
+
 ### Reverse Proxy
 
 If you run Trifid behind a reverse proxy, the proxy must set the `X-Forwarded-Host` and `X-Forwarded-Proto` header fields.
@@ -248,8 +432,24 @@ If the proxy serves Trifid under a subpath rather than at the root of the domain
 
 ## Debugging
 
-The log level can be configured by using the `server.logLevel` property.
+The log level can be configured by using the `server.logLevel` property (default: `info`).
 Supported log levels are: `fatal`, `error`, `warn`, `info`, `debug`, `trace` and `silent`.
+
+### OpenTelemetry
+
+Trifid can send traces and metrics to an [OpenTelemetry](https://opentelemetry.io/) collector, using OTLP over HTTP.
+Telemetry only starts when one of the following environment variables is set:
+
+- `OTEL_EXPORTER_OTLP_ENDPOINT`: the base URL of the collector, used for traces and metrics
+- `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`: the URL to send the traces to
+- `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`: the URL to send the metrics to
+
+The following environment variables are also read:
+
+- `OTEL_SDK_DISABLED`: set it to `true` to disable telemetry, even if an endpoint is set
+- `OTEL_METRIC_EXPORT_INTERVAL`: the interval between two exports of the metrics, in milliseconds (default: `30000`)
+
+The other standard `OTEL_EXPORTER_OTLP_*` variables, such as `OTEL_EXPORTER_OTLP_HEADERS`, are read by the OpenTelemetry exporters.
 
 ## Monorepo
 
