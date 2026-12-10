@@ -29,15 +29,16 @@ plugins:
       # # In case you want to add support for multiple endpoints
       # # Define the endpoints in the following way (the "default" endpoint is required)
       # # The default endpoint value will override the endpointUrl, username, password and headers values
+      # # See the "Multiple endpoints" section below for more details
       # endpoints:
       #   default:
-      #     endpointUrl: https://example.com/query
+      #     url: https://example.com/query
       #     username: admin1
       #     password: secret1
       #     headers:
       #       X-Custom-Header: "CustomValueDefault"
       #   other:
-      #     endpointUrl: https://example.com/other-query
+      #     url: https://example.com/other-query
       #     username: admin2
       #     password: secret2
       #     headers:
@@ -62,6 +63,65 @@ plugins:
       # Configure the log level for the queries
       queryLogLevel: debug # Log level for the queries
 ```
+
+## Multiple endpoints
+
+The plugin can proxy more than one SPARQL endpoint.
+Define them in `endpoints`; one of them must be called `default`:
+
+```yaml
+plugins:
+  sparql-proxy:
+    module: "@zazuko/trifid-plugin-sparql-proxy"
+    paths: /query
+    config:
+      endpoints:
+        default:
+          url: https://example.com/query
+        other:
+          url: https://example.com/other-query
+          username: admin
+          password: secret
+```
+
+Each endpoint supports `url` (required), `username`, `password` and `headers`.
+The endpoints other than `default` also support `datasetBaseUrl`, `rewrite` and `allowRewriteToggle`; they fall back to the top-level values if not set.
+
+If `endpoints.default.url` is not an absolute URL, the top-level `endpointUrl`, `username`, `password` and `headers` values are used for the default endpoint.
+
+### Selecting an endpoint
+
+A request is sent to the default endpoint, unless:
+
+- the `endpoint` query parameter is set, for example `/query?endpoint=other&query=…`;
+- or the `endpointName` cookie is set, for example `endpointName=other`.
+
+The query parameter takes precedence over the cookie.
+When a request selects an endpoint other than `default`, the response sets the `endpointName` cookie for a month, so that the following requests of that browser use the same endpoint.
+Selecting `default` again clears the cookie.
+
+Only letters, digits and `-` are kept from the endpoint name.
+An unknown endpoint name returns a 404 error.
+
+### Dereferencing from a specific endpoint
+
+The [entity renderer](../entity-renderer/) can render the resources of any of the endpoints, if it queries the SPARQL proxy and has `allowEndpointSwitch` enabled:
+
+```yaml
+globals:
+  endpoints:
+    default:
+      url: /query # the path of the SPARQL proxy
+
+plugins:
+  entity-renderer:
+    module: "@zazuko/trifid-entity-renderer"
+    config:
+      allowEndpointSwitch: true
+```
+
+Then `/path/resource?endpoint=other` renders `/path/resource` with the data of the `other` endpoint.
+The entity renderer also reads the `endpointName` cookie, but it does not set it: the links of the rendered page do not keep the `endpoint` query parameter.
 
 ## Rewriting the domain of the data
 

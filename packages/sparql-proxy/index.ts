@@ -115,7 +115,7 @@ const factory: TrifidPlugin = async (trifid) => {
     }
 
     // Override default values with the default endpoint values (in case it's a valid URL ; else it might be the default /query)
-    if (isValidUrl(options.endpoints.default)) {
+    if (isValidUrl(options.endpoints.default?.url)) {
       options.endpointUrl = options.endpoints.default?.url || '';
       options.username = options.endpoints.default?.username || '';
       options.password = options.endpoints.default?.password || '';
