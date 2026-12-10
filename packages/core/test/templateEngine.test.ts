@@ -34,6 +34,33 @@ describe('template engine', () => {
     });
   });
 
+  describe('isolation between instances', () => {
+    it('should not share the helpers', async () => {
+      const first = await templateEngine({}, new Map());
+      const second = await templateEngine({}, new Map());
+      first.registerHelper('shout', (value: string) => value.toUpperCase());
+
+      const html = await first.render(request, join(supportDir, 'uses-helper.hbs'), {
+        value: 'hello',
+      });
+      ok(html.includes('HELLO'), html);
+      await rejects(
+        second.render(request, join(supportDir, 'uses-helper.hbs'), { value: 'hello' }),
+        /Missing helper: "shout"/,
+      );
+    });
+
+    it('should not share the partials', async () => {
+      await templateEngine({ partials: { myPartial: join(supportDir, 'partial.hbs') } }, new Map());
+      const { render } = await templateEngine({}, new Map());
+
+      await rejects(
+        render(request, join(supportDir, 'uses-partial.hbs'), { value: 'hello' }),
+        /myPartial could not be found/,
+      );
+    });
+  });
+
   describe('ifEquals helper', () => {
     it('should render the block with the current context', async () => {
       const { render } = await templateEngine({}, new Map());

@@ -40,7 +40,7 @@ export {
   serializeFormattedStream as sparqlSerializeFormattedStream,
   serializeQuadStream as sparqlSerializeQuadStream,
   getRewriteConfiguration as sparqlGetRewriteConfiguration,
-} from './lib/sparql.ts';
+} from './lib/sparql/index.ts';
 
 // Export the subpath helpers so that plugins can mount their own static
 // files and build URLs under the configured subpath
@@ -241,15 +241,17 @@ const trifid = async (
 
   const plugins = await pluginsAssembler(fullConfig, additionalPlugins);
   await applyPlugins(
-    server,
-    fullConfig.globals ?? {},
+    {
+      server,
+      globals: fullConfig.globals ?? {},
+      logger,
+      templateEngine: templateEngineInstance,
+      getInstanceUrl,
+      trifidEvents,
+      notFound,
+      subpath,
+    },
     plugins,
-    logger,
-    templateEngineInstance,
-    getInstanceUrl,
-    trifidEvents,
-    notFound,
-    subpath,
   );
 
   const start = async () => {

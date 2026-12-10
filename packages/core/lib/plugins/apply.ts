@@ -5,39 +5,101 @@ import type { EventEmitter } from 'node:events';
 import type { FastifyInstance, FastifyReply, FastifyRequest, HTTPMethods } from 'fastify';
 import type { Logger } from 'pino';
 
-import { initQuery } from '../sparql.ts';
+import { initQuery } from '../sparql/index.ts';
 import { joinSubpath } from '../subpath.ts';
-import type { SPARQLEndpointConfig } from '../sparql.ts';
+import type { SPARQLEndpointConfig } from '../sparql/index.ts';
 import type {
   ConfigRecord,
   FastifyRouteHandler,
   TemplateEngineInstance,
 } from '../../types/index.ts';
+import { toArray } from './standardize.ts';
 import type { StandardizedPlugin } from './standardize.ts';
 
 /**
- *
- * @param server Fastify server instance.
- * @param globals Global settings.
- * @param plugins Plugins to apply.
- * @param logger Logger instance.
- * @param templateEngine Template engine instance.
- * @param getInstanceUrl Get the URL of the instance, used to resolve relative endpoint URLs.
- * @param trifidEvents Trifid events emitter.
- * @param notFound Not found handler.
- * @param subpath Subpath the instance is served under.
+ * What the plugins of an instance share.
  */
-const apply = async (
-  server: FastifyInstance,
-  globals: ConfigRecord,
-  plugins: Array<[string, StandardizedPlugin]>,
-  logger: Logger,
-  templateEngine: TemplateEngineInstance,
-  getInstanceUrl: () => string,
-  trifidEvents: EventEmitter,
-  notFound: (request: FastifyRequest, reply: FastifyReply) => Promise<void>,
-  subpath: string = '/',
+export interface ApplyContext {
+  /** The Fastify server instance. */
+  server: FastifyInstance;
+  /** The global settings, merged into the configuration of every plugin. */
+  globals: ConfigRecord;
+  /** The logger of the instance. */
+  logger: Logger;
+  /** The template engine of the instance. */
+  templateEngine: TemplateEngineInstance;
+  /** Get the URL of the instance, used to resolve relative endpoint URLs. */
+  getInstanceUrl: () => string;
+  /** The Trifid events emitter. */
+  trifidEvents: EventEmitter;
+  /** Send a 404 Not Found response. */
+  notFound: (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
+  /** The subpath the instance is served under. */
+  subpath: string;
+}
+
+/**
+ * The routing of a plugin.
+ */
+interface PluginRouting {
+  paths: string[];
+  hosts: string[];
+  methods: string[];
+}
+
+/**
+ * Mount the route handler of a plugin, on each of its paths, and on each of
+ * its hosts if it has some.
+ *
+ * @param context The context of the instance.
+ * @param name The name of the plugin.
+ * @param routing The routing of the plugin.
+ * @param handler The route handler.
+ */
+const mountRoutes = (
+  { server, logger, subpath }: ApplyContext,
+  name: string,
+  { paths, hosts, methods }: PluginRouting,
+  handler: FastifyRouteHandler,
 ) => {
+  const method = methods as HTTPMethods[];
+  // Without hosts, the routes match any host
+  const routeHosts = hosts.length === 0 ? [undefined] : hosts;
+
+  for (const host of routeHosts) {
+    for (const path of paths) {
+      const url = joinSubpath(subpath, path);
+      logger.debug(
+        `mount '${name}' plugin (methods=${method}, path=${url}${host ? `, host=${host}` : ''})`,
+      );
+      server.route({
+        method,
+        url,
+        handler,
+        ...(host ? { constraints: { host } } : {}),
+      });
+    }
+  }
+};
+
+/**
+ * Load the plugins, and mount their route handlers.
+ *
+ * @param context The context of the instance.
+ * @param plugins The plugins to apply, by name, in order.
+ */
+const apply = async (context: ApplyContext, plugins: Array<[string, StandardizedPlugin]>) => {
+  const {
+    server,
+    globals,
+    logger,
+    templateEngine,
+    getInstanceUrl,
+    trifidEvents,
+    notFound,
+    subpath,
+  } = context;
+
   const { query: querySparql } = initQuery(
     logger,
     globals.endpoints as Record<string, SPARQLEndpointConfig> | undefined,
@@ -70,64 +132,17 @@ const apply = async (
       subpath,
     });
 
-    let routeHandler: FastifyRouteHandler | undefined;
-    if (loadedPlugin) {
-      if (loadedPlugin.defaultConfiguration) {
-        const defaultConfiguration = await loadedPlugin.defaultConfiguration();
-        if (defaultConfiguration) {
-          if (defaultConfiguration.paths && pluginConfig.paths.length === 0) {
-            pluginConfig.paths = defaultConfiguration.paths as string[];
-          }
-          if (defaultConfiguration.hosts && pluginConfig.hosts.length === 0) {
-            pluginConfig.hosts = defaultConfiguration.hosts as string[];
-          }
-          if (defaultConfiguration.methods && pluginConfig.methods.length === 0) {
-            pluginConfig.methods = defaultConfiguration.methods as string[];
-          }
-        }
-      }
-
-      if (loadedPlugin.routeHandler) {
-        routeHandler = await loadedPlugin.routeHandler();
+    // The routing in the configuration wins over the default one of the plugin
+    const defaultConfiguration = await loadedPlugin?.defaultConfiguration?.();
+    for (const key of ['paths', 'hosts', 'methods'] as const) {
+      if (pluginConfig[key].length === 0) {
+        pluginConfig[key] = toArray(defaultConfiguration?.[key]);
       }
     }
 
-    if (!routeHandler) {
-      continue;
-    }
-
-    const { hosts: pluginHosts, methods: pluginMethods, paths: pluginPaths } = pluginConfig;
-
-    const baseRouteOptions = {
-      method: pluginMethods as HTTPMethods[],
-      handler: routeHandler,
-    };
-
-    if (pluginHosts.length === 0) {
-      for (const path of pluginPaths) {
-        const url = joinSubpath(subpath, path);
-        logger.debug(`mount '${name}' plugin (methods=${baseRouteOptions.method}, path=${url})`);
-        server.route({
-          ...baseRouteOptions,
-          url,
-        });
-      }
-    } else {
-      for (const host of pluginHosts) {
-        for (const path of pluginPaths) {
-          const url = joinSubpath(subpath, path);
-          logger.debug(
-            `mount '${name}' plugin (methods=${baseRouteOptions.method}, path=${url}, host=${host})`,
-          );
-          server.route({
-            ...baseRouteOptions,
-            url,
-            constraints: {
-              host,
-            },
-          });
-        }
-      }
+    const routeHandler = await loadedPlugin?.routeHandler?.();
+    if (routeHandler) {
+      mountRoutes(context, name, pluginConfig, routeHandler);
     }
   }
 };
