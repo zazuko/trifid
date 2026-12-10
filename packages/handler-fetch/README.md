@@ -2,7 +2,7 @@
 
 This Trifid plugin exposes an endpoint where you can perform SPARQL queries against a dataset which is loaded from a URL.
 
-The URL can be a local file or a remote resource.
+The URL can be a remote resource (`http://` or `https://` URL) or a path to a local file.
 
 At the start of the server, the dataset is loaded from the URL and stored in memory, using [Oxigraph](https://github.com/oxigraph/oxigraph).
 The dataset is not updated automatically when the resource changes.
@@ -30,17 +30,23 @@ plugins:
     config:
       url: https://raw.githubusercontent.com/zazuko/tbbt-ld/master/dist/tbbt.nt
       contentType: application/n-triples
-      baseIRI: http://example.com
+      baseIri: http://example.com
       graphName: http://example.com/graph
 ```
 
 ## Options
 
-- `url`: URL to the resource which contains the dataset
-- `contentType`: the format of the serialization. See below for the supported formats.
-- `baseIRI`: the base IRI to use to resolve the relative IRIs in the serialization.
-- `graphName`: for triple serialization formats, the name of the named graph the triple should be loaded to.
-- `unionDefaultGraph`: for triple serialization formats, if the triples should be loaded to the default graph or to the named graph specified in `graphName`. This impacts also the need or not to query a specific graph in SPARQL queries. Defaults to `false`.
+- `url` (required): the location of the dataset.
+  Values starting with `http://` or `https://` are fetched; any other value is a path to a local file, resolved from the current working directory (`file://` URLs are not supported).
+- `contentType` (required): the format of the serialization. See below for the supported formats.
+- `baseIri`: the base IRI to use to resolve the relative IRIs in the serialization.
+  It is needed if the data contains relative IRIs.
+- `graphName`: for triple serialization formats, the IRI of the named graph the triples are loaded to, unless `unionDefaultGraph` is `true`.
+  If it is not set, the triples are loaded to the default graph.
+- `unionDefaultGraph`: if `true`, the triples are loaded to the default graph, and `graphName` is ignored.
+  Defaults to `false`.
+  Queries always see the union of all graphs as their default graph: a query without a `GRAPH` clause matches all the data, whatever the value of this option.
+  This option only decides whether the data is in the named graph, that is, whether a `GRAPH <graphName>` clause matches it.
 - `queryLogLevel`: the log level for the queries. Defaults to `debug`.
 
 Supported formats:
