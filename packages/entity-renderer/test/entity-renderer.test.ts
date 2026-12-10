@@ -13,7 +13,7 @@ describe('@zazuko/trifid-entity-renderer', () => {
 
   describe('basic tests', () => {
     beforeEach(async () => {
-      const trifidInstance = await createTrifidInstance(trifidConfigUrl, 'warn');
+      const trifidInstance = await createTrifidInstance(trifidConfigUrl, 'warn', {}, { port: 0 });
       trifidListener = await trifidInstance.start();
     });
 
@@ -53,9 +53,12 @@ describe('@zazuko/trifid-entity-renderer', () => {
   describe('enableSchemaUrlRedirect', () => {
     describe('enabled', () => {
       beforeEach(async () => {
-        const trifidInstance = await createTrifidInstance(trifidConfigUrl, 'warn', {
-          enableSchemaUrlRedirect: true,
-        });
+        const trifidInstance = await createTrifidInstance(
+          trifidConfigUrl,
+          'warn',
+          { enableSchemaUrlRedirect: true },
+          { port: 0 },
+        );
         trifidListener = await trifidInstance.start();
       });
 
@@ -124,9 +127,12 @@ describe('@zazuko/trifid-entity-renderer', () => {
 
     describe('disabled', () => {
       beforeEach(async () => {
-        const trifidInstance = await createTrifidInstance(trifidConfigUrl, 'warn', {
-          enableSchemaUrlRedirect: false,
-        });
+        const trifidInstance = await createTrifidInstance(
+          trifidConfigUrl,
+          'warn',
+          { enableSchemaUrlRedirect: false },
+          { port: 0 },
+        );
         trifidListener = await trifidInstance.start();
       });
 
@@ -197,7 +203,15 @@ describe('@zazuko/trifid-entity-renderer served under a subpath', () => {
   let trifidListener: FastifyInstance;
 
   beforeEach(async () => {
-    const trifidInstance = await createTrifidInstance(trifidConfigUrl, 'warn', {}, '/SUBPATH');
+    const trifidInstance = await createTrifidInstance(
+      trifidConfigUrl,
+      'warn',
+      {},
+      {
+        subpath: '/SUBPATH',
+        port: 0,
+      },
+    );
     trifidListener = await trifidInstance.start();
   });
 

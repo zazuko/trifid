@@ -22,7 +22,7 @@ import type { StandardizedPlugin } from './standardize.ts';
  * @param plugins Plugins to apply.
  * @param logger Logger instance.
  * @param templateEngine Template engine instance.
- * @param instanceHostname Instance hostname.
+ * @param getInstanceUrl Get the URL of the instance, used to resolve relative endpoint URLs.
  * @param trifidEvents Trifid events emitter.
  * @param notFound Not found handler.
  * @param subpath Subpath the instance is served under.
@@ -33,7 +33,7 @@ const apply = async (
   plugins: Array<[string, StandardizedPlugin]>,
   logger: Logger,
   templateEngine: TemplateEngineInstance,
-  instanceHostname: string,
+  getInstanceUrl: () => string,
   trifidEvents: EventEmitter,
   notFound: (request: FastifyRequest, reply: FastifyReply) => Promise<void>,
   subpath: string = '/',
@@ -41,7 +41,7 @@ const apply = async (
   const { query: querySparql } = initQuery(
     logger,
     globals.endpoints as Record<string, SPARQLEndpointConfig> | undefined,
-    instanceHostname,
+    getInstanceUrl,
   );
 
   for (const [name, plugin] of plugins) {
