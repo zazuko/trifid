@@ -1,47 +1,75 @@
+import { StringDecoder } from 'node:string_decoder';
 import { Transform } from 'node:stream';
 import type { TransformCallback, TransformOptions } from 'node:stream';
 
+/**
+ * Replace all the occurrences of a string in a text stream.
+ *
+ * - The input is decoded as UTF-8 across chunks, so that a character split
+ *   between two chunks is not corrupted.
+ * - The searched string is matched exactly (it is not a regular expression).
+ * - Only the last characters of a chunk, which could be the start of an
+ *   occurrence, are held back: the rest is sent right away.
+ */
 class ReplaceStream extends Transform {
-  searchStr: string;
-  replaceStr: string;
-  tailPiece: string;
-  searchStrLen: number;
+  readonly searchStr: string;
+  readonly replaceStr: string;
+  private readonly decoder = new StringDecoder('utf8');
+  /** Text that was received but not sent yet, because it could start an occurrence. */
+  private pending = '';
 
   constructor(searchStr: string, replaceStr: string, options: TransformOptions = {}) {
     super(options);
     this.searchStr = searchStr;
     this.replaceStr = replaceStr;
-    this.tailPiece = ''; // Holds trailing data from previous chunk
-    this.searchStrLen = searchStr.length;
   }
 
   _transform(chunk: Buffer | string, _encoding: BufferEncoding, callback: TransformCallback) {
-    const data = this.tailPiece + chunk.toString(); // Combine previous tail with new chunk
-    let lastIndex = 0;
-    let index;
-
-    const pieces = [];
-
-    // Search for occurrences of searchStr
-    while ((index = data.indexOf(this.searchStr, lastIndex)) !== -1) {
-      pieces.push(data.slice(lastIndex, index)); // Push the data before the match
-      pieces.push(this.replaceStr); // Push the replacement string
-      lastIndex = index + this.searchStrLen; // Move the index past the match
-    }
-
-    // Save the remaining data after the last match as tailPiece
-    this.tailPiece = data.slice(lastIndex);
-
-    // Push the processed data
-    this.push(pieces.join(''));
-
+    const text = typeof chunk === 'string' ? chunk : this.decoder.write(chunk);
+    this.process(text, false);
     callback();
   }
 
   _flush(callback: TransformCallback) {
-    // Push out any remaining data in tailPiece, processing any matches in it
-    this.push(this.tailPiece.replace(new RegExp(this.searchStr, 'g'), this.replaceStr));
+    this.process(this.decoder.end(), true);
     callback();
+  }
+
+  /**
+   * Replace the occurrences in the pending text, and send what is safe to send.
+   *
+   * @param text The new text.
+   * @param isLast Whether this is the end of the input.
+   */
+  private process(text: string, isLast: boolean) {
+    const data = this.pending + text;
+    if (!this.searchStr) {
+      this.pending = '';
+      this.pushText(data);
+      return;
+    }
+
+    // Replace all the complete occurrences
+    let output = '';
+    let position = 0;
+    let index = data.indexOf(this.searchStr, position);
+    while (index !== -1) {
+      output += data.slice(position, index) + this.replaceStr;
+      position = index + this.searchStr.length;
+      index = data.indexOf(this.searchStr, position);
+    }
+
+    // Keep the end of the text, which could be the start of an occurrence
+    const rest = data.slice(position);
+    const kept = isLast ? 0 : Math.min(rest.length, this.searchStr.length - 1);
+    this.pending = rest.slice(rest.length - kept);
+    this.pushText(output + rest.slice(0, rest.length - kept));
+  }
+
+  private pushText(text: string) {
+    if (text) {
+      this.push(text);
+    }
   }
 }
 
