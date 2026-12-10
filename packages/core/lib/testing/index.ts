@@ -6,7 +6,7 @@
 
 export { assertRejection } from './assert.ts';
 export { fetchText } from './http.ts';
-export type { TestResponse } from './http.ts';
+export type { TestRequestInit, TestResponse } from './http.ts';
 export { startTestInstance } from './instance.ts';
 export type { TestInstance, TestInstanceOptions, TestPluginEntry } from './instance.ts';
 export { getListenerURL } from './listener.ts';
