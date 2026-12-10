@@ -1,6 +1,6 @@
 # Trifid
 
-<img src="https://cdn.rawgit.com/zazuko/trifid/master/logo.svg" width="140px" height="140px" align="right" alt="Trifid-ld Logo"/>
+<img src="https://cdn.rawgit.com/zazuko/trifid/main/logo.svg" width="140px" height="140px" align="right" alt="Trifid-ld Logo"/>
 
 ## What is Trifid?
 
@@ -77,33 +77,62 @@ npm install -g trifid
 
 ## Usage
 
-To start the server, execute the following command:
+Without a configuration file, Trifid uses the default configuration, [`instances/docker-sparql/config.yaml`](./packages/trifid/instances/docker-sparql/config.yaml).
+It serves the data of a SPARQL endpoint, whose URL it reads from the `SPARQL_ENDPOINT_URL` environment variable.
+The URL is required: without it, the server does not start.
+
+To start the server with the default configuration, give the URL of your SPARQL endpoint:
 
 ```sh
-npx trifid
+npx trifid --sparql-endpoint-url=http://localhost:3030/sparql
 ```
 
-If you want to run Trifid using a SPARQL endpoint and default settings, you can run it even without a config file:
+Setting the environment variable instead of the parameter is equivalent:
 
 ```sh
-trifid --sparql-endpoint-url=http://localhost:3030/sparql
+SPARQL_ENDPOINT_URL=http://localhost:3030/sparql npx trifid
 ```
+
+To use your own configuration file, pass it with `--config` (see [Configuration](#configuration)).
 
 ### Parameters
 
 The following parameters are available:
 
-- `-c` or `--config`: Expects a path to a config as value, which will be used by Trifid
+- `-c` or `--config`: Expects a path to a config as value, which will be used by Trifid (default: the value of the `TRIFID_CONFIG` environment variable, or [`instances/docker-sparql/config.yaml`](./packages/trifid/instances/docker-sparql/config.yaml))
 - `-p` or `--port`: Expects a port number as value, which will be used by the HTTP listener of Trifid
-- `--sparql-endpoint-url`: Expects a SPARQL HTTP query interface URL value, which will be used by the Trifid SPARQL handler
+- `--sparql-endpoint-url`: Expects a SPARQL HTTP query interface URL value.
+  It sets the `SPARQL_ENDPOINT_URL` environment variable, so it only has an effect with configurations that read that variable (`env:SPARQL_ENDPOINT_URL`), such as the default one.
 - `--dataset-base-url`: Expects a Base URL value, which will be used to translate the request URLs
 
 ## Configuration
 
 Trifid uses YAML or JSON configuration files.
-One configuration file can use another file as base.
-The `extends` property must point to the other file.
-Values of the base file will be overwritten.
+One configuration file can use other files as base, listed in the `extends` property:
+
+```yaml
+extends:
+  - ./base.yaml
+```
+
+`extends` is a list, so a file can extend several files.
+Relative paths are resolved from the directory of the configuration file.
+Values set in the file itself override the values from the files it extends.
+
+The `globals`, `server` and `template` blocks are merged deeply, so the file only needs to set the values it changes.
+Plugins are merged by name instead: a plugin entry replaces the entry with the same name as a whole.
+To change a single option of a plugin, repeat the whole entry, including `module`:
+
+```yaml
+extends:
+  - ./base.yaml
+
+plugins:
+  entity-renderer:
+    module: "@zazuko/trifid-entity-renderer"
+    config:
+      followRedirects: true
+```
 
 ### Examples
 
@@ -111,7 +140,7 @@ Values of the base file will be overwritten.
 
 If you use [`instances/tbbt/config.yaml`](./packages/trifid/instances/tbbt/config.yaml) as a base configuration, you will get a server that serves the [Big Bang Theory dataset](https://github.com/zazuko/tbbt-ld).
 
-It will load the triples from the following remote file: https://raw.githubusercontent.com/zazuko/tbbt-ld/master/dist/tbbt.nt.
+It will load the triples from the following remote file: https://raw.githubusercontent.com/zazuko/tbbt-ld/master/dist/tbbt.nq.
 
 You will then be able to access its content, e.g. [Amy Farrah Fowler](http://localhost:8080/data/person/amy-farrah-fowler).
 
@@ -187,16 +216,20 @@ With this method, you only need to have Docker installed.
 See https://docs.docker.com/installation/ for installation instructions for your platform.
 
 ```sh
-docker run --rm -it -p 8080:8080 ghcr.io/zazuko/trifid
+docker run --rm -it -p 8080:8080 -e SPARQL_ENDPOINT_URL=https://example.com/query ghcr.io/zazuko/trifid
 ```
+
+The default configuration requires `SPARQL_ENDPOINT_URL`: without it, the container does not start.
 
 #### Trifid environment variables
 
 You can use the following environment variables:
 
 - `TRIFID_CONFIG`: the configuration file to use (default value: [`instances/docker-sparql/config.yaml`](./packages/trifid/instances/docker-sparql/config.yaml), which enable the following environment variables)
-- `SPARQL_ENDPOINT_URL`: the SPARQL endpoint URL to use
-- `DATASET_BASE_URL`: the base URL to use to enable rewriting
+- `SPARQL_ENDPOINT_URL`: the SPARQL endpoint URL to use (required)
+- `DATASET_BASE_URL`: the base URL of the dataset, to enable rewriting.
+  When it is set, the entity renderer rewrites the IRIs automatically.
+  The SPARQL proxy (`/query`) only rewrites the requests that ask for it with `?rewrite=true`.
 - `SPARQL_ENDPOINT_USERNAME`: the user to use to authenticate against the SPARQL endpoint
 - `SPARQL_ENDPOINT_PASSWORD`: the password to use to authenticate against the SPARQL endpoint
 
@@ -204,11 +237,12 @@ If you want to use a file that contains your triples instead of a SPARQL endpoin
 
 - `FETCH_HANDLER_FILE`: the file to use to fetch the data (default value: `https://raw.githubusercontent.com/zazuko/tbbt-ld/master/dist/tbbt.nt`)
 - `FETCH_HANDLER_FILE_TYPE`: the type of the file to use to fetch the data (default value: `application/n-triples`)
-- `DATASET_BASE_URL`: the base URL to use to enable rewriting
+- `DATASET_BASE_URL`: the base URL of the dataset; when it is set, the entity renderer rewrites the IRIs automatically
 
 ### Reverse Proxy
 
-If you run Trifid behind a reverse proxy, the proxy must set the `X-Forwarded-Host` header field.
+If you run Trifid behind a reverse proxy, the proxy must set the `X-Forwarded-Host` and `X-Forwarded-Proto` header fields.
+Trifid builds the URLs of the requested resources from them, so without `X-Forwarded-Proto` an instance served over HTTPS sees its URLs as `http://` ones.
 
 If the proxy serves Trifid under a subpath rather than at the root of the domain, configure that subpath with [`server.subpath`](#serving-under-a-subpath) and forward the requests with the prefix intact.
 
