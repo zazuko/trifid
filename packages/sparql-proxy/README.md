@@ -45,13 +45,14 @@ plugins:
       #       X-Custom-Header: "CustomValueOther"
 
       # Rewriting configuration
-      datasetBaseUrl: http://example.org/ # The domain used by the IRIs in the data
+      datasetBaseUrl: http://example.org/ # The domain used by the IRIs in the data ; required to enable the rewriting
       allowRewriteToggle: true # Allow the user to toggle the rewrite configuration using the `rewrite` query parameter, even if `rewrite` is set to false
-      rewrite: true # Rewrite by default
+      rewrite: true # Enable the rewriting: `true`, `false` (default) or `auto`
       rewriteQuery: true # Allow rewriting the query (in case of rewriting)
       rewriteResults: true # Allow rewriting the results (in case of rewriting)
 
-      # Configure formats, that can be used as `format` query parameter
+      # Map values of the `format` query parameter to the `Accept` header sent to the endpoint
+      # None are defined by default: a `format` value only works once it is configured here
       formats:
         ttl: "text/turtle"
         jsonld: "application/ld+json"
@@ -62,7 +63,36 @@ plugins:
 
       # Configure the log level for the queries
       queryLogLevel: debug # Log level for the queries
+
+      # Configure the service description, see the "Service description" section below
+      serviceDescriptionTimeout: 5000 # Maximum time to wait for the service description of the endpoint, in milliseconds
+      # serviceDescriptionFormat: text/turtle # The `Accept` header used to fetch it (default: `*/*`)
 ```
+
+## Requests
+
+Without `paths`, the plugin handles `/query` and `/query/`, for the `GET` and `POST` methods.
+Send the queries to `/query`: apart from the [service description](#service-description), the requests to `/query/` are redirected to `/query` and lose their query string.
+
+The query is read from:
+
+- the `query` query parameter, for `GET` requests
+- the `query` field of a form (`application/x-www-form-urlencoded`), or the whole body with the `application/sparql-query` content type, for `POST` requests
+
+The plugin always sends the query to the endpoint as a `POST` request with a form `query` field.
+It forwards the `Accept` header of the request, or sends `Accept: application/sparql-results+json` if the request has none.
+A `format` query parameter that is configured in `formats` replaces it.
+
+## Service description
+
+A `GET` request without any query parameter returns a [service description](https://www.w3.org/TR/sparql11-service-description/) of the default endpoint.
+Its format is negotiated with the `Accept` header of the request, among JSON-LD, N-Quads, N-Triples, N3 and Turtle; if none of them is acceptable, the plugin answers with a 406 error.
+
+The plugin fetches the service description once, when it starts, using a `GET` request on the URL of the default endpoint.
+It only keeps the properties of the SPARQL service description vocabulary, and sets `sd:endpoint` to the URL of the request.
+If the endpoint does not answer within `serviceDescriptionTimeout` milliseconds (`5000` by default), or with an error, a minimal service description is returned instead.
+
+`serviceDescriptionFormat` sets the `Accept` header of that request (`*/*` by default), for endpoints that need a specific format.
 
 ## Multiple endpoints
 
@@ -109,6 +139,9 @@ plugins:
 
 If `endpoints.default.url` is not an absolute URL, the top-level `endpointUrl`, `username`, `password` and `headers` values are used for the default endpoint.
 
+This is needed because the `globals` section is merged into the configuration of every plugin, this one included.
+The `globals.endpoints` that tells the other plugins to query the SPARQL proxy (`default.url: /query`, see below) also becomes the `endpoints` of this plugin, and `/query` must not be proxied to itself.
+
 ### Selecting an endpoint
 
 A request is sent to the default endpoint, unless:
@@ -144,12 +177,24 @@ plugins:
 Then `/path/resource?endpoint=other` renders `/path/resource` with the data of the `other` endpoint.
 The entity renderer also reads the `endpointName` cookie, but it does not set it: the links of the rendered page do not keep the `endpoint` query parameter.
 
+Keep `rewrite` disabled on the SPARQL proxy (`rewrite: false`, the default value) and let the entity renderer do the rewriting.
+The entity renderer queries the SPARQL proxy through the address the instance listens on, for example `http://localhost:8080/query`.
+With the rewriting enabled, the SPARQL proxy would rewrite the results to that internal address, and the rendered resources would get wrong IRIs.
+This is why the `docker-sparql` instance shipped with Trifid sets `rewrite: false` on the SPARQL proxy.
+
 ## Rewriting the domain of the data
 
 The IRIs in a dataset usually use a different domain than the one the instance is served from.
 For example the data can use `http://example.org/path/resource` while the instance is served from `https://example.com`.
 
-Set `datasetBaseUrl` to the domain used by the data and enable `rewrite` to translate between the two:
+Set `datasetBaseUrl` to the domain used by the data and enable `rewrite` to translate between the two.
+The `rewrite` option accepts the following values:
+
+- `false` (default value): the rewriting is disabled
+- `true`: the rewriting is enabled; a `datasetBaseUrl` is then required, else the plugin fails to start
+- `auto`: the rewriting is enabled if `datasetBaseUrl` is a valid URL, else it is disabled
+
+For example:
 
 ```yaml
 plugins:
@@ -176,9 +221,12 @@ globals:
   datasetBaseUrl: http://example.org/
 ```
 
+This alone does not enable the rewriting of this plugin: `rewrite` still has to be set to `true` or `auto`.
+
 ### Letting clients opt out
 
 With `allowRewriteToggle` enabled (the default), a client can override the configured behaviour per request using the `rewrite` query parameter, for example `?rewrite=false` to get the raw IRIs of the data.
+`?rewrite=true` requires a `datasetBaseUrl` to be configured for the endpoint.
 
 ### Rewriting and subpaths
 
