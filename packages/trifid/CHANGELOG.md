@@ -1,5 +1,21 @@
 # trifid
 
+## 6.2.1
+
+### Patch Changes
+
+- 1060e97: Fix the base IRI option of the fetch handler in the `tbbt` and `docker-fetch` example configurations: the key is now `baseIri`.
+  Before, it was spelled `baseIRI`, which the fetch handler ignores, so relative IRIs in the loaded file were not resolved against `http://localhost:8080`.
+- 409f460: Prefix the links of the welcome page of the example instances with the subpath of the instance, when `server.subpath` is configured.
+- Updated dependencies:
+  - trifid-core@6.3.0
+  - @zazuko/trifid-plugin-sparql-proxy@3.2.0
+  - @zazuko/trifid-entity-renderer@2.2.0
+  - trifid-handler-fetch@4.0.2
+  - trifid-plugin-spex@4.1.2
+  - trifid-plugin-yasgui@4.2.2
+  - trifid-plugin-graph-explorer@3.3.2
+
 ## 6.2.0
 
 ### Minor Changes

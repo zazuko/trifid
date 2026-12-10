@@ -1,6 +1,6 @@
 {
   "name": "@zazuko/trifid-markdown-content",
-  "version": "3.0.2",
+  "version": "3.0.3",
   "description": "Trifid plugin to handle Markdown files",
   "main": "./dist/src/index.js",
   "type": "module",

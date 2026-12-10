@@ -1,5 +1,14 @@
 # @zazuko/trifid-markdown-content
 
+## 3.0.3
+
+### Patch Changes
+
+- 24528e7: Mount the content pages under the subpath of the instance, when `server.subpath` is configured.
+- 9be6b63: Declare `trifid-core` as a dependency: the plugin imports `joinSubpath` from it at runtime, which could fail to resolve when it was only a development dependency.
+- Updated dependencies:
+  - trifid-core@6.3.0
+
 ## 3.0.2
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @zazuko/trifid-plugin-iiif
 
+## 2.0.3
+
+### Patch Changes
+
+- 27c4fd1: Use the `getRequestUrl` helper and the improved types of `trifid-core`, instead of local casts.
+
 ## 2.0.2
 
 ### Patch Changes

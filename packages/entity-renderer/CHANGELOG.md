@@ -1,5 +1,27 @@
 # @zazuko/trifid-renderer-entity
 
+## 2.2.0
+
+### Minor Changes
+
+- b3a2812: Upgrade `@zazuko/rdf-entity-webcomponent` to 0.8.0, and expose its new options to render literals as Markdown, HTML or XML: `renderMarkdown`, `markdownDatatypes`, `markdownProperties` and `markdownFeatures`, and the same options for `html` and `xml`.
+  The rendering of each format is disabled by default, and the other defaults are the ones of the web component.
+  The options are documented in the README of the plugin.
+
+### Patch Changes
+
+- 61fbea3: The default value of `ignorePaths` now includes the subpath: with `server.subpath: /SUBPATH`, it is `["/SUBPATH/query"]` instead of `["/query"]`, which never matched.
+- bc0b33c: Fix the rendering options related to labels:
+  
+  - `labelProperties` can now be configured as a list of IRIs; before, a configured value made the labels disappear. `simplifiedMode` hides the configured label properties.
+  - The `lang` query parameter is now followed by the configured `preferredLanguages`, instead of the default ones.
+  - A configured `highlightLanguage` is no longer replaced by the language of the session.
+- 74898dd: Support the `propertyOrder` option of the web component, to display some properties first, given as IRIs or prefixed names (such as `schema:name`).
+  Before, setting it made the rendering of every entity fail.
+- 27c4fd1: Use the `getRequestUrl` helper and the improved types of `trifid-core`, instead of local casts.
+- Updated dependencies:
+  - trifid-core@6.3.0
+
 ## 2.1.1
 
 ### Patch Changes

@@ -1,5 +1,37 @@
 # @zazuko/trifid-plugin-sparql-proxy
 
+## 3.2.0
+
+### Minor Changes
+
+- 3be8889: The `default` entry of `endpoints` now supports `datasetBaseUrl`, `rewrite` and `allowRewriteToggle`, like the other endpoints.
+  Before, these values were ignored for the default endpoint, which always used the top-level values.
+  If they are not set, the top-level values are still used.
+
+### Patch Changes
+
+- e382b5e: Fix the lifetime of the `i18n` and `endpointName` cookies: they now expire after a month, as intended.
+  Their `maxAge` was given in milliseconds instead of seconds, so they were kept for about 82 years (or the maximum the browser allows).
+- 27c4fd1: Use the `getRequestUrl` helper and the improved types of `trifid-core`, instead of local casts.
+- aeb8438: Fix the configuration of multiple endpoints: the URL of the `default` endpoint is now read from `endpoints.default.url`.
+  Before, the plugin failed to start with `Missing endpoints.default.url parameter` unless the same URL was also set in `endpointUrl`.
+- 236062f: Split the plugin into modules (configuration, endpoints, service description and query), with unit tests.
+  
+  This also fixes a bug: the default configuration was shared between instances, so an instance configured with `username` and `password` could send its `Authorization` header to the endpoint of another instance in the same process.
+- 35a0c21: Fix the rewriting of the results:
+  
+  - A non-ASCII character that the endpoint sent across two chunks was corrupted (for example `"Zürich"` became `"Z��rich"`).
+  - The end of the response was processed as a regular expression, so characters like `.` in the dataset base URL matched any character.
+  - The results are now streamed: only the last characters of each chunk, which could start an IRI to rewrite, are held back. Before, everything after the last rewritten IRI was held back until the end of the response.
+- c2cb1fc: Answer with a 400 error, instead of a 500 error, when a request asks for rewriting with `rewrite=true` but no `datasetBaseUrl` is configured for the endpoint.
+- 82c2851: Keep the query string when redirecting `/query/` to `/query`, so that the query and the selected endpoint are not lost.
+  Requests other than `GET` are now redirected with a 307 status code, so that clients send the same method and body again.
+- 7d2b1f2: An unknown endpoint name is no longer saved in the `endpointName` cookie.
+  Before, a single request with a wrong `endpoint` query parameter made every following request of that browser fail with a 404 error.
+  An unknown endpoint name found in the cookie, for example after removing that endpoint from the configuration, is now ignored and the cookie is cleared.
+- Updated dependencies:
+  - trifid-core@6.3.0
+
 ## 3.1.0
 
 ### Minor Changes
