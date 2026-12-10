@@ -25,6 +25,7 @@ Make sure they follow [the CKAN spec](https://handbook.opendata.swiss/fr/content
 - `dcterms:description`
 - `dcterms:issued`
 - `dcterms:modified`
+- `dcterms:creator`
 - `dcat:contactPoint` (only if it is a single blank node typed `vcard:Organization` or `vcard:Individual`)
 - `dcterms:language`
 - `dcat:landingPage`
@@ -32,6 +33,7 @@ Make sure they follow [the CKAN spec](https://handbook.opendata.swiss/fr/content
 - `dcterms:coverage`
 - `dcterms:temporal`
 - `dcat:keyword` (literals without a language are ignored)
+- `foaf:page`
 
 The following properties are populated by the endpoint:
 
@@ -59,7 +61,9 @@ The following properties are populated by the endpoint:
 
 - `dcterms:relation`
 
-  Populated from `dcterms:license`.
+  Populated from `dcterms:license`, output as a resource with the
+  `rdfs:label` `legal_basis`, followed by the original `dcterms:relation`
+  values (with their `rdfs:label`, for IRIs).
 
   TODO: define valid values for license
 
@@ -77,6 +81,7 @@ The following properties are populated by the endpoint:
   Only takes work examples with a `schema:encodingFormat` into account.
   Each distribution is built in the following way, from the properties of the work example:
 
+  - its IRI is the value of `schema:url`
   - `dcterms:issued` populated from **the dataset's** `dcterms:issued`
   - `dcat:mediaType` populated from `schema:encodingFormat`
   - `dcat:accessURL` populated from `schema:url`
@@ -87,15 +92,27 @@ The following properties are populated by the endpoint:
     - `application/sparql-query` -> `http://publications.europa.eu/resource/authority/file-type/SPARQLQ`
     - other -> `https://www.iana.org/assignments/media-types/<encoding format>`
 
+  The original `dcat:distribution` values of the dataset are added after
+  them, with all their properties (except `rdf:type`) copied as-is.
+  They get the IRI `<dataset IRI>/distribution/<n>`, where `n` starts at 1,
+  and, unless the original distribution already has them, the following properties:
+
+  - `dcterms:issued` and `dcterms:modified` populated from **the dataset's** ones
+  - `dcterms:license` populated like above
+
 ## Usage
 
 This should be used as a Trifid plugin.
 
 The following options are supported:
 
-- `endpointUrl`: URL to the SPARQL endpoint
+- `endpointUrl`: URL to the SPARQL endpoint.
+  A relative URL is resolved against the Trifid instance.
+  Defaults to `/query`.
 - `user`: User to connect to the SPARQL endpoint
 - `password`: Password to connect to the SPARQL endpoint
+
+By default, the plugin is mounted on `/ckan` and accepts `GET` requests.
 
 Configuring Trifid to use `@zazuko/trifid-plugin-ckan` is easy, just add the following in your configuration file:
 
