@@ -137,4 +137,11 @@ describe('trifid-plugin-spex served under a subpath', () => {
     await res.text();
     strictEqual(res.status, 200);
   });
+
+  it('should resolve a root-relative endpoint under the subpath', async () => {
+    const url = getListenerURL(trifidListener);
+    const res = await fetch(`${url}/SUBPATH/spex/`);
+    const body = await res.text();
+    strictEqual(body.includes(`"sparqlEndpoint":"${url}/SUBPATH/test"`), true);
+  });
 });

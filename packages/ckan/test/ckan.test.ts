@@ -311,3 +311,29 @@ describe('@zazuko/trifid-plugin-ckan', () => {
     });
   });
 });
+
+describe('@zazuko/trifid-plugin-ckan served under a subpath', () => {
+  let trifidListener: FastifyInstance;
+
+  beforeEach(async () => {
+    const trifidInstance = await createTrifidInstance({ logLevel: 'warn', subpath: '/SUBPATH' });
+    trifidListener = await trifidInstance.start();
+  });
+
+  afterEach(async () => {
+    await trifidListener.close();
+  });
+
+  it('should query the root-relative endpoint under the subpath', async () => {
+    const ckanUrl = `${getListenerURL(trifidListener)}/SUBPATH/ckan?organization=http://example.com/my-org`;
+    const res = await fetch(ckanUrl);
+    const body = await res.text();
+    const expectedResult = await readFile(
+      new URL('./support/basic-result.xml', import.meta.url),
+      'utf8',
+    );
+
+    strictEqual(res.status, 200);
+    strictEqual(removePrefixesFromBody(body), expectedResult);
+  });
+});

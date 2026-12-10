@@ -93,7 +93,13 @@ const createPlugin = async (
 
     // Create an absolute URL if a relative URL is provided.
     // It depends on the request, so it is computed for each request, without changing the shared options.
-    const sparqlEndpoint = new URL(spexOptions.sparqlEndpoint || '/query', fullUrl).toString();
+    // A root-relative path (such as `/query`) points at this instance, so it is resolved under the subpath.
+    const configuredEndpoint = spexOptions.sparqlEndpoint || '/query';
+    const endpointPath =
+      configuredEndpoint.startsWith('/') && !configuredEndpoint.startsWith('//')
+        ? joinSubpath(subpath, configuredEndpoint)
+        : configuredEndpoint;
+    const sparqlEndpoint = new URL(endpointPath, fullUrl).toString();
 
     const content = await render(
       request,

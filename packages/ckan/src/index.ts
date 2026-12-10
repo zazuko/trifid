@@ -1,12 +1,13 @@
 import rdf from '@zazuko/env';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { joinSubpath } from 'trifid-core';
 import type { TrifidPlugin } from 'trifid-core';
 
 import { createAPI } from './ckan.ts';
 
 const factory: TrifidPlugin = async (trifid) => {
-  const { config, logger } = trifid;
+  const { config, logger, subpath } = trifid;
 
   const { endpointUrl, user, password } = config;
   const configuredEndpoint =
@@ -33,7 +34,12 @@ const factory: TrifidPlugin = async (trifid) => {
           requestPort = `:${portValue}`;
         }
         const fullUrl = `${request.protocol}://${request.hostname}${requestPort}${request.url}`;
-        const endpoint = new URL(configuredEndpoint, fullUrl);
+        // A root-relative path (such as `/query`) points at this instance, so it is resolved under the subpath
+        const endpointPath =
+          configuredEndpoint.startsWith('/') && !configuredEndpoint.startsWith('//')
+            ? joinSubpath(subpath, configuredEndpoint)
+            : configuredEndpoint;
+        const endpoint = new URL(endpointPath, fullUrl);
         const { fetchDatasets, toXML } = createAPI({
           endpointUrl: endpoint.toString(),
           user: typeof user === 'string' ? user : undefined,

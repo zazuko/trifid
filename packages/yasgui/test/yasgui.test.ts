@@ -99,6 +99,13 @@ describe('trifid-plugin-yasgui', () => {
       await res.text(); // Just make sure that the stream is consumed
       strictEqual(res.status, 200);
     });
+
+    it('should resolve the default endpoint against the URL of the page', async () => {
+      const url = getListenerURL(trifidListener);
+      const res = await fetch(`${url}/sparql/`);
+      const body = await res.text();
+      strictEqual(body.includes(`endpoint = '${url}/query'`), true);
+    });
   });
 });
 
@@ -153,5 +160,12 @@ describe('trifid-plugin-yasgui served under a subpath', () => {
     const body = await res.text();
     strictEqual(body.includes('/SUBPATH/yasgui-dist/yasgui.min.js'), true);
     strictEqual(body.includes('"/yasgui-dist/yasgui.min.js"'), false);
+  });
+
+  it('should resolve the default endpoint under the subpath', async () => {
+    const url = getListenerURL(trifidListener);
+    const res = await fetch(`${url}/SUBPATH/sparql/`);
+    const body = await res.text();
+    strictEqual(body.includes(`endpoint = '${url}/SUBPATH/query'`), true);
   });
 });

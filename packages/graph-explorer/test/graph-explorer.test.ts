@@ -172,4 +172,11 @@ describe('trifid-plugin-graph-explorer served under a subpath', () => {
     strictEqual(body.includes('/SUBPATH/graph-explorer/static/app.js'), true);
     strictEqual(body.includes('"/graph-explorer/static/app.js"'), false);
   });
+
+  it('should resolve the default endpoint under the subpath', async () => {
+    const url = getListenerURL(trifidListener);
+    const res = await fetch(`${url}/SUBPATH/graph-explorer/`);
+    const body = await res.text();
+    strictEqual(body.includes(`"endpointUrl":"${url}/SUBPATH/query"`), true);
+  });
 });

@@ -85,8 +85,13 @@ const trifidFactory: TrifidPlugin = async (trifid) => {
           return reply;
         }
 
-        // Read SPARQL endpoint URL from configuration and resolve with full URL
-        const endpointUrl = new URL(endpoint, fullUrl);
+        // Read SPARQL endpoint URL from configuration and resolve with full URL.
+        // A root-relative path (such as `/query`) points at this instance, so it is resolved under the subpath.
+        const endpointPath =
+          endpoint.startsWith('/') && !endpoint.startsWith('//')
+            ? joinSubpath(subpath, endpoint)
+            : endpoint;
+        const endpointUrl = new URL(endpointPath, fullUrl);
 
         const catalogueEndpoints = JSON.stringify([...catalogOption, endpointUrl]);
 
