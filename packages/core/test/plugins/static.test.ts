@@ -78,6 +78,7 @@ describe('redirect plugin', () => {
     const trifidListener = await trifidInstance.start();
     const pluginUrl = `${getListenerURL(trifidListener)}/static/test-not-exist.txt`;
     const response = await fetch(pluginUrl);
+    await response.text();
     await trifidListener.close();
 
     strictEqual(response.status, 404);
@@ -91,6 +92,7 @@ describe('redirect plugin', () => {
     const trifidListener = await trifidInstance.start();
     const pluginUrl = `${getListenerURL(trifidListener)}/.well-known/hidden.txt`;
     const response = await fetch(pluginUrl);
+    await response.text();
     await trifidListener.close();
 
     strictEqual(response.status, 404);

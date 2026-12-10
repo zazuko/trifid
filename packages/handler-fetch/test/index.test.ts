@@ -18,7 +18,7 @@ const createTrifidInstance = async (config?: ConfigRecord) => {
     {
       server: {
         listener: {
-          port: 4242,
+          port: 0,
         },
         logLevel: 'warn',
       },

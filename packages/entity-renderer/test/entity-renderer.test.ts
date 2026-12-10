@@ -45,6 +45,7 @@ describe('@zazuko/trifid-entity-renderer', () => {
     it('should not render non-existant entity', async () => {
       const entityUrl = `${getListenerURL(trifidListener)}/person/someone-that-does-not-exist`;
       const res = await fetch(entityUrl);
+      await res.text();
       strictEqual(res.status, 404);
     });
   });
@@ -65,6 +66,7 @@ describe('@zazuko/trifid-entity-renderer', () => {
       it('should not redirect for non-html content', async () => {
         const entityUrl = `${getListenerURL(trifidListener)}/test/shouldRedirect`;
         const res = await fetch(entityUrl, { redirect: 'manual' });
+        await res.text();
         strictEqual(res.status, 200);
       });
 
@@ -76,6 +78,7 @@ describe('@zazuko/trifid-entity-renderer', () => {
           },
           redirect: 'manual',
         });
+        await res.text();
         strictEqual(res.status, 302);
         const location = res.headers.get('location');
         strictEqual(location, 'http://example.com/');
@@ -89,6 +92,7 @@ describe('@zazuko/trifid-entity-renderer', () => {
           },
           redirect: 'manual',
         });
+        await res.text();
         strictEqual(res.status, 200);
       });
 
@@ -101,6 +105,7 @@ describe('@zazuko/trifid-entity-renderer', () => {
           },
           redirect: 'manual',
         });
+        await res.text();
         strictEqual(res.status, 200);
       });
 
@@ -112,6 +117,7 @@ describe('@zazuko/trifid-entity-renderer', () => {
           },
           redirect: 'manual',
         });
+        await res.text();
         strictEqual(res.status, 200);
       });
     });
@@ -131,6 +137,7 @@ describe('@zazuko/trifid-entity-renderer', () => {
       it('should not redirect for non-html content', async () => {
         const entityUrl = `${getListenerURL(trifidListener)}/test/shouldRedirect`;
         const res = await fetch(entityUrl, { redirect: 'manual' });
+        await res.text();
         strictEqual(res.status, 200);
       });
 
@@ -142,6 +149,7 @@ describe('@zazuko/trifid-entity-renderer', () => {
           },
           redirect: 'manual',
         });
+        await res.text();
         strictEqual(res.status, 200);
       });
 
@@ -153,6 +161,7 @@ describe('@zazuko/trifid-entity-renderer', () => {
           },
           redirect: 'manual',
         });
+        await res.text();
         strictEqual(res.status, 200);
       });
 
@@ -165,6 +174,7 @@ describe('@zazuko/trifid-entity-renderer', () => {
           },
           redirect: 'manual',
         });
+        await res.text();
         strictEqual(res.status, 200);
       });
 
@@ -176,6 +186,7 @@ describe('@zazuko/trifid-entity-renderer', () => {
           },
           redirect: 'manual',
         });
+        await res.text();
         strictEqual(res.status, 200);
       });
     });
