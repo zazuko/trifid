@@ -1,5 +1,17 @@
 # trifid-plugin-yasgui
 
+## 4.2.2
+
+### Patch Changes
+
+- 27c4fd1: Use the `getRequestUrl` helper and the improved types of `trifid-core`, instead of local casts.
+- 9be6b63: Declare `trifid-core` as a dependency: the plugin imports `joinSubpath` from it at runtime, which could fail to resolve when it was only a development dependency.
+- 50af4c9: Resolve a root-relative endpoint URL (such as the default `/query`) under the subpath of the instance (`server.subpath`), like the endpoints configured in `globals.endpoints`.
+  Before, these plugins used the endpoint at the root of the host, outside of the instance.
+- 76694a1: Load the icon of the map markers from the subpath of the instance, when `server.subpath` is configured.
+- Updated dependencies:
+  - trifid-core@6.3.0
+
 ## 4.2.1
 
 ### Patch Changes

@@ -1,5 +1,21 @@
 # @zazuko/trifid-plugin-ckan
 
+## 5.0.3
+
+### Patch Changes
+
+- dbe63c1: Language tags were lost from publisher names
+- 27c4fd1: Use the `getRequestUrl` helper and the improved types of `trifid-core`, instead of local casts.
+- 9be6b63: Declare `trifid-core` as a dependency: the plugin imports `joinSubpath` from it at runtime, which could fail to resolve when it was only a development dependency.
+- 50af4c9: Resolve a root-relative endpoint URL (such as the default `/query`) under the subpath of the instance (`server.subpath`), like the endpoints configured in `globals.endpoints`.
+  Before, these plugins used the endpoint at the root of the host, outside of the instance.
+- bebed58: Upgrade dependencies:
+  
+  - `trifid-core`: `@fastify/otel` to 1.0.3
+  - `@zazuko/trifid-plugin-ckan`: `xmlbuilder2` to 5.0.0
+- Updated dependencies:
+  - trifid-core@6.3.0
+
 ## 5.0.2
 
 ### Patch Changes

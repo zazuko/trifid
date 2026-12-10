@@ -1,5 +1,48 @@
 # trifid-core
 
+## 6.3.0
+
+### Minor Changes
+
+- 0a4f088: Test helpers (`trifid-core/test`): the responses now have the `setCookies` (one per cookie), and `fetchText` and `instance.fetch` accept a `host` option, to send a custom `Host` header, which `fetch` does not allow.
+- 4b71d9c: Add test helpers for plugins, exported as `trifid-core/test`: `startTestInstance`, `startFakeSparqlEndpoint`, `createPluginArgument`, `createFakeLogger`, `fetchText` and `assertRejection`.
+  They are documented in the README of `trifid-core`.
+  
+  `assertRejection` now also accepts the expected error message, as a string or a regular expression.
+- 27c4fd1: Improve the types for plugins:
+  
+  - `query` now has a result type that depends on its options: `boolean` with `ask: true`, the result rows (`QueryResultRow[]`) with `select: true`, and the response stream with its content type (`QueryResult`) otherwise. Code that assigned its own function to a `TrifidQuery` may need a cast.
+  - `request.cookies`, `reply.setCookie()` and `request.accepts()` are now typed in every package that imports `trifid-core`, without casts.
+  - New `getRequestUrl(request)` helper, that returns the full URL of a request (protocol, host, port, path and query string).
+  - `QueryOptions`, `QueryResult`, `QueryResultRow`, `RewriteResponseOptions` and `AnyQueryResult` are now exported. `TrifidQueryOptions` extends `QueryOptions`, instead of repeating it.
+  - `RequestWithSession` and `TrifidServer` are deprecated: use `FastifyRequest` and `FastifyInstance`, which now have the `session` and the `locals`.
+  - `createPluginArgument` (from `trifid-core/test`) accepts any `query` function that resolves to a query result.
+
+### Patch Changes
+
+- e382b5e: Fix the lifetime of the `i18n` and `endpointName` cookies: they now expire after a month, as intended.
+  Their `maxAge` was given in milliseconds instead of seconds, so they were kept for about 82 years (or the maximum the browser allows).
+- 6680155: The `trifid-core` command now accepts an absolute path for its `--config` option.
+  Before, the path was always joined to the current working directory.
+- 5343260: When a configuration extends several files, a later file now overrides an earlier one for `globals`, `server` and `template`, as it already did for `plugins`.
+  Before, an earlier file won for `globals`, `server` and `template`.
+- 58de28f: Load the fonts of the default stylesheet from the subpath of the instance, when `server.subpath` is configured.
+- 8102d9c: Internal cleanup of the core, with two fixes:
+  
+  - Each instance now has its own Handlebars environment: the template helpers and partials of an instance no longer leak into the other instances of the same process. Helpers must be registered with `registerTemplateHelper` (given to the plugins), as the built-in plugins do: helpers registered directly on the global `Handlebars` object are not available in the templates anymore.
+  - The default routing of a plugin (`defaultConfiguration`) can now give its `paths`, `methods` and `hosts` as a single string, as in the configuration.
+- c2c7783: Resolve relative SPARQL endpoint URLs (like `/query`) against the port the instance actually listens on. With `server.listener.port: 0` (a random port), they were resolved against port `0`, so the queries failed.
+  An endpoint without a `url` now makes the startup fail with a clear error.
+- 65e7d42: Template engine fixes:
+  
+  - The partials configured in `template.partials` are now loaded before the instance starts: a missing partial file now makes the startup fail with a clear error, instead of an unhandled rejection.
+  - The `ifEquals` helper now renders its block with the current context: before, the variables used inside the block were empty.
+- fb333c7: Stop publishing the `config.yaml` and `config2.json` development examples: they load plugins from `.ts` files and directories that are not part of the package, so they could not be used from it.
+- bebed58: Upgrade dependencies:
+  
+  - `trifid-core`: `@fastify/otel` to 1.0.3
+  - `@zazuko/trifid-plugin-ckan`: `xmlbuilder2` to 5.0.0
+
 ## 6.2.0
 
 ### Minor Changes

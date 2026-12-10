@@ -1,5 +1,18 @@
 # trifid-handler-fetch
 
+## 4.0.2
+
+### Patch Changes
+
+- 477e590: Fix the `graphName` option: the data is now loaded into that named graph.
+  Before, the plugin failed to start when `graphName` was set without `unionDefaultGraph: true`, because the graph name was given to Oxigraph as a string instead of a named node.
+- c733eaa: Report the errors that happen while loading the data, and fail at startup right away.
+  Before, an error while parsing the data (for example a wrong `contentType`, or relative IRIs without `baseIri`) was not logged, and the startup only failed after waiting for 30 seconds.
+- 43c5e8b: Answer a query that cannot be executed (for example because of a syntax error) with a 400 error.
+  Before, the error message was sent with a 200 status code.
+- 08ae8f7: Detect CONSTRUCT and DESCRIBE queries from their query form, instead of looking for these words anywhere in the query.
+  A SELECT or ASK query that contains them, for example in an IRI, a literal or a comment, is no longer answered as a graph.
+
 ## 4.0.1
 
 ### Patch Changes
