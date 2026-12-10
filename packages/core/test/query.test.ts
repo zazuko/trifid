@@ -22,7 +22,9 @@ const fakeEndpoint: TrifidPlugin = async () => ({
  */
 const askPlugin: TrifidPlugin = async ({ query }) => ({
   routeHandler: async () => async (_request, reply) => {
-    reply.send(String(await query('ASK { ?s ?p ?o }', { ask: true })));
+    // The result of an ASK query is typed as a boolean
+    const result: boolean = await query('ASK { ?s ?p ?o }', { ask: true });
+    reply.send(String(result));
   },
 });
 

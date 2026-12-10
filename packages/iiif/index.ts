@@ -7,6 +7,7 @@ import type { TrifidPlugin } from 'trifid-core';
 
 import frame from './src/frame.ts';
 import { createApi } from './src/iiif.ts';
+import { getRequestUrl } from 'trifid-core';
 
 const trifidFactory: TrifidPlugin = async (trifid) => {
   const { config, logger, notFound } = trifid;
@@ -40,12 +41,7 @@ const trifidFactory: TrifidPlugin = async (trifid) => {
        * @param reply Reply.
        */
       const handler = async (request: FastifyRequest, reply: FastifyReply) => {
-        let requestPort = '';
-        const portValue = (request as { port?: string | number }).port;
-        if (portValue) {
-          requestPort = `:${portValue}`;
-        }
-        const fullUrl = `${request.protocol}://${request.hostname}${requestPort}${request.url}`;
+        const fullUrl = getRequestUrl(request);
         const fullUrlObject = new URL(fullUrl);
         const fullUrlPathname = fullUrlObject.pathname;
 

@@ -1,9 +1,14 @@
 import { EventEmitter } from 'node:events';
 
-import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 
-import type { TrifidPluginArgument, TrifidServer } from '../../types/index.ts';
+import type {
+  AnyQueryResult,
+  TrifidPluginArgument,
+  TrifidQuery,
+  TrifidQueryOptions,
+} from '../../types/index.ts';
 
 const logLevels = ['fatal', 'error', 'warn', 'info', 'debug', 'trace'] as const;
 
@@ -77,7 +82,17 @@ const unavailableServer = new Proxy(
       );
     },
   },
-) as TrifidServer;
+) as FastifyInstance;
+
+/**
+ * The fields of a plugin argument that a test can override.
+ *
+ * `query` can be any function that resolves to a query result: it does not
+ * need to match the result type to the `ask` and `select` options.
+ */
+export type PluginArgumentOverrides = Partial<Omit<TrifidPluginArgument, 'query'>> & {
+  query?: (query: string, options?: TrifidQueryOptions) => Promise<AnyQueryResult>;
+};
 
 /**
  * Create the argument given to a plugin, to call the plugin function directly
@@ -92,9 +107,10 @@ const unavailableServer = new Proxy(
  * @param overrides The fields to override.
  * @returns The plugin argument.
  */
-export const createPluginArgument = (
-  overrides: Partial<TrifidPluginArgument> = {},
-): TrifidPluginArgument => ({
+export const createPluginArgument = ({
+  query,
+  ...overrides
+}: PluginArgumentOverrides = {}): TrifidPluginArgument => ({
   paths: [],
   methods: [],
   hosts: [],
@@ -103,9 +119,10 @@ export const createPluginArgument = (
   logger: createFakeLogger().logger,
   server: unavailableServer,
   render: async () => '',
-  query: async () => {
-    throw new Error('No SPARQL endpoint is available when calling a plugin directly');
-  },
+  query: (query ??
+    (async () => {
+      throw new Error('No SPARQL endpoint is available when calling a plugin directly');
+    })) as TrifidQuery,
   notFound: async (_request: FastifyRequest, reply: FastifyReply) => {
     reply.code(404).send('Not Found');
   },

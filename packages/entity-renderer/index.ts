@@ -5,10 +5,11 @@ import { metrics } from '@opentelemetry/api';
 import { parsers } from '@rdfjs/formats-common';
 import rdf from '@zazuko/env';
 import {
+  getRequestUrl,
+  joinSubpath,
+  sparqlGetRewriteConfiguration,
   sparqlSerializeQuadStream,
   sparqlSupportedTypes,
-  sparqlGetRewriteConfiguration,
-  joinSubpath,
 } from 'trifid-core';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -161,12 +162,7 @@ const factory: TrifidPlugin = async (trifid) => {
         );
 
         // Generate the IRI we expect
-        let requestPort = '';
-        const portValue = (request as { port?: string | number }).port;
-        if (portValue) {
-          requestPort = `:${portValue}`;
-        }
-        const fullUrl = `${request.protocol}://${request.hostname}${requestPort}${request.url}`;
+        const fullUrl = getRequestUrl(request);
         const iriUrl = new URL(fullUrl);
         iriUrl.search = '';
         iriUrl.searchParams.forEach((_value, key) => iriUrl.searchParams.delete(key));
@@ -231,14 +227,14 @@ const factory: TrifidPlugin = async (trifid) => {
         try {
           // Check if there is a redirect for the IRI
           if (mergedConfig.followRedirects) {
-            const redirect = (await query(replaceIriInQuery(mergedConfig.redirectQuery, iri), {
+            const redirect = await query(replaceIriInQuery(mergedConfig.redirectQuery, iri), {
               ask: false,
               select: true, // Force the parsing of the response
               rewriteResponse,
               headers: queryHeaders,
-            })) as any[];
-            if (redirect.length > 0) {
-              const entityRedirect = redirect[0];
+            });
+            const entityRedirect = redirect[0];
+            if (entityRedirect) {
               const { responseCode, location } = entityRedirect;
               if (responseCode && location && responseCode.value && location.value) {
                 logger.debug(
@@ -264,14 +260,14 @@ const factory: TrifidPlugin = async (trifid) => {
           const describeQueryAcceptHeader = isContainer
             ? mergedConfig.containerGraphQueryAcceptHeader
             : mergedConfig.resourceGraphQueryAcceptHeader;
-          const entity = (await query(replaceIriInQuery(describeQuery, iri), {
+          const entity = await query(replaceIriInQuery(describeQuery, iri), {
             ask: false,
             rewriteResponse,
             headers: {
               ...queryHeaders,
               accept: describeQueryAcceptHeader || 'application/n-quads',
             },
-          })) as any;
+          });
           const entityContentType = entity.contentType || 'application/n-triples';
           const entityStream = entity.response;
           if (!entityStream) {

@@ -3,6 +3,7 @@ import PQueue from 'p-queue';
 import rdf from '@zazuko/env';
 import { parsers } from '@rdfjs/formats-common';
 import type { Term } from '@rdfjs/types';
+import type { TrifidQuery } from 'trifid-core';
 
 /**
  * labelNamespace: If specified, only fetches labels for iris starting with this
@@ -87,7 +88,7 @@ const parsePredicates = (predicates: unknown): string[] => {
 };
 
 class LabelLoader {
-  query: any;
+  query: TrifidQuery;
   replaceIri: any;
   rewriteResponse: any;
   headers: any;
@@ -192,7 +193,7 @@ class LabelLoader {
       headers: this.headers,
     });
     // Make sure the Content-Type is lower case and without parameters (e.g. charset)
-    const fixedContentType = response.contentType.split(';')[0].trim().toLocaleLowerCase();
+    const fixedContentType = (response.contentType.split(';')[0] ?? '').trim().toLocaleLowerCase();
     const quadStream = parsers.import(fixedContentType, response.response);
     const dataset = await rdf.dataset().import(quadStream);
     return dataset;

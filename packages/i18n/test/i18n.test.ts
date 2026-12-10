@@ -7,9 +7,9 @@ import { assertRejection, createPluginArgument, startTestInstance } from 'trifid
 
 import trifidPluginFactory from '../index.ts';
 
-import type { FastifyReply } from 'fastify';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 
-import type { RequestWithSession, TrifidPlugin } from 'trifid-core';
+import type { TrifidPlugin } from 'trifid-core';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 
@@ -18,7 +18,7 @@ const currentDir = dirname(fileURLToPath(import.meta.url));
  */
 const testPage: TrifidPlugin = async () => ({
   defaultConfiguration: async () => ({ methods: ['GET'], paths: ['/'] }),
-  routeHandler: async () => async (request: RequestWithSession, reply: FastifyReply) => {
+  routeHandler: async () => async (request: FastifyRequest, reply: FastifyReply) => {
     // The i18n plugin stores the translation function in the session
     const t = request.session.get('t') as (key: string) => string;
     reply.send(t('test'));
