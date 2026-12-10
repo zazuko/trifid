@@ -24,8 +24,8 @@ describe('@zazuko/trifid-entity-renderer', () => {
     it('should be able to load a rendered entity', async () => {
       const entityUrl = `${getListenerURL(trifidListener)}/person/amy-farrah-fowler`;
       const res = await fetch(entityUrl);
-      strictEqual(res.status, 200);
       const resText = await res.text();
+      strictEqual(res.status, 200);
       strictEqual(resText.toLocaleLowerCase().includes('amy'), true);
     });
 
@@ -36,8 +36,8 @@ describe('@zazuko/trifid-entity-renderer', () => {
           accept: 'text/html',
         },
       });
-      strictEqual(res.status, 200);
       const resText = await res.text();
+      strictEqual(res.status, 200);
       strictEqual(resText.toLocaleLowerCase().includes('<html'), true);
       strictEqual(resText.toLocaleLowerCase().includes('amy'), true);
     });
@@ -208,8 +208,8 @@ describe('@zazuko/trifid-entity-renderer served under a subpath', () => {
   it('should render an entity under the subpath', async () => {
     const entityUrl = `${getListenerURL(trifidListener)}/SUBPATH/person/amy-farrah-fowler`;
     const res = await fetch(entityUrl);
-    strictEqual(res.status, 200);
     const resText = await res.text();
+    strictEqual(res.status, 200);
     strictEqual(resText.toLocaleLowerCase().includes('amy'), true);
   });
 
@@ -227,8 +227,8 @@ describe('@zazuko/trifid-entity-renderer served under a subpath', () => {
         accept: 'text/turtle',
       },
     });
-    strictEqual(res.status, 200);
     const resText = await res.text();
+    strictEqual(res.status, 200);
 
     // The dataset IRIs are served back under the subpath…
     strictEqual(resText.includes(`${origin}/SUBPATH/person/amy-farrah-fowler`), true);
@@ -243,8 +243,8 @@ describe('@zazuko/trifid-entity-renderer served under a subpath', () => {
         accept: 'text/html',
       },
     });
-    strictEqual(res.status, 200);
     const resText = await res.text();
+    strictEqual(res.status, 200);
     strictEqual(resText.includes('href="/SUBPATH/static/core/style.css"'), true);
   });
 });

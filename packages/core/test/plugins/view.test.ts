@@ -70,8 +70,8 @@ describe('view plugin', () => {
     const trifidListener = await trifidInstance.start();
     const pluginUrl = `${getListenerURL(trifidListener)}/view`;
     const response = await fetch(pluginUrl);
-    await trifidListener.close();
     const text = await response.text();
+    await trifidListener.close();
     match(text, /Hello world!/);
 
     strictEqual(response.status, 200);
@@ -87,8 +87,8 @@ describe('view plugin', () => {
     const trifidListener = await trifidInstance.start();
     const pluginUrl = `${getListenerURL(trifidListener)}/view`;
     const response = await fetch(pluginUrl);
-    await trifidListener.close();
     const text = await response.text();
+    await trifidListener.close();
     match(text, /Template: Hello world!/);
 
     strictEqual(response.status, 200);
@@ -104,8 +104,8 @@ describe('view plugin', () => {
     const trifidListener = await trifidInstance.start();
     const pluginUrl = `${getListenerURL(trifidListener)}/view`;
     const response = await fetch(pluginUrl);
-    await trifidListener.close();
     const text = await response.text();
+    await trifidListener.close();
     match(text.toLowerCase(), /<title>hello world!<\/title>/);
     match(text, /Hello world!/);
 
@@ -125,8 +125,8 @@ describe('view plugin', () => {
     const trifidListener = await trifidInstance.start();
     const pluginUrl = `${getListenerURL(trifidListener)}/view`;
     const response = await fetch(pluginUrl);
-    await trifidListener.close();
     const text = await response.text();
+    await trifidListener.close();
     match(text.toLowerCase(), /<title>custom title<\/title>/);
     match(text, /Custom Title/);
     match(text, /Template: Hello world!/);
