@@ -34,6 +34,25 @@ describe('sparql-proxy', () => {
     await startTrifid();
   });
 
+  it('should not send the credentials of an instance to the endpoint of another one', async () => {
+    await using endpoint = await startFakeSparqlEndpoint();
+    const start = (config: ConfigRecord) =>
+      startTestInstance({
+        sparqlProxy: {
+          module: sparqlProxy,
+          config: { ...defaultTestConfig, endpointUrl: endpoint.url, ...config },
+        },
+      });
+
+    await using withCredentials = await start({ username: 'user', password: 'pass' });
+    await using withoutCredentials = await start({});
+    await withCredentials.fetch('/query?query=ASK%20%7B%7D');
+    await withoutCredentials.fetch('/query?query=ASK%20%7B%7D');
+
+    ok(endpoint.requests[0]?.headers.authorization);
+    equal(endpoint.requests[1]?.headers.authorization, undefined);
+  });
+
   describe('requesting service description', () => {
     const forwardedProperties = rdf.termMap([[rdf.ns.sd.feature, undefined]]);
 
