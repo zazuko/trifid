@@ -46,8 +46,6 @@ const factory: TrifidPlugin = async (trifid) => {
     defaultConfiguration: async () => {
       return {
         methods: ['GET'],
-        // Serve static files after other routes
-        order: 1200,
       };
     },
   };
