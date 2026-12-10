@@ -38,6 +38,7 @@ describe('redirect plugin', () => {
     const trifidListener = await trifidInstance.start();
     const pluginUrl = `${getListenerURL(trifidListener)}/redirect`;
     const response = await fetch(pluginUrl, { redirect: 'manual' });
+    await response.text();
     await trifidListener.close();
 
     strictEqual(response.status, 302);
@@ -48,6 +49,7 @@ describe('redirect plugin', () => {
     const trifidListener = await trifidInstance.start();
     const pluginUrl = `${getListenerURL(trifidListener)}/non-existant-route`;
     const response = await fetch(pluginUrl, { redirect: 'manual' });
+    await response.text();
     await trifidListener.close();
 
     strictEqual(response.status, 404);

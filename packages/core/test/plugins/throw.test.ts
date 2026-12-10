@@ -33,6 +33,7 @@ describe('throw plugin', () => {
     const trifidListener = await trifidInstance.start();
     const pluginUrl = `${getListenerURL(trifidListener)}/throw`;
     const response = await fetch(pluginUrl);
+    await response.text();
     await trifidListener.close();
 
     strictEqual(response.status, 500);
@@ -45,6 +46,7 @@ describe('throw plugin', () => {
     const trifidListener = await trifidInstance.start();
     const pluginUrl = `${getListenerURL(trifidListener)}/throw`;
     const response = await fetch(pluginUrl);
+    await response.text();
     await trifidListener.close();
 
     strictEqual(response.status, 500);

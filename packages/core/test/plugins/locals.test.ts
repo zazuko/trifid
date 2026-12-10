@@ -25,6 +25,7 @@ describe('locals plugin', () => {
     const trifidInstance = await createTrifidInstance();
     const trifidListener = await trifidInstance.start();
     const response = await fetch(`${getListenerURL(trifidListener)}/healthz?lang=fr`);
+    await response.text();
     await trifidListener.close();
 
     const cookies = response.headers.getSetCookie();
@@ -38,6 +39,7 @@ describe('locals plugin', () => {
     const trifidInstance = await createTrifidInstance();
     const trifidListener = await trifidInstance.start();
     const response = await fetch(`${getListenerURL(trifidListener)}/healthz?lang=xx`);
+    await response.text();
     await trifidListener.close();
 
     strictEqual(response.headers.getSetCookie().length, 0);

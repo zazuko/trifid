@@ -57,6 +57,7 @@ describe('@zazuko/trifid-plugin-ckan', () => {
     it('should answer with a 400 status code if the organization parameter is missing', async () => {
       const ckanUrl = `${getListenerURL(trifidListener)}/ckan`;
       const res = await fetch(ckanUrl);
+      await res.text();
       strictEqual(res.status, 400);
     });
 
