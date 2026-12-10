@@ -17,6 +17,13 @@ const sparqlQueryCounter = meter.createCounter('sparql_queries_total', {
 /**
  * A message exchanged with the worker thread.
  */
+/**
+ * Error raised when the store cannot execute a query (syntax error, unsupported feature…).
+ */
+class QueryError extends Error {
+  override name = 'QueryError';
+}
+
 interface WorkerMessage {
   type: string;
   data: any;
@@ -139,7 +146,8 @@ export const factory: TrifidPlugin = async (trifid) => {
           clearTimeout(timeoutId);
           worker.off('message', messageHandler);
           if (!data.success) {
-            reject(new Error(data.response));
+            // The query could not be executed: the error comes from the query itself
+            reject(new QueryError(data.response));
             return;
           }
           resolve(data);
@@ -229,6 +237,11 @@ export const factory: TrifidPlugin = async (trifid) => {
           logger.debug(`Sending the following ${contentType} response:\n${response}`);
           reply.status(200).send(response);
         } catch (error) {
+          if (error instanceof QueryError) {
+            logger.debug(`Invalid query: ${error.message}`);
+            reply.status(400).type('text/plain').send(error.message);
+            return reply;
+          }
           logger.error(error);
           reply.status(500).send(error instanceof Error ? error.message : String(error));
           return reply;

@@ -247,4 +247,25 @@ describe('trifid-handler-fetch', () => {
       });
     });
   });
+
+  it('should answer an invalid query with a 400 error', async () => {
+    const trifidInstance = await createTrifidInstance({
+      url: join(currentDir, 'support', 'data.ttl'),
+      contentType: 'text/turtle',
+      baseIri: 'http://example.com/',
+      unionDefaultGraph: true,
+    });
+    const trifidListener = await trifidInstance.start();
+    try {
+      const query = encodeURIComponent('SELEC * WHERE { ?s ?p ?o }');
+      const response = await fetch(`${getListenerURL(trifidListener)}/query?query=${query}`);
+      const body = await response.text();
+
+      strictEqual(response.status, 400);
+      strictEqual(response.headers.get('content-type')?.split(';')[0], 'text/plain');
+      strictEqual(body.length > 0, true);
+    } finally {
+      await trifidListener.close();
+    }
+  });
 });
