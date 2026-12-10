@@ -101,6 +101,62 @@ describe('trifid-handler-fetch', () => {
     });
   });
 
+  describe('query form', () => {
+    it('should not treat a SELECT query that mentions CONSTRUCT as a graph query', async () => {
+      const query = `# CONSTRUCT and DESCRIBE in a comment
+        SELECT ?name WHERE {
+          ?s <http://xmlns.com/foaf/0.1/name> ?name
+          FILTER(?name != "CONSTRUCT" && ?s != <http://example.org/DESCRIBE>)
+        }`;
+      const { response, contentType } = await performOxigraphQuery(store, query);
+      strictEqual(contentType, 'application/sparql-results+json');
+      strictEqual(JSON.parse(response).results.bindings.length, 2);
+    });
+
+    it('should not treat an ASK query that mentions DESCRIBE as a graph query', async () => {
+      const query = 'ASK { ?s ?p "describe" }';
+      const { response, contentType } = await performOxigraphQuery(store, query);
+      strictEqual(contentType, 'application/sparql-results+json');
+      strictEqual(JSON.parse(response).boolean, false);
+    });
+
+    it('should detect a CONSTRUCT query after the prologue and comments', async () => {
+      const query = `# A comment with SELECT
+        BASE <http://example.org/>
+        PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+        prefix : <http://example.org/select#>
+        construct { ?s foaf:name ?name } WHERE { ?s foaf:name ?name }`;
+      const { response, contentType } = await performOxigraphQuery(store, query);
+      strictEqual(contentType, 'application/n-quads');
+      strictEqual(response.trim().split('\n').length, 2);
+    });
+
+    it('should detect a graph query after a SPARQL 1.2 VERSION declaration', async () => {
+      const construct = `VERSION "1.2"
+        PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+        CONSTRUCT { ?s foaf:name ?name } WHERE { ?s foaf:name ?name }`;
+      strictEqual(
+        (await performOxigraphQuery(store, construct)).contentType,
+        'application/n-quads',
+      );
+
+      const describe = `version '1.2' describe <http://example.org/person1>`;
+      strictEqual((await performOxigraphQuery(store, describe)).contentType, 'application/n-quads');
+    });
+
+    it('should not treat a SPARQL 1.2 SELECT query that mentions CONSTRUCT as a graph query', async () => {
+      const query = 'VERSION "1.2" SELECT * WHERE { ?s ?p "CONSTRUCT" }';
+      const { contentType } = await performOxigraphQuery(store, query);
+      strictEqual(contentType, 'application/sparql-results+json');
+    });
+
+    it('should detect a lowercase DESCRIBE query', async () => {
+      const query = 'describe <http://example.org/person1>';
+      const { contentType } = await performOxigraphQuery(store, query);
+      strictEqual(contentType, 'application/n-quads');
+    });
+  });
+
   describe('Invalid queries', () => {
     it('simple', async () => {
       const query = 'INVALID_KEYWORD { ?s ?p ?o } WHERE { ?s ?p ?o }';

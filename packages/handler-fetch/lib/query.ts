@@ -1,5 +1,41 @@
 import type { Store } from 'oxigraph';
 
+// What can come before the query form: whitespace, comments, and the
+// `BASE <iri>`, `PREFIX prefix: <iri>` and (SPARQL 1.2) `VERSION "1.2"`
+// declarations of the prologue
+const prologueItem = new RegExp(
+  [
+    String.raw`\s+`,
+    String.raw`#[^\n\r]*`,
+    String.raw`BASE\s*<[^>]*>`,
+    String.raw`PREFIX\s+[^\s:]*:\s*<[^>]*>`,
+    String.raw`VERSION\s*(?:"(?:[^"\\\n\r]|\\.)*"|'(?:[^'\\\n\r]|\\.)*')`,
+  ]
+    .map((item) => `^(?:${item})`)
+    .join('|'),
+  'i',
+);
+
+/**
+ * Tell whether a query returns a graph (CONSTRUCT and DESCRIBE queries)
+ * instead of solutions or a boolean (SELECT and ASK queries).
+ *
+ * The query form is the first keyword after the prologue, so that a keyword
+ * that only appears in an IRI, a literal or a comment is not taken into account.
+ *
+ * @param query The SPARQL query.
+ * @returns `true` for CONSTRUCT and DESCRIBE queries.
+ */
+export const isGraphQuery = (query: string): boolean => {
+  let rest = query;
+  let match = prologueItem.exec(rest);
+  while (match && match[0].length > 0) {
+    rest = rest.slice(match[0].length);
+    match = prologueItem.exec(rest);
+  }
+  return /^(?:CONSTRUCT|DESCRIBE)\b/i.test(rest);
+};
+
 /**
  * Perform a SPARQL query using Oxigraph.
  *
@@ -12,8 +48,7 @@ export const performOxigraphQuery = async (
   query: string,
 ): Promise<{ response: string; contentType: string }> => {
   // Errors are thrown to the caller, so that it can answer with an error status code
-  const queryUpper = query.toUpperCase();
-  const isConstructQuery = queryUpper.includes('CONSTRUCT') || queryUpper.includes('DESCRIBE');
+  const isConstructQuery = isGraphQuery(query);
 
   let contentType: string;
   let results: string;
