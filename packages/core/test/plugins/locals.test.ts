@@ -11,17 +11,17 @@ describe('locals plugin', () => {
     await using instance = await startTestInstance();
     const response = await instance.fetch('/healthz?lang=fr');
 
-    const cookies = response.headers.getSetCookie();
-    strictEqual(cookies.length, 1);
-    match(cookies[0] ?? '', /^i18n=fr;/);
-    match(cookies[0] ?? '', new RegExp(`Max-Age=${oneMonthSeconds}(;|$)`));
-    match(cookies[0] ?? '', /Path=\//);
+    const [cookie = '', ...otherCookies] = response.setCookies;
+    strictEqual(otherCookies.length, 0);
+    match(cookie, /^i18n=fr;/);
+    match(cookie, new RegExp(`Max-Age=${oneMonthSeconds}(;|$)`));
+    match(cookie, /Path=\//);
   });
 
   it('should ignore an unsupported language', async () => {
     await using instance = await startTestInstance();
     const response = await instance.fetch('/healthz?lang=xx');
 
-    strictEqual(response.headers.getSetCookie().length, 0);
+    strictEqual(response.setCookies.length, 0);
   });
 });

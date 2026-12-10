@@ -1,5 +1,4 @@
 import { strictEqual } from 'node:assert';
-import { get as httpGet } from 'node:http';
 import { describe, it } from 'node:test';
 
 import { startTestInstance } from 'trifid-core/test';
@@ -53,19 +52,8 @@ describe('trifid-plugin-spex', () => {
 
   it('should resolve the endpoint for each request, not only for the first one', async () => {
     await using instance = await startInstance();
-    const { port } = new URL(instance.url);
-    const getPage = (host: string) =>
-      new Promise<string>((resolve, reject) => {
-        // `fetch` does not allow to override the `Host` header
-        httpGet({ host: '127.0.0.1', port, path: '/spex/', headers: { host } }, (res) => {
-          let body = '';
-          res.on('data', (chunk) => (body += chunk));
-          res.on('end', () => resolve(body));
-        }).on('error', reject);
-      });
-
-    const firstBody = await getPage('first.example');
-    const secondBody = await getPage('second.example');
+    const { body: firstBody } = await instance.fetch('/spex/', { host: 'first.example' });
+    const { body: secondBody } = await instance.fetch('/spex/', { host: 'second.example' });
 
     strictEqual(firstBody.includes('"sparqlEndpoint":"http://first.example/test"'), true);
     strictEqual(secondBody.includes('"sparqlEndpoint":"http://second.example/test"'), true);

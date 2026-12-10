@@ -19,6 +19,20 @@ const helloPlugin: TrifidPlugin = async ({ config }) => ({
   },
 });
 
+const cookiesPlugin: TrifidPlugin = async () => ({
+  defaultConfiguration: async () => ({ methods: ['GET'], paths: ['/cookies'] }),
+  routeHandler: async () => async (_request, reply) => {
+    reply.setCookie('first', '1').setCookie('second', '2').send('ok');
+  },
+});
+
+const hostPlugin: TrifidPlugin = async () => ({
+  defaultConfiguration: async () => ({ methods: ['GET'], paths: ['/host'] }),
+  routeHandler: async () => async (request, reply) => {
+    reply.type('text/plain').send(request.host);
+  },
+});
+
 describe('trifid-core/test', () => {
   describe('assertRejection', () => {
     it('should pass when the promise rejects', async () => {
@@ -78,6 +92,38 @@ describe('trifid-core/test', () => {
   });
 
   describe('fetchText', () => {
+    it('should give the Set-Cookie headers, one per cookie', async () => {
+      await using instance = await startTestInstance({ cookies: { module: cookiesPlugin } });
+
+      const response = await instance.fetch('/cookies');
+      deepStrictEqual(
+        response.setCookies.map((cookie) => cookie.split(';')[0]),
+        ['first=1', 'second=2'],
+      );
+    });
+
+    it('should send the given Host header', async () => {
+      await using instance = await startTestInstance({ host: { module: hostPlugin } });
+
+      const response = await instance.fetch('/host?a=1', { host: 'example.com:8080' });
+      strictEqual(response.status, 200);
+      strictEqual(response.body, 'example.com:8080');
+      strictEqual(response.contentType, 'text/plain');
+      strictEqual(response.url, `${instance.url}/host?a=1`);
+    });
+
+    it('should send a body with the given Host header', async () => {
+      await using endpoint = await startFakeSparqlEndpoint();
+
+      await fetchText(endpoint.url, {
+        method: 'POST',
+        host: 'example.com',
+        body: new URLSearchParams({ query: 'ASK {}' }),
+      });
+      strictEqual(endpoint.requests[0]?.headers.host, 'example.com');
+      strictEqual(endpoint.requests[0]?.query, 'ASK {}');
+    });
+
     it('should read the body and parse JSON', async () => {
       await using endpoint = await startFakeSparqlEndpoint(() => ({
         contentType: 'application/sparql-results+json; charset=utf-8',

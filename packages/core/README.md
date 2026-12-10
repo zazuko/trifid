@@ -53,6 +53,8 @@ describe('my plugin', () => {
 
 - `startTestInstance(plugins, options)` starts an instance on a random port, with the given plugins and options (`subpath`, `logLevel`, and any other `config`).
   Its `fetch(path, init)` always reads the response body: an unread body keeps the connection open, and closing the instance then waits for the keep-alive timeout.
+  The response has the `status`, the `headers`, the `contentType` (without its parameters), the `setCookies` (one per cookie), the `body` and a `json()` method.
+  To send a custom `Host` header, which `fetch` does not allow, give the `host` option: `instance.fetch('/', { host: 'example.com' })`.
 - `startFakeSparqlEndpoint(handler)` starts a local SPARQL endpoint that records the queries it receives (`requests`), and answers with the handler's `{ status, contentType, body }`.
   A `body` given as an array is sent in several chunks.
   When the handler throws, the endpoint answers with a `500`, and records the error in `errors`.

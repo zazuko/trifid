@@ -6,7 +6,7 @@ import trifid from '../../index.ts';
 import type { LogLevel, TrifidConfigWithExtends } from '../../types/index.ts';
 import type { LoadedPlugin } from '../plugins/standardize.ts';
 import { fetchText } from './http.ts';
-import type { TestResponse } from './http.ts';
+import type { TestRequestInit, TestResponse } from './http.ts';
 import { getListenerURL } from './listener.ts';
 
 /**
@@ -47,9 +47,9 @@ export interface TestInstance extends AsyncDisposable {
    * Send a request to the instance, and read the whole response body.
    *
    * @param path The path, starting with `/` and including the subpath if any.
-   * @param init The request options, as for `fetch`.
+   * @param init The request options, as for `fetch`, and the `Host` header to send.
    */
-  fetch: (path: string, init?: RequestInit) => Promise<TestResponse>;
+  fetch: (path: string, init?: TestRequestInit) => Promise<TestResponse>;
   /** Close the instance; calling it again does nothing. */
   close: () => Promise<void>;
 }
