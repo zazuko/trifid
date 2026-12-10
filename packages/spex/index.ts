@@ -91,17 +91,15 @@ const createPlugin = async (
       return reply;
     }
 
-    // Create an absolute URL if a relative URL is provided
-    spexOptions.sparqlEndpoint = new URL(
-      spexOptions.sparqlEndpoint || '/query',
-      fullUrl,
-    ).toString();
+    // Create an absolute URL if a relative URL is provided.
+    // It depends on the request, so it is computed for each request, without changing the shared options.
+    const sparqlEndpoint = new URL(spexOptions.sparqlEndpoint || '/query', fullUrl).toString();
 
     const content = await render(
       request,
       template,
       {
-        options: JSON.stringify(spexOptions),
+        options: JSON.stringify({ ...spexOptions, sparqlEndpoint }),
       },
       { title: 'SPEX' },
     );
