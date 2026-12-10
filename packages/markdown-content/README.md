@@ -46,7 +46,7 @@ The content will be available with the `/content/` prefix.
 
 The following options are supported:
 
-- `entries`: The list of namespaces to create. Keys should be the namespace names, and values should be the configuration for the namespace (required).
+- `entries`: The list of namespaces to create. Keys should be the namespace names, and values should be the configuration for the namespace (default: `{}`, which creates no namespace).
 - `defaults`: The default configuration for all namespaces (optional). This is useful if you want to have the same configuration for all namespaces. You can still override the configuration for a specific namespace.
 
 ### Namespace options
@@ -113,6 +113,8 @@ Each directory can contain multiple files:
 - `it.md`: The content in Italian
 - the same for any other languages…
 - `default.md`: The default content in case the language used by the user is not available as a dedicated file
+
+The language used is the current language of the session (`currentLanguage`, that Trifid sets from the `lang` query parameter or the `i18n` cookie), then the default language of the session (`defaultLanguage`), then `en`.
 
 If the `default.md` file is not present, the content will be empty in case the language used by the user is not available as a dedicated file.
 A good practice is to always have a `default.md` file.
