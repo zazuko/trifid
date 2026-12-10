@@ -138,20 +138,28 @@ const factory: TrifidPlugin = async (trifid) => {
     options.headers.Authorization = authBasicHeader(options.username, options.password);
   }
 
+  // Top-level rewriting configuration, used by the endpoints that do not override it
   const datasetBaseUrl = options.datasetBaseUrl;
   const allowRewriteToggle = options.allowRewriteToggle;
   const rewriteConfigValue = options.rewrite;
-  const rewriteConfig = sparqlGetRewriteConfiguration(rewriteConfigValue, datasetBaseUrl, subpath);
+
+  const defaultEndpointConfig: EndpointConfig = options.endpoints[DEFAULT_ENDPOINT_NAME] || {};
+  const defaultDatasetBaseUrl = defaultEndpointConfig.datasetBaseUrl || datasetBaseUrl;
+  const defaultRewriteConfigValue = defaultEndpointConfig.rewrite ?? rewriteConfigValue;
 
   endpoints.set(DEFAULT_ENDPOINT_NAME, {
     endpointUrl: options.endpointUrl,
     username: options.username,
     password: options.password,
     headers: options.headers,
-    datasetBaseUrl,
-    allowRewriteToggle,
-    rewriteConfigValue,
-    rewriteConfig,
+    datasetBaseUrl: defaultDatasetBaseUrl,
+    allowRewriteToggle: defaultEndpointConfig.allowRewriteToggle ?? allowRewriteToggle,
+    rewriteConfigValue: defaultRewriteConfigValue,
+    rewriteConfig: sparqlGetRewriteConfiguration(
+      defaultRewriteConfigValue,
+      defaultDatasetBaseUrl,
+      subpath,
+    ),
   });
 
   if (dynamicEndpoints) {

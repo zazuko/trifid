@@ -85,7 +85,27 @@ plugins:
 ```
 
 Each endpoint supports `url` (required), `username`, `password` and `headers`.
-The endpoints other than `default` also support `datasetBaseUrl`, `rewrite` and `allowRewriteToggle`; they fall back to the top-level values if not set.
+
+Each endpoint, `default` included, also supports `datasetBaseUrl`, `rewrite` and `allowRewriteToggle`.
+If not set, they fall back to the top-level values, not to the values of the `default` endpoint.
+This way the endpoints can hold data using different domains:
+
+```yaml
+plugins:
+  sparql-proxy:
+    module: "@zazuko/trifid-plugin-sparql-proxy"
+    paths: /query
+    config:
+      rewrite: true
+      endpoints:
+        default:
+          url: https://example.com/query
+          datasetBaseUrl: http://example.org/
+        other:
+          url: https://example.com/other-query
+          datasetBaseUrl: http://other.example.org/
+          allowRewriteToggle: false
+```
 
 If `endpoints.default.url` is not an absolute URL, the top-level `endpointUrl`, `username`, `password` and `headers` values are used for the default endpoint.
 
