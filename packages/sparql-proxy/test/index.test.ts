@@ -62,6 +62,8 @@ describe('sparql-proxy', () => {
 
       // when
       const response = await rdf.fetch(`${url}/query?foo=bar`);
+      // Read the body, so that the connection does not delay closing the instance
+      await response.text();
 
       // then
       match(
@@ -175,6 +177,7 @@ describe('sparql-proxy', () => {
           accept: 'text/turtle',
         },
       });
+      await response.text();
 
       // then
       equal(response.headers.get('content-type'), 'text/turtle');
