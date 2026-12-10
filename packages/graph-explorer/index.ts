@@ -105,6 +105,12 @@ const factory: TrifidPlugin = async (trifid) => {
           return reply;
         }
 
+        // A root-relative path (such as `/query`) points at this instance, so it is resolved under the subpath
+        const endpointPath =
+          endpoint.startsWith('/') && !endpoint.startsWith('//')
+            ? joinSubpath(subpath, endpoint)
+            : endpoint;
+
         const content = await render(
           request,
           view,
@@ -112,7 +118,7 @@ const factory: TrifidPlugin = async (trifid) => {
             // Just forward all the config as a string
             graphExplorerConfig: JSON.stringify({
               // Read SPARQL endpoint URL from configuration and resolve with the current full URL
-              endpointUrl: new URL(endpoint, fullUrl).href,
+              endpointUrl: new URL(endpointPath, fullUrl).href,
 
               // All other configured options
               acceptBlankNodes,

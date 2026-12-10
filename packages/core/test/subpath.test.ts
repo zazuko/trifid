@@ -162,6 +162,27 @@ describe('subpath', () => {
       ok(!body.includes('href="/static/core/style.css"'));
     });
 
+    it('should serve the fonts imported by the core stylesheet under the subpath', async () => {
+      const listener = await startInstance('/SUBPATH');
+      const styleUrl = `${getListenerURL(listener)}/SUBPATH/static/core/style.css`;
+      try {
+        const style = await (await fetch(styleUrl)).text();
+        const imports = [...style.matchAll(/@import url\('([^']+)'\)/g)].map(
+          ([, path]) => new URL(path as string, styleUrl).href,
+        );
+
+        ok(imports.length > 0, 'the stylesheet should import the fonts');
+        for (const importUrl of imports) {
+          ok(importUrl.includes('/SUBPATH/'), `${importUrl} should be under the subpath`);
+          const response = await fetch(importUrl);
+          await response.text();
+          strictEqual(response.status, 200, `${importUrl} should be served`);
+        }
+      } finally {
+        await listener.close();
+      }
+    });
+
     it('should accept a subpath configured without slashes', async () => {
       const listener = await startInstance('SUBPATH');
       const response = await fetch(`${getListenerURL(listener)}/SUBPATH/healthz`);

@@ -11,7 +11,13 @@ export { getListenerURL } from 'trifid-core';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 
-export const createTrifidInstance = async ({ logLevel }: { logLevel: LogLevel }) => {
+export const createTrifidInstance = async ({
+  logLevel,
+  subpath,
+}: {
+  logLevel: LogLevel;
+  subpath?: string;
+}) => {
   return await trifidCore(
     {
       server: {
@@ -19,6 +25,7 @@ export const createTrifidInstance = async ({ logLevel }: { logLevel: LogLevel })
           port: 0,
         },
         logLevel,
+        ...(subpath ? { subpath } : {}),
       },
     },
     {

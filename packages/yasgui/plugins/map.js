@@ -11,6 +11,14 @@ if (!YasguiMapPluginDefaultOptions.mapKind) {
 
 const WKT_DATATYPE = 'http://www.opengis.net/ont/geosparql#wktLiteral';
 
+// This script is served from `<subpath>yasgui-plugins/map.js`: resolve the marker icon
+// from its URL, so that it also works when the instance is served under a subpath.
+// `document.currentScript` is only available while the script is being evaluated.
+const MARKER_ICON_URL = new URL(
+  '../yasgui-public/marker-icon.svg',
+  document.currentScript?.src || window.location.href,
+).href;
+
 const FEATURE_COLOR = '#ff441c';
 const featureStyle = {
   color: FEATURE_COLOR,
@@ -296,7 +304,7 @@ class YasguiMap {
     buildFullscreenControl(L).addTo(map);
 
     const markerIcon = L.icon({
-      iconUrl: '/yasgui-public/marker-icon.svg',
+      iconUrl: MARKER_ICON_URL,
       iconSize: [24, 24],
       iconAnchor: [12, 12],
       popupAnchor: [0, -12],
