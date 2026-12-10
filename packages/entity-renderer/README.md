@@ -148,6 +148,7 @@ The default redirect query supports `http://www.w3.org/2011/http#` and `http://w
   Set it to `0` to remove the limit.
 - `allowEndpointSwitch`: If set to `true`, the plugin will allow the user to switch the endpoint by setting the `endpoint` query parameter.
   This will inject a `endpointName` cookie while querying the SPARQL endpoint and is meant to be used with the `sparql-proxy` Trifid plugin.
+  See [Dereferencing from a specific endpoint](../sparql-proxy/README.md#dereferencing-from-a-specific-endpoint) for a complete configuration.
   The default value is `false`.
   This option is experimental and might change or be removed in the future.
 
