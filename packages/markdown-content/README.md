@@ -57,14 +57,16 @@ Those options are all optional.
 - `idPrefix`: The prefix to use for the generated IDs for headings (default: `content-`).
 - `classes`: The classes to add to the generated HTML (default: `{}`). Keys should be the CSS selectors, and values should be the classes to add.
 - `autoLink`: If `true`, will automatically add links to headings (default: `true`).
-- `template`: Path to an alternative template (default: `views/content.hbs`).
+- `template`: Path to an alternative template (default: the `views/content.hbs` template provided by this plugin).
+  Use the `file:` prefix to give a path relative to the directory of the configuration file, like in the example below.
 
 ### Namespace configuration
 
-The following options are required for each namespace:
+The following options are supported for each namespace:
 
 - `directory`: The directory where the content is located. This should be a local directory (required).
-- `mountPath`: The path where the content should be mounted. This should be a path that is not used by other plugins (required).
+- `mountPath`: The path where the content should be mounted. This should be a path that is not used by other plugins (optional).
+  If it is not set, no route is created for the namespace, but its content can still be used in templates (see below).
 
 ### Example
 
@@ -87,7 +89,7 @@ plugins:
           h5: custom-h5
           h6: custom-h6
         autoLink: true
-        template: file:views/content.hbs
+        template: file:views/content.hbs # relative to the directory of this configuration file
       entries:
         root-content:
           directory: file:content/root
@@ -145,10 +147,24 @@ plugins:
 
 That way, you will have two new endpoints:
 
-- `/about`: will display the content of `content/about/default.md`
-- `/contact`: will display the content of `content/contact/default.md`
+- `/about/`: will display the content of `content/about/default.md`
+- `/contact/`: will display the content of `content/contact/default.md`
+
+Requests to `/about` and `/contact` are redirected (with a `302` status code) to `/about/` and `/contact/`.
 
 If you want to support multiple languages, you can create a `XX.md` file in each directory, by replacing `XX` by the language code, like `en`, `fr`, `de`, `it`, …
 
 If you don't want to use a default language, you can remove the `default.md` file.
 It will serve an empty content instead.
+
+## Using the content in templates
+
+For every request, the rendered content of all namespaces is stored in the session, under `markdown-content-plugin.<namespace>.<directory name>`.
+This is the case even for namespaces without a `mountPath`, which makes it possible to include some content in any template.
+As the session is available in the templates, the `about` content of the `root-content` namespace from the example above can be included with:
+
+```hbs
+{{{ session.[markdown-content-plugin].[root-content].about }}}
+```
+
+Use triple braces, so that the HTML is not escaped, and square brackets around names that contain special characters like `-`.
