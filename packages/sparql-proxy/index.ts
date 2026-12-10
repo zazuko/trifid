@@ -5,7 +5,7 @@ import { Worker } from 'node:worker_threads';
 
 import { metrics } from '@opentelemetry/api';
 import rdf from '@zazuko/env-node';
-import { sparqlGetRewriteConfiguration } from 'trifid-core';
+import { getRequestUrl, sparqlGetRewriteConfiguration } from 'trifid-core';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { TrifidPlugin } from 'trifid-core';
@@ -296,20 +296,14 @@ const factory: TrifidPlugin = async (trifid) => {
        * @param reply Reply.
        */
       const handler = async (request: FastifyRequest, reply: FastifyReply) => {
+        // Only decorated when OpenTelemetry is enabled
         const req = request as FastifyRequest & {
-          cookies: { endpointName?: string };
-          port?: string | number;
-          accepts: () => { type: (types: string[]) => string[] | string | false };
           opentelemetry?: () => {
             span: {
               setAttribute: (key: string, value: unknown) => void;
               addEvent: (name: string, attributes?: Record<string, unknown>) => void;
             };
           };
-        };
-        const rep = reply as FastifyReply & {
-          setCookie: (name: string, value: string, opts?: Record<string, unknown>) => unknown;
-          clearCookie: (name: string, opts?: Record<string, unknown>) => unknown;
         };
         const queryParams = request.query as {
           query?: string;
@@ -328,9 +322,9 @@ const factory: TrifidPlugin = async (trifid) => {
             await notFound(request, reply);
             return;
           }
-        } else if (req.cookies.endpointName) {
+        } else if (request.cookies.endpointName) {
           // A saved endpoint that does not exist (anymore) is ignored, and the cookie is cleared below
-          const savedEndpointName = sanitizeEndpointName(req.cookies.endpointName);
+          const savedEndpointName = sanitizeEndpointName(request.cookies.endpointName);
           if (endpoints.has(savedEndpointName)) {
             endpointName = savedEndpointName;
           }
@@ -338,22 +332,21 @@ const factory: TrifidPlugin = async (trifid) => {
         const endpoint = endpoints.get(endpointName) as EndpointEntry;
 
         // Only set the cookie if the endpoint name has changed and if it's not the default endpoint
-        if (req.cookies.endpointName !== endpointName && endpointName !== DEFAULT_ENDPOINT_NAME) {
-          rep.setCookie('endpointName', endpointName, { maxAge: oneMonthSeconds, path: '/' });
+        if (
+          request.cookies.endpointName !== endpointName &&
+          endpointName !== DEFAULT_ENDPOINT_NAME
+        ) {
+          reply.setCookie('endpointName', endpointName, { maxAge: oneMonthSeconds, path: '/' });
           // Clear the cookie if the endpoint name is the default one
         } else if (
           endpointName === DEFAULT_ENDPOINT_NAME &&
-          req.cookies.endpointName !== undefined
+          request.cookies.endpointName !== undefined
         ) {
-          rep.clearCookie('endpointName', { path: '/' });
+          reply.clearCookie('endpointName', { path: '/' });
         }
         logger.debug(`Using endpoint: ${endpointName}`);
 
-        let requestPort = '';
-        if (req.port) {
-          requestPort = `:${req.port}`;
-        }
-        const fullUrl = `${request.protocol}://${request.hostname}${requestPort}${request.url}`;
+        const fullUrl = getRequestUrl(request);
         const fullUrlObject = new URL(fullUrl);
         const fullUrlPathname = fullUrlObject.pathname;
 
@@ -370,7 +363,7 @@ const factory: TrifidPlugin = async (trifid) => {
             .has(rdf.ns.rdf.type, rdf.ns.sd.Service)
             .addOut(rdf.ns.sd.endpoint, rdf.namedNode(fullUrl));
 
-          const accept = req.accepts();
+          const accept = request.accepts();
           const negotiatedTypes = accept.type([...rdf.formats.serializers.keys()]);
           const negotiatedType = Array.isArray(negotiatedTypes)
             ? negotiatedTypes[0]

@@ -7,9 +7,17 @@ import type { EventEmitter } from 'node:events';
 
 import type { Quad, Stream } from '@rdfjs/types';
 import type { Logger } from 'pino';
-import type { ResultRow } from 'sparql-http-client/ResultParser.js';
 
-import type { TrifidQuery, TrifidQueryOptions } from '../types/index.ts';
+import type {
+  AnyQueryResult,
+  QueryOptions,
+  QueryResult,
+  RewriteResponseOptions,
+  TrifidQuery,
+  TrifidQueryOptions,
+} from '../types/index.ts';
+
+export type { QueryOptions, QueryResult, RewriteResponseOptions };
 
 /**
  * Supported types for the serialization.
@@ -243,39 +251,11 @@ export const getRewriteConfiguration = (
   };
 };
 
-export interface QueryResult {
-  /** The response body. */
-  response: unknown;
-  /** The response content type. */
-  contentType: string;
-}
-
-export interface RewriteResponseOptions {
-  /** The string to find. */
-  find: string;
-  /** The string to replace with. */
-  replace: string;
-}
-
-export interface QueryOptions {
-  /** Is it a ASK query? */
-  ask?: boolean;
-  /** Is it a SELECT query? */
-  select?: boolean;
-  /** Headers to use in the request. */
-  headers?: Record<string, string>;
-  /** Replace strings in the response. */
-  rewriteResponse?: Array<RewriteResponseOptions>;
-}
-
 export interface SPARQLClient {
   /** Supported clients. */
   clients: { parsing: ParsingClient; simple: SimpleClient };
   /** Query function. */
-  query: (
-    query: string,
-    options?: QueryOptions,
-  ) => Promise<QueryResult | Array<ResultRow> | boolean>;
+  query: (query: string, options?: QueryOptions) => Promise<AnyQueryResult>;
 }
 
 /**
@@ -297,10 +277,7 @@ export const generateClient = (sparqlEndpoint: string, options: QueryOptions): S
    * @param options Query options.
    * @returns The quad stream or boolean for ASK queries.
    */
-  const query = async (
-    query: string,
-    options: QueryOptions = {},
-  ): Promise<QueryResult | Array<ResultRow> | boolean> => {
+  const query = async (query: string, options: QueryOptions = {}): Promise<AnyQueryResult> => {
     const isAsk = options && options.ask;
     const isSelect = options && options.select;
     const headers = (options && options.headers) || {};
@@ -428,9 +405,10 @@ export const initQuery = (
    * @param pluginLogger Plugin logger instance.
    * @returns Query result.
    */
-  const query =
-    (pluginLogger: Logger) =>
-    async (query: string, options: TrifidQueryOptions = {}): Promise<unknown> => {
+  const query = (pluginLogger: Logger): TrifidQuery =>
+    // The overloads of `TrifidQuery` only narrow the result type, depending on
+    // the `ask` and `select` options, as the client does
+    (async (query: string, options: TrifidQueryOptions = {}): Promise<AnyQueryResult> => {
       pluginLogger.debug(`SPARQL query: \n${query}`);
 
       const { endpoint: configuredEndpoint, ...otherOptions } = options;
@@ -442,7 +420,7 @@ export const initQuery = (
       }
 
       return await client.query(query, otherOptions);
-    };
+    }) as TrifidQuery;
 
   return {
     query,

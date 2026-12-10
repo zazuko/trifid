@@ -5,10 +5,10 @@ import { fileURLToPath } from 'node:url';
 
 import templateEngine from '../lib/templateEngine.ts';
 
-import type { RequestWithSession } from '../types/index.ts';
+import type { FastifyRequest } from 'fastify';
 
 const supportDir = join(dirname(fileURLToPath(import.meta.url)), 'support', 'template');
-const request = { session: new Map() } as unknown as RequestWithSession;
+const request = { session: new Map() } as unknown as FastifyRequest;
 
 describe('template engine', () => {
   describe('partials', () => {

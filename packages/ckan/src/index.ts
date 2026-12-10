@@ -1,7 +1,7 @@
 import rdf from '@zazuko/env';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { joinSubpath } from 'trifid-core';
+import { getRequestUrl, joinSubpath } from 'trifid-core';
 import type { TrifidPlugin } from 'trifid-core';
 
 import { createAPI } from './ckan.ts';
@@ -28,12 +28,7 @@ const factory: TrifidPlugin = async (trifid) => {
        * @param reply Reply.
        */
       const handler = async (request: FastifyRequest, reply: FastifyReply) => {
-        let requestPort = '';
-        const portValue = (request as { port?: string | number }).port;
-        if (portValue) {
-          requestPort = `:${portValue}`;
-        }
-        const fullUrl = `${request.protocol}://${request.hostname}${requestPort}${request.url}`;
+        const fullUrl = getRequestUrl(request);
         // A root-relative path (such as `/query`) points at this instance, so it is resolved under the subpath
         const endpointPath =
           configuredEndpoint.startsWith('/') && !configuredEndpoint.startsWith('//')

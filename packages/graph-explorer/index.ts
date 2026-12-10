@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { resolve } from 'import-meta-resolve';
 import fastifyStatic from '@fastify/static';
-import { joinSubpath } from 'trifid-core';
+import { getRequestUrl, joinSubpath } from 'trifid-core';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { TrifidPlugin } from 'trifid-core';
@@ -90,12 +90,7 @@ const factory: TrifidPlugin = async (trifid) => {
        * @param reply Reply.
        */
       const handler = async (request: FastifyRequest, reply: FastifyReply) => {
-        let requestPort = '';
-        const portValue = (request as { port?: string | number }).port;
-        if (portValue) {
-          requestPort = `:${portValue}`;
-        }
-        const fullUrl = `${request.protocol}://${request.hostname}${requestPort}${request.url}`;
+        const fullUrl = getRequestUrl(request);
         const fullUrlObject = new URL(fullUrl);
         const fullUrlPathname = fullUrlObject.pathname;
 

@@ -46,6 +46,9 @@ export {
 // files and build URLs under the configured subpath
 export { normalizeSubpath, joinSubpath } from './lib/subpath.ts';
 
+// Export the request helpers, to get the URL the client requested
+export { getRequestUrl } from './lib/request.ts';
+
 // Kept for backward compatibility: the test helpers are available from `trifid-core/test`
 export { assertRejection } from './lib/testing/assert.ts';
 export { getListenerURL } from './lib/testing/listener.ts';
@@ -53,14 +56,19 @@ export { getListenerURL } from './lib/testing/listener.ts';
 // Re-export the public types so that plugins can consume them from the package
 // entry (`import type { TrifidPlugin } from 'trifid-core'`).
 export type {
+  AnyQueryResult,
   ConfigRecord,
   FastifyRouteHandler,
   LogFormat,
   LogLevel,
   ObjectWithExtends,
+  QueryOptions,
+  QueryResult,
+  QueryResultRow,
   RegisterTemplateHelper,
   RenderFunction,
   RequestWithSession,
+  RewriteResponseOptions,
   SessionData,
   TemplateEngineInstance,
   TrifidConfig,

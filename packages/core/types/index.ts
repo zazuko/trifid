@@ -1,23 +1,27 @@
+/// <reference types="@fastify/accepts" preserve="true" />
+/// <reference types="@fastify/cookie" preserve="true" />
+
 /**
  * @module trifid-core/types/index.ts
  */
 
 import type { EventEmitter } from 'node:events';
 
+import type { Term } from '@rdfjs/types';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Logger } from 'pino';
 import type { HelperDelegate } from 'handlebars';
 
 // Trifid Core decorates every request with a per-request session map and the
-// server instance with shared locals, and registers `@fastify/cookie` (which
-// decorates requests with `cookies`). Declaring the augmentation here — in a
-// module that is part of the emitted declarations — makes it apply
-// automatically to every package that imports `trifid-core`, so plugins do not
-// need their own copy.
+// server instance with shared locals. It also registers `@fastify/cookie` and
+// `@fastify/accepts`, whose types are referenced above, so that
+// `request.cookies` and `request.accepts()` are typed too. Declaring all of
+// this here, in a module that is part of the emitted declarations, makes it
+// apply automatically to every package that imports `trifid-core`, so plugins
+// do not need their own copy or casts.
 declare module 'fastify' {
   interface FastifyRequest {
     session: Map<string, unknown>;
-    cookies: { [cookieName: string]: string | undefined };
   }
   interface FastifyInstance {
     locals: Map<string, unknown>;
@@ -39,8 +43,10 @@ export type SessionData = Map<string, unknown>;
 
 /**
  * A Fastify request that carries the Trifid session.
+ *
+ * @deprecated Every `FastifyRequest` has the `session`: use `FastifyRequest`.
  */
-export type RequestWithSession = FastifyRequest & { session: SessionData };
+export type RequestWithSession = FastifyRequest;
 
 /**
  * The supported log levels.
@@ -133,7 +139,7 @@ export type FastifyRouteHandler = (
  * Render a view to an HTML string.
  */
 export type RenderFunction = (
-  request: RequestWithSession,
+  request: FastifyRequest,
   templatePath: string,
   context: ConfigRecord,
   options?: ConfigRecord,
@@ -156,8 +162,10 @@ export interface TemplateEngineInstance {
 
 /**
  * The Fastify server instance, decorated with the Trifid locals.
+ *
+ * @deprecated Every `FastifyInstance` has the `locals`: use `FastifyInstance`.
  */
-export type TrifidServer = FastifyInstance & { locals: Map<string, unknown> };
+export type TrifidServer = FastifyInstance;
 
 /**
  * Trifid Plugin Argument.
@@ -172,7 +180,7 @@ export interface TrifidPluginArgument {
   /** The logger instance. */
   logger: Logger;
   /** The Fastify server instance. */
-  server: TrifidServer;
+  server: FastifyInstance;
   /** The Trifid configuration. */
   config: ConfigRecord;
   /**
@@ -208,11 +216,19 @@ export interface TrifidPluginSetup {
 export type TrifidPlugin = (trifid: TrifidPluginArgument) => Promise<TrifidPluginSetup | void>;
 
 /**
- * Options accepted by a Trifid SPARQL query.
+ * A string to replace in the results of a SPARQL query.
  */
-export interface TrifidQueryOptions {
-  /** The configured endpoint to query (defaults to `default`). */
-  endpoint?: string;
+export interface RewriteResponseOptions {
+  /** The string to find. */
+  find: string;
+  /** The string to replace it with. */
+  replace: string;
+}
+
+/**
+ * Options of a SPARQL query, sent to a given endpoint.
+ */
+export interface QueryOptions {
   /** Is it an ASK query? */
   ask?: boolean;
   /** Is it a SELECT query? */
@@ -220,10 +236,53 @@ export interface TrifidQueryOptions {
   /** Headers to use in the request. */
   headers?: Record<string, string>;
   /** Replace strings in the response. */
-  rewriteResponse?: Array<{ find: string; replace: string }>;
+  rewriteResponse?: RewriteResponseOptions[];
 }
 
 /**
- * Trifid Query.
+ * Options accepted by a Trifid SPARQL query.
  */
-export type TrifidQuery = (query: string, options?: TrifidQueryOptions) => Promise<unknown>;
+export interface TrifidQueryOptions extends QueryOptions {
+  /** The configured endpoint to query (defaults to `default`). */
+  endpoint?: string;
+}
+
+/**
+ * A row of the results of a SELECT query: the bound variables, by name.
+ */
+export type QueryResultRow = Record<string, Term>;
+
+/**
+ * The result of a CONSTRUCT or DESCRIBE query: the response, as a stream.
+ */
+export interface QueryResult {
+  /** The response body, with the `rewriteResponse` replacements applied. */
+  response: NodeJS.ReadableStream;
+  /** The content type of the response, as sent by the endpoint. */
+  contentType: string;
+}
+
+/**
+ * The result of a SPARQL query, depending on its kind.
+ */
+export type AnyQueryResult = boolean | QueryResultRow[] | QueryResult;
+
+/**
+ * Trifid Query: run a SPARQL query against a configured endpoint.
+ *
+ * - with `ask: true`, it resolves to the boolean result;
+ * - with `select: true`, it resolves to the result rows;
+ * - otherwise, it resolves to the response stream and its content type.
+ */
+export interface TrifidQuery {
+  (query: string, options: TrifidQueryOptions & { ask: true }): Promise<boolean>;
+  (
+    query: string,
+    options: TrifidQueryOptions & { ask?: false; select: true },
+  ): Promise<QueryResultRow[]>;
+  (
+    query: string,
+    options?: TrifidQueryOptions & { ask?: false; select?: false },
+  ): Promise<QueryResult>;
+  (query: string, options?: TrifidQueryOptions): Promise<AnyQueryResult>;
+}
