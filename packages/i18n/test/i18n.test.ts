@@ -1,4 +1,4 @@
-import { strictEqual } from 'node:assert';
+import { deepStrictEqual, strictEqual } from 'node:assert';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
@@ -69,7 +69,10 @@ describe('trifid-plugin-i18n', () => {
   it('should set a cookie in case the language changed', async () => {
     await using instance = await startInstance('en');
     const res = await instance.fetch('/?lang=fr');
-    strictEqual((res.headers.get('set-cookie') || '').startsWith('i18n=fr'), true);
+    deepStrictEqual(
+      res.setCookies.map((cookie) => cookie.split(';')[0]),
+      ['i18n=fr'],
+    );
     strictEqual(res.status, 200);
     strictEqual(res.body, 'test-fr');
   });
@@ -84,7 +87,10 @@ describe('trifid-plugin-i18n', () => {
   it('should override cookie value if language is specified in query parameter', async () => {
     await using instance = await startInstance('en');
     const res = await instance.fetch('/?lang=fr', { headers: { cookie: 'i18n=de' } });
-    strictEqual((res.headers.get('set-cookie') || '').startsWith('i18n=fr'), true);
+    deepStrictEqual(
+      res.setCookies.map((cookie) => cookie.split(';')[0]),
+      ['i18n=fr'],
+    );
     strictEqual(res.status, 200);
     strictEqual(res.body, 'test-fr');
   });
