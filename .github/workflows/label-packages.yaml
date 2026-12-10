@@ -1,10 +1,11 @@
 name: Label pull requests by package
 
-# `pull_request_target` runs in the context of the base branch, so that the token
-# can add labels to pull requests opened from forks and by Dependabot.
-# This workflow never checks out nor runs the code of the pull request.
+# `pull_request_target` is restricted by GitHub on public repositories, so this
+# workflow uses `pull_request`. Its token can only write for pull requests opened
+# from branches of this repository: for pull requests from forks (and usually from
+# Dependabot), the token is read-only and adding the labels fails.
 on:
-  pull_request_target:
+  pull_request:
     types:
       - opened
       - reopened
@@ -54,26 +55,34 @@ jobs:
               return;
             }
 
-            // Create the labels that do not exist yet, with the same color as the existing ones
-            for (const name of labels) {
-              try {
-                await github.rest.issues.getLabel({ owner, repo, name });
-              } catch (error) {
-                if (error.status !== 404) {
-                  throw error;
-                }
-                core.info(`Creating the missing label ${name}`);
+            try {
+              // Create the labels that do not exist yet, with the same color as the existing ones
+              for (const name of labels) {
                 try {
-                  await github.rest.issues.createLabel({ owner, repo, name, color: labelColor });
-                } catch (createError) {
-                  // Another run may have created it in the meantime
-                  if (createError.status !== 422) {
-                    throw createError;
+                  await github.rest.issues.getLabel({ owner, repo, name });
+                } catch (error) {
+                  if (error.status !== 404) {
+                    throw error;
+                  }
+                  core.info(`Creating the missing label ${name}`);
+                  try {
+                    await github.rest.issues.createLabel({ owner, repo, name, color: labelColor });
+                  } catch (createError) {
+                    // Another run may have created it in the meantime
+                    if (createError.status !== 422) {
+                      throw createError;
+                    }
                   }
                 }
               }
-            }
 
-            // Labels are only added, never removed, so that manually added labels are kept
-            await github.rest.issues.addLabels({ owner, repo, issue_number, labels });
-            core.info(`Added labels: ${labels.join(', ')}`);
+              // Labels are only added, never removed, so that manually added labels are kept
+              await github.rest.issues.addLabels({ owner, repo, issue_number, labels });
+              core.info(`Added labels: ${labels.join(', ')}`);
+            } catch (error) {
+              // The token is read-only for pull requests from forks (and usually from Dependabot)
+              if (error.status !== 403) {
+                throw error;
+              }
+              core.warning(`Could not add the labels (${labels.join(', ')}): the token is read-only for this pull request.`);
+            }
