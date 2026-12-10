@@ -131,6 +131,25 @@ describe('trifid-handler-fetch', () => {
       strictEqual(response.trim().split('\n').length, 2);
     });
 
+    it('should detect a graph query after a SPARQL 1.2 VERSION declaration', async () => {
+      const construct = `VERSION "1.2"
+        PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+        CONSTRUCT { ?s foaf:name ?name } WHERE { ?s foaf:name ?name }`;
+      strictEqual(
+        (await performOxigraphQuery(store, construct)).contentType,
+        'application/n-quads',
+      );
+
+      const describe = `version '1.2' describe <http://example.org/person1>`;
+      strictEqual((await performOxigraphQuery(store, describe)).contentType, 'application/n-quads');
+    });
+
+    it('should not treat a SPARQL 1.2 SELECT query that mentions CONSTRUCT as a graph query', async () => {
+      const query = 'VERSION "1.2" SELECT * WHERE { ?s ?p "CONSTRUCT" }';
+      const { contentType } = await performOxigraphQuery(store, query);
+      strictEqual(contentType, 'application/sparql-results+json');
+    });
+
     it('should detect a lowercase DESCRIBE query', async () => {
       const query = 'describe <http://example.org/person1>';
       const { contentType } = await performOxigraphQuery(store, query);

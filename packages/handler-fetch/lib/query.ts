@@ -1,8 +1,20 @@
 import type { Store } from 'oxigraph';
 
 // What can come before the query form: whitespace, comments, and the
-// `BASE <iri>` and `PREFIX prefix: <iri>` declarations of the prologue
-const prologueItem = /^(?:\s+|#[^\n\r]*|BASE\s*<[^>]*>|PREFIX\s+[^\s:]*:\s*<[^>]*>)/i;
+// `BASE <iri>`, `PREFIX prefix: <iri>` and (SPARQL 1.2) `VERSION "1.2"`
+// declarations of the prologue
+const prologueItem = new RegExp(
+  [
+    String.raw`\s+`,
+    String.raw`#[^\n\r]*`,
+    String.raw`BASE\s*<[^>]*>`,
+    String.raw`PREFIX\s+[^\s:]*:\s*<[^>]*>`,
+    String.raw`VERSION\s*(?:"(?:[^"\\\n\r]|\\.)*"|'(?:[^'\\\n\r]|\\.)*')`,
+  ]
+    .map((item) => `^(?:${item})`)
+    .join('|'),
+  'i',
+);
 
 /**
  * Tell whether a query returns a graph (CONSTRUCT and DESCRIBE queries)
