@@ -21,7 +21,7 @@ plugins:
         - /query
 ```
 
-The plugin answers a 404 for the paths listed in `ignorePaths` (default value is `["/query"]`).
+The plugin answers a 404 for the paths listed in `ignorePaths` (default value is `["/query"]`, or `["/SUBPATH/query"]` with `server.subpath: /SUBPATH`).
 They are compared with the full path of the request, without the query string and including the subpath: with `server.subpath: /SUBPATH`, write `/SUBPATH/query`.
 
 ## Define your own css/template

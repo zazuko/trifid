@@ -8,6 +8,7 @@ import {
   sparqlSerializeQuadStream,
   sparqlSupportedTypes,
   sparqlGetRewriteConfiguration,
+  joinSubpath,
 } from 'trifid-core';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -109,10 +110,11 @@ const factory: TrifidPlugin = async (trifid) => {
     return value;
   });
 
-  // If `ignorePaths` is not provided or invalid, we configure some defaults values
+  // If `ignorePaths` is not provided or invalid, we configure some defaults values;
+  // the paths are compared with the full path of the request, which includes the subpath
   let ignoredPaths = ignorePaths;
   if (!ignorePaths || !Array.isArray(ignorePaths)) {
-    ignoredPaths = ['/query'];
+    ignoredPaths = [joinSubpath(subpath, '/query')];
   }
 
   return {
