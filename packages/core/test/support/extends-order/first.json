@@ -1,0 +1,17 @@
+{
+  "globals": {
+    "value": "first",
+    "first": "first"
+  },
+  "server": {
+    "logLevel": "debug"
+  },
+  "template": {
+    "title": "first"
+  },
+  "plugins": {
+    "shared": {
+      "module": "first-module"
+    }
+  }
+}

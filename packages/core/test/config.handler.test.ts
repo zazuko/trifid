@@ -134,6 +134,50 @@ describe('config handler', () => {
     equal(config.globals.value, 'chain1');
   });
 
+  describe('extending several files', () => {
+    const currentDir = dirname(fileURLToPath(import.meta.url));
+    const first = `${currentDir}/support/extends-order/first.json`;
+    const second = `${currentDir}/support/extends-order/second.json`;
+
+    it('should let a later file override an earlier one', async () => {
+      const config = await handler({ extends: [first, second] });
+
+      equal(config.globals?.value, 'second');
+      equal(config.server?.logLevel, 'warn');
+      equal(config.template?.title, 'second');
+      equal(config.plugins?.shared?.module, 'second-module');
+    });
+
+    it('should follow the order of the list', async () => {
+      const config = await handler({ extends: [second, first] });
+
+      equal(config.globals?.value, 'first');
+      equal(config.server?.logLevel, 'debug');
+      equal(config.template?.title, 'first');
+      equal(config.plugins?.shared?.module, 'first-module');
+    });
+
+    it('should keep the values that are only in one of the files', async () => {
+      const config = await handler({ extends: [first, second] });
+
+      equal(config.globals?.first, 'first');
+      equal(config.globals?.second, 'second');
+    });
+
+    it('should let the values of the file itself override the extended files', async () => {
+      const config = await handler({
+        extends: [first, second],
+        globals: { value: 'own' },
+        server: { logLevel: 'error' },
+        template: { title: 'own' },
+      });
+
+      equal(config.globals?.value, 'own');
+      equal(config.server?.logLevel, 'error');
+      equal(config.template?.title, 'own');
+    });
+  });
+
   it('should throw in case of infinite loop', () => {
     const currentDir = dirname(fileURLToPath(import.meta.url));
     return assertRejection(
