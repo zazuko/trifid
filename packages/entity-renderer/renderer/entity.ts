@@ -59,13 +59,15 @@ const parseLabelProperties = (value: unknown) => {
 };
 
 /**
- * The options of the rich literals (Markdown, HTML and XML), as configured in
- * the plugin configuration. They have the same names as the attributes of the
- * web component.
+ * The options that the web component turns into terms, as configured in the
+ * plugin configuration: the property order, and the options of the rich
+ * literals (Markdown, HTML and XML). They have the same names as the
+ * attributes of the web component.
  */
-const richLiteralOptions = {
+const webComponentOptionNames = {
   boolean: ['renderMarkdown', 'renderHtml', 'renderXml'],
   list: [
+    'propertyOrder',
     'markdownDatatypes',
     'markdownProperties',
     'markdownFeatures',
@@ -79,21 +81,23 @@ const richLiteralOptions = {
 } as const;
 
 /**
- * Read the options of the rich literals (Markdown, HTML and XML) from the
- * plugin configuration, and turn them into the options of the renderer.
+ * Read the property order and the options of the rich literals (Markdown, HTML
+ * and XML) from the plugin configuration, and turn them into the options of
+ * the renderer: the properties and datatypes, given as IRIs or prefixed names,
+ * become terms.
  *
  * The rendering of each format is disabled by default; the default datatypes
  * and features are the ones of `@zazuko/rdf-entity-webcomponent`.
  *
  * @param options The plugin configuration.
- * @returns The `markdown`, `html` and `xml` options of the renderer.
+ * @returns The `propertyOrder`, `markdown`, `html` and `xml` options of the renderer.
  */
-const parseRichLiteralOptions = (
+const parseWebComponentOptions = (
   options: Record<string, unknown>,
-): Required<Pick<BuilderOptions, 'markdown' | 'html' | 'xml'>> => {
+): Required<Pick<BuilderOptions, 'propertyOrder' | 'markdown' | 'html' | 'xml'>> => {
   const webComponentOptions: Record<string, unknown> = {};
 
-  for (const name of richLiteralOptions.boolean) {
+  for (const name of webComponentOptionNames.boolean) {
     const value = options[name];
     if (value === undefined || value === null) {
       continue;
@@ -104,7 +108,7 @@ const parseRichLiteralOptions = (
     webComponentOptions[name] = value;
   }
 
-  for (const name of richLiteralOptions.list) {
+  for (const name of webComponentOptionNames.list) {
     const value = options[name];
     if (value === undefined || value === null) {
       continue;
@@ -116,11 +120,11 @@ const parseRichLiteralOptions = (
     webComponentOptions[name] = values;
   }
 
-  // `getBuilderOptions` always sets the three formats, but its result is typed as partial
-  const { markdown, html, xml } = getBuilderOptions(
+  // `getBuilderOptions` always sets these options, but its result is typed as partial
+  const { propertyOrder, markdown, html, xml } = getBuilderOptions(
     webComponentOptions,
   ) as Required<BuilderOptions>;
-  return { markdown, html, xml };
+  return { propertyOrder, markdown, html, xml };
 };
 
 /**
@@ -136,7 +140,7 @@ const getRendererConfig = (req: any, options: Record<string, any> = {}) => {
     req.session.get('currentLanguage') || req.session.get('defaultLanguage') || 'en';
   const rendererConfig: Record<string, any> = { ...DEFAULTS, ...options };
   rendererConfig.labelProperties = parseLabelProperties(options.labelProperties);
-  Object.assign(rendererConfig, parseRichLiteralOptions(options));
+  Object.assign(rendererConfig, parseWebComponentOptions(options));
 
   // Honor parameters in the request
   if (req.query.technicalCues !== undefined) {
@@ -207,9 +211,9 @@ const createEntityRenderer = ({
   logger?: any;
   query?: any;
 }) => {
-  // Fail at startup if the label properties or the rich literal options are invalid
+  // Fail at startup if the label properties, the property order or the rich literal options are invalid
   parseLabelProperties(options.labelProperties);
-  parseRichLiteralOptions(options);
+  parseWebComponentOptions(options);
 
   return async (req: any, { dataset, rewriteResponse, replaceIri, entityRoot, headers }: any) => {
     const rendererConfig = getRendererConfig(req, options);
@@ -267,4 +271,4 @@ const createEntityRenderer = ({
   };
 };
 
-export { createEntityRenderer, getRendererConfig, parseRichLiteralOptions };
+export { createEntityRenderer, getRendererConfig, parseWebComponentOptions };
