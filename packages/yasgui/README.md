@@ -38,12 +38,19 @@ plugins:
 
 The following options are supported:
 
-- `endpointUrl`: URL to the SPARQL endpoint which will be used in the YASGUI interface. If a path is given instead of a URL, it will be resolved using the absolute URL (default value: `/query`)
-- `urlShortener`: URL of an URL Shortener service. It will be called like this (assuming `urlShortener` is `https://example.com/api/v1/shorten`): `https://example.com/api/v1/shorten?url=url-to-your-query` and should return a short URL as plain text (`https://example.com/s/x8Z1a`). If `urlShortener` is not defined, the short URL feature will be disabled in YASGUI.
+- `endpointUrl`: URL of the SPARQL endpoint queried by YASGUI.
+  A path is resolved against the URL of the instance, including its subpath (default: `/query`).
+- `urlShortener`: URL of a URL shortener service.
+  YASGUI sends it a `POST` request with the `Content-Type: application/json` header and a body like `{"url": "<long URL of the query>"}`, and expects the short URL as plain text in the response (for example `https://example.com/s/x8Z1a`).
+  If `urlShortener` is not defined, the short URL feature is disabled in YASGUI.
 - `template`: Path to an alternative template (default: `views/yasgui.hbs`)
-- `catalog`: Array of SPARQL endpoints that will be shown in the YASGUI interface.
-- `defaultQuery`: Default query that will be shown in the YASGUI interface.
-- `mapKind`: Map kind to use in the YASGUI interface (default: `default` ; supported values: `default`, `swisstopo`)
+- `catalog`: Array of SPARQL endpoint URLs to show in the endpoint list of the YASGUI interface (default: empty array).
+  They are used as given, without being resolved.
+  The `endpointUrl` is always added to the list, and duplicates are removed.
+  Any value that is not an array makes Trifid fail at startup.
+- `defaultQuery`: Default query that will be shown in the YASGUI interface (default: the default query of YASGUI).
+- `mapKind`: Map kind to use in the YASGUI interface (default: `default`; supported values: `default`, `swisstopo`).
+  Any other value makes Trifid fail at startup.
 
 ## Result plugins
 
@@ -58,10 +65,12 @@ Coordinates are expected to be WGS84 (`EPSG:4326`).
 Clicking a geometry opens a popup with the other values of the row it comes from.
 If a `<column>Label` column exists next to a geometry column, its value is used as the title of that popup.
 
-The base map is controlled by the `mapKind` option: `swisstopo` uses the Swisstopo tiles, and lets users switch between the national map and the aerial imagery, while any other value uses OpenStreetMap tiles.
+The base map is controlled by the `mapKind` option: `default` uses OpenStreetMap tiles, and `swisstopo` uses the Swisstopo tiles, and lets users switch between the national map and the aerial imagery.
 
 ### Pivot
 
-Cross-tabulates the result set: pick a variable for the rows, one for the columns, and an aggregation (count, count unique, sum, average, minimum or maximum) to compute for every cell.
+Cross-tabulates the result set: pick a variable for the rows, one for the columns (or `(none)`), an aggregation (count, count unique, sum, average, minimum or maximum) to compute for every cell, and the variable whose values are aggregated (`Value`).
+Sum, average, minimum and maximum only take into account the values that can be read as numbers, so they need a `Value` variable holding numbers.
+When `Value` is `(none)`, the values of the row variable are aggregated.
 Totals are computed for each row and column.
 This is useful to summarise a result set without having to write a new query with `GROUP BY`.
