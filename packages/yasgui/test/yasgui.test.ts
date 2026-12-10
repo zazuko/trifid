@@ -1,4 +1,4 @@
-import { strictEqual } from 'node:assert';
+import { rejects, strictEqual } from 'node:assert';
 import { describe, it, beforeEach, afterEach } from 'node:test';
 
 import trifidCore, { getListenerURL } from 'trifid-core';
@@ -10,12 +10,11 @@ import type { FastifyInstance } from 'fastify';
 describe('trifid-plugin-yasgui', () => {
   describe('trifidPluginFactory', () => {
     it('should throw if the catalog option is not an array', async () => {
-      try {
-        // @ts-ignore (The other fields are not needed for this test)
-        await trifidPluginFactory({ config: { catalog: 'not an array' } });
-      } catch (err) {
-        strictEqual((err as Error).message, '"catalog" option must be an array');
-      }
+      await rejects(
+        // @ts-expect-error -- only the fields used by the plugin are given
+        trifidPluginFactory({ config: { catalog: 'not an array' } }),
+        { message: '"catalog" option must be an array' },
+      );
     });
   });
 

@@ -1,11 +1,11 @@
 import { describe, it, before, after } from 'node:test';
-import { strictEqual, match, ok } from 'node:assert';
+import { strictEqual, match, ok, rejects } from 'node:assert';
 import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
-import trifidCore, { assertRejection, getListenerURL } from '../../index.ts';
+import trifidCore, { getListenerURL } from '../../index.ts';
 
 import viewPlugin from '../../plugins/view.ts';
 
@@ -34,17 +34,19 @@ const createTrifidInstance = async (config: ConfigRecord) => {
 };
 
 describe('view plugin', () => {
-  it('should throw if the path parameter is not set', () => {
-    // @ts-expect-error
-    assertRejection(viewPlugin({}));
+  it('should throw if the path parameter is not set', async () => {
+    await rejects(
+      // @ts-expect-error -- only the fields used by the plugin are given
+      viewPlugin({ config: {}, logger: { error: () => {} } }),
+      { message: "configuration is missing 'path' field" },
+    );
   });
 
-  it('should throw if the path parameter is set to an empty string', () => {
-    assertRejection(
-      viewPlugin({
-        // @ts-expect-error
-        path: '',
-      }),
+  it('should throw if the path parameter is set to an empty string', async () => {
+    await rejects(
+      // @ts-expect-error -- only the fields used by the plugin are given
+      viewPlugin({ config: { path: '' }, logger: { error: () => {} } }),
+      { message: "configuration is missing 'path' field" },
     );
   });
 
