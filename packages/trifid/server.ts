@@ -33,10 +33,8 @@ const listener: { port?: number | string } = {};
 if (opts.port) {
   listener.port = opts.port;
 }
+// The configuration reads the endpoint with `env:SPARQL_ENDPOINT_URL`
 if (opts.sparqlEndpointUrl) {
-  globals.sparqlEndpoint = {
-    url: opts.sparqlEndpointUrl,
-  };
   process.env.SPARQL_ENDPOINT_URL = opts.sparqlEndpointUrl;
 }
 if (opts.datasetBaseUrl) {
