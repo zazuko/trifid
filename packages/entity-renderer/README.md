@@ -21,6 +21,9 @@ plugins:
         - /query
 ```
 
+The plugin answers a 404 for the paths listed in `ignorePaths` (default value is `["/query"]`).
+They are compared with the full path of the request, without the query string and including the subpath: with `server.subpath: /SUBPATH`, write `/SUBPATH/query`.
+
 ## Define your own css/template
 
 Specify the path where the handlebars template is located:
@@ -52,6 +55,20 @@ plugins:
       embedNamedNodes: false
 ```
 
+| Option               | Default                    | Description                                                                                           |
+| -------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `compactMode`        | `true`                     | Group the values of a same property, and the properties having a same value                           |
+| `technicalCues`      | `true`                     | Show the vocabulary, language and datatype next to the labels                                         |
+| `simplifiedMode`     | `false`                    | Hide `rdf:type` and the label properties (`foaf:name`, `skos:prefLabel`, `schema:name`, `rdfs:label`) |
+| `showImages`         | `true`                     | Show the values of `schema:image` and `foaf:img` as images                                            |
+| `preferredLanguages` | `["en", "fr", "de", "it"]` | The languages to show the labels in, ordered by priority                                              |
+| `embedBlankNodes`    | `true`                     | Show the blank nodes used as objects inline                                                           |
+| `embedNamedNodes`    | `false`                    | Show the named nodes used as objects inline                                                           |
+| `embedLists`         | `true`                     | Show the RDF lists as ordered lists                                                                   |
+| `maxLevel`           | `3`                        | The maximum depth of the embedded nodes                                                               |
+| `debug`              | `false`                    | Add a table with all the triples fetched for the resource below it                                    |
+| `showNamedGraphs`    | `true`                     | Add a table with the number of triples in each named graph below the resource                         |
+
 ## Rewriting
 
 You can configure if the plugin needs to perform any rewriting on the result to the SPARQL queries.
@@ -61,6 +78,21 @@ You can use the following configuration option `rewrite` and set it to one of th
 - `auto` (default value): if the `datasetBaseUrl` configuration value is defined (globally or at the scope of this plugin), then it will behaves as if the value was set to `true`, else like `false`
 - `true`: rewrite the result of the SPARQL queries by replacing the `datasetBaseUrl` value with the current domain.
 - `false`: this will disable the rewriting mechanism. This is useful if your triples are already matching the domain name where your Trifid instance is deployed.
+
+`datasetBaseUrl` can also be a list, if the data uses more than one domain:
+
+```yaml
+plugins:
+  # […]
+  entity-renderer:
+    module: "@zazuko/trifid-entity-renderer"
+    config:
+      datasetBaseUrl:
+        - http://example.org/
+        - http://other.example.org/
+```
+
+The plugin tries them in order, and renders the resource using the first one for which the resource exists.
 
 ## Follow redirects
 
@@ -83,6 +115,36 @@ The `{{iri}}` placeholder of `redirectQuery` is replaced by the IRI of the reque
 Only the first row is used: `?location` is the target of the redirect, and `?responseCode` the HTTP status code of the redirect, as a number like `301` or `302`.
 
 The default redirect query supports `http://www.w3.org/2011/http#` and `http://www.w3.org/2006/http#` prefixes.
+
+## Formats
+
+The plugin renders an HTML page by default.
+It can also return the triples of the resource in other formats, using the `format` query parameter, for example `/path/resource?format=ttl`:
+
+| `format` | Media type              |
+| -------- | ----------------------- |
+| `html`   | `text/html`             |
+| `ttl`    | `text/turtle`           |
+| `jsonld` | `application/ld+json`   |
+| `xml`    | `application/rdf+xml`   |
+| `nt`     | `application/n-triples` |
+| `trig`   | `application/trig`      |
+| `csv`    | `text/csv`              |
+
+Without a known `format` value, the format is negotiated using the `Accept` header of the request, among the media types above.
+If none of them is acceptable, the HTML page is returned.
+
+## Query parameters
+
+The following query parameters change the rendering of a single request:
+
+- `technicalCues`, `compactMode`, `simplifiedMode`, `embedBlankNodes`, `embedNamedNodes`, `embedLists`, `debug` and `showNamedGraphs`: override the [rendering option](#rendering-options) of the same name, with `true` or `false`
+- `maxLevel`: override the `maxLevel` rendering option
+- `lang`: the language to show the labels in first; the default `preferredLanguages` follow it
+- `highlightLanguage`: highlight the literals in this language (by default, the language of the current session)
+- `format`: the format of the response, see [Formats](#formats)
+- `disableSchemaUrlRedirect`: see `enableSchemaUrlRedirect` below
+- `endpoint`: see `allowEndpointSwitch` below
 
 ## Other configuration options
 
