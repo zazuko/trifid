@@ -32,9 +32,14 @@ plugins:
 
 The following options are supported (all of them optional):
 
-- `url`: URL to the SPARQL endpoint which will be used in the SPEX interface
-- `user`: User to connect to the SPARQL endpoint
-- `password`: Password to connect to the SPARQL endpoint
-- `graph`: Default graph to display
-- `prefixes`: List of custom prefixes (e.g. `[{ prefix: 'ex', namespace: 'http://example.org' }]`)
-- `forceIntrospection`: force introspection
+- `url`: URL to the SPARQL endpoint which will be used in the SPEX interface.
+  A path is resolved against the URL of the instance, including its subpath (default: `/query`)
+- `user`: User to connect to the SPARQL endpoint (default: none)
+- `password`: Password to connect to the SPARQL endpoint (default: none)
+- `graph`: Default graph to display (default: none)
+- `prefixes`: List of custom prefixes (e.g. `[{ prefix: 'ex', namespace: 'http://example.org' }]`; default: empty list)
+- `forceIntrospection`: force introspection (default: `false`)
+- `template`: Path to an alternative template (default: `views/index.hbs` of this package)
+
+SPEX queries the SPARQL endpoint from the browser, so the `user` and `password` values are embedded in the HTML page sent to every visitor.
+Only use them for credentials that may be public, such as those of a read-only account.
