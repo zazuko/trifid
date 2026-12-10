@@ -49,21 +49,21 @@ const resolveConfig = async (
     );
   }
 
-  // merge all fields
-  const plugins: Record<string, TrifidPluginConfig> = {};
-  configs.forEach((c) => {
-    // merge template, globals and server parts
-    config.globals = merge({}, c.globals ?? {}, config.globals ?? {});
-    config.server = merge({}, c.server ?? {}, config.server ?? {});
-    config.template = merge({}, c.template ?? {}, config.template ?? {});
+  // merge all fields: a later file overrides an earlier one, and the
+  // configuration itself overrides all the files it extends
+  const sources = [...configs, config];
 
-    // merge plugins
+  // template, globals and server parts are deep-merged
+  config.globals = merge({}, ...sources.map((c) => c.globals ?? {}));
+  config.server = merge({}, ...sources.map((c) => c.server ?? {}));
+  config.template = merge({}, ...sources.map((c) => c.template ?? {}));
+
+  // plugins are replaced as a whole, by name
+  const plugins: Record<string, TrifidPluginConfig> = {};
+  for (const c of sources) {
     for (const [name, plugin] of Object.entries(c.plugins ?? {})) {
       plugins[name] = plugin;
     }
-  });
-  for (const [name, plugin] of Object.entries(config.plugins ?? {})) {
-    plugins[name] = plugin;
   }
 
   // apply all resolvers

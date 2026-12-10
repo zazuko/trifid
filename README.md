@@ -129,6 +129,7 @@ extends:
 `extends` is a list, so a file can extend several files.
 Relative paths are resolved from the directory of the configuration file.
 Values set in the file itself override the values from the files it extends.
+When several files are listed, a later file overrides an earlier one.
 
 The `globals`, `server` and `template` blocks are merged deeply, so the file only needs to set the values it changes.
 Plugins are merged by name instead: a plugin entry replaces the entry with the same name as a whole.

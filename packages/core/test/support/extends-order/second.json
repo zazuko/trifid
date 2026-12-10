@@ -1,0 +1,17 @@
+{
+  "globals": {
+    "value": "second",
+    "second": "second"
+  },
+  "server": {
+    "logLevel": "warn"
+  },
+  "template": {
+    "title": "second"
+  },
+  "plugins": {
+    "shared": {
+      "module": "second-module"
+    }
+  }
+}
