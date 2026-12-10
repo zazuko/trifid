@@ -1,32 +1,15 @@
 import { describe, it } from 'node:test';
 import { strictEqual, match } from 'node:assert';
 
-import trifidCore, { getListenerURL } from '../../index.ts';
-
-// The `locals` plugin is one of the default plugins, so it is loaded in every instance
-const createTrifidInstance = async () => {
-  return await trifidCore(
-    {
-      server: {
-        listener: {
-          port: 0,
-        },
-        logLevel: 'warn',
-      },
-    },
-    {},
-  );
-};
+import { startTestInstance } from '../../lib/testing/index.ts';
 
 const oneMonthSeconds = 60 * 60 * 24 * 30;
 
+// The `locals` plugin is one of the default plugins, so it is loaded in every instance
 describe('locals plugin', () => {
   it('should remember a supported language from the `lang` query parameter for a month', async () => {
-    const trifidInstance = await createTrifidInstance();
-    const trifidListener = await trifidInstance.start();
-    const response = await fetch(`${getListenerURL(trifidListener)}/healthz?lang=fr`);
-    await response.text();
-    await trifidListener.close();
+    await using instance = await startTestInstance();
+    const response = await instance.fetch('/healthz?lang=fr');
 
     const cookies = response.headers.getSetCookie();
     strictEqual(cookies.length, 1);
@@ -36,11 +19,8 @@ describe('locals plugin', () => {
   });
 
   it('should ignore an unsupported language', async () => {
-    const trifidInstance = await createTrifidInstance();
-    const trifidListener = await trifidInstance.start();
-    const response = await fetch(`${getListenerURL(trifidListener)}/healthz?lang=xx`);
-    await response.text();
-    await trifidListener.close();
+    await using instance = await startTestInstance();
+    const response = await instance.fetch('/healthz?lang=xx');
 
     strictEqual(response.headers.getSetCookie().length, 0);
   });

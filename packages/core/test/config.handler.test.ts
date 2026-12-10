@@ -1,40 +1,11 @@
 import { describe, it } from 'node:test';
-import { equal, ok, doesNotThrow } from 'node:assert';
+import { doesNotReject, equal, ok, doesNotThrow } from 'node:assert';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import handler from '../lib/config/handler.ts';
 import { fileCallback } from '../lib/resolvers.ts';
-
-/**
- * Assert that a promise is rejected.
- *
- * @param promise The promise to assert.
- * @returns A promise that resolves when the assertion is done.
- */
-const assertRejection = (promise: Promise<any>): Promise<void> => {
-  return promise.then(
-    () => {
-      throw new Error('Expected promise to be rejected');
-    },
-    () => {},
-  );
-};
-
-/**
- * Assert that a promise is resolved.
- *
- * @param promise The promise to assert.
- * @returns A promise that resolves when the assertion is done.
- */
-const assertResolution = (promise: Promise<any>): Promise<void> => {
-  return promise.then(
-    () => {},
-    (error) => {
-      throw new Error(`Expected promise to be resolved, but it was rejected with: ${error}`);
-    },
-  );
-};
+import { assertRejection } from '../lib/testing/index.ts';
 
 describe('config handler', () => {
   it('should not throw when loading an empty configuration file', () => {
@@ -43,12 +14,12 @@ describe('config handler', () => {
   });
 
   it('should not throw when loading an empty configuration', () => {
-    return assertResolution(handler({}));
+    return doesNotReject(handler({}));
   });
 
   it('should not throw when loading a configuration that extends an existing one', () => {
     const currentDir = dirname(fileURLToPath(import.meta.url));
-    return assertResolution(
+    return doesNotReject(
       handler({
         extends: [`${currentDir}/support/empty.json`],
       }),
@@ -66,12 +37,12 @@ describe('config handler', () => {
 
   it('should not throw when loading a basic configuration file', () => {
     const currentDir = dirname(fileURLToPath(import.meta.url));
-    return assertResolution(handler(fileCallback(currentDir)('./support/basic.json')));
+    return doesNotReject(handler(fileCallback(currentDir)('./support/basic.json')));
   });
 
   it('should not throw when loading a basic YAML configuration file', () => {
     const currentDir = dirname(fileURLToPath(import.meta.url));
-    return assertResolution(handler(fileCallback(currentDir)('./support/basic.yaml')));
+    return doesNotReject(handler(fileCallback(currentDir)('./support/basic.yaml')));
   });
 
   it('should throw when trying to load a non-existant configuration file', () => {
@@ -91,12 +62,12 @@ describe('config handler', () => {
 
   it('should support comments in JSON configuration file', () => {
     const currentDir = dirname(fileURLToPath(import.meta.url));
-    return assertResolution(handler(fileCallback(currentDir)('./support/basic-commented.json')));
+    return doesNotReject(handler(fileCallback(currentDir)('./support/basic-commented.json')));
   });
 
   it('simple chain should work', () => {
     const currentDir = dirname(fileURLToPath(import.meta.url));
-    return assertResolution(handler(fileCallback(currentDir)('./support/chain/chain1.json')));
+    return doesNotReject(handler(fileCallback(currentDir)('./support/chain/chain1.json')));
   });
 
   it('check if expected values are here on extended config', async () => {
@@ -116,7 +87,7 @@ describe('config handler', () => {
 
   it('simple check using the file resolver should work', () => {
     const currentDir = dirname(fileURLToPath(import.meta.url));
-    return assertResolution(handler(fileCallback(currentDir)('./support/chain-file/chain1.json')));
+    return doesNotReject(handler(fileCallback(currentDir)('./support/chain-file/chain1.json')));
   });
 
   it('check if expected values are here on extended config with file prefix', async () => {

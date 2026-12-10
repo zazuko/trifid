@@ -46,8 +46,9 @@ export {
 // files and build URLs under the configured subpath
 export { normalizeSubpath, joinSubpath } from './lib/subpath.ts';
 
-// Export some functions that can be used for testing
-export { assertRejection, getListenerURL } from './lib/test.ts';
+// Kept for backward compatibility: the test helpers are available from `trifid-core/test`
+export { assertRejection } from './lib/testing/assert.ts';
+export { getListenerURL } from './lib/testing/listener.ts';
 
 // Re-export the public types so that plugins can consume them from the package
 // entry (`import type { TrifidPlugin } from 'trifid-core'`).

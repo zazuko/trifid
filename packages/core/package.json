@@ -36,6 +36,11 @@
       "source": "./index.ts",
       "default": "./dist/index.js"
     },
+    "./test": {
+      "types": "./dist/lib/testing/index.d.ts",
+      "source": "./lib/testing/index.ts",
+      "default": "./dist/lib/testing/index.js"
+    },
     "./plugins/*.js": {
       "source": "./plugins/*.ts",
       "default": "./dist/plugins/*.js"
