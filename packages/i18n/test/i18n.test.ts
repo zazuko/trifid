@@ -1,153 +1,91 @@
-import { rejects, strictEqual } from 'node:assert';
+import { strictEqual } from 'node:assert';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { describe, it, afterEach } from 'node:test';
+import { describe, it } from 'node:test';
 
-import trifidCore, { getListenerURL } from 'trifid-core';
+import { assertRejection, createPluginArgument, startTestInstance } from 'trifid-core/test';
 
 import trifidPluginFactory from '../index.ts';
 
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyReply } from 'fastify';
 
-import type { ConfigRecord, RequestWithSession } from 'trifid-core';
+import type { RequestWithSession, TrifidPlugin } from 'trifid-core';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 
-const createTrifidInstance = (config: ConfigRecord) => {
-  return trifidCore(
-    {
-      server: {
-        listener: {
-          port: 0,
-        },
-        logLevel: 'warn',
+/**
+ * A page that sends the translation of the `test` key.
+ */
+const testPage: TrifidPlugin = async () => ({
+  defaultConfiguration: async () => ({ methods: ['GET'], paths: ['/'] }),
+  routeHandler: async () => async (request: RequestWithSession, reply: FastifyReply) => {
+    // The i18n plugin stores the translation function in the session
+    const t = request.session.get('t') as (key: string) => string;
+    reply.send(t('test'));
+  },
+});
+
+/**
+ * Start a Trifid instance with the i18n plugin and the test page.
+ *
+ * @param defaultLocale The default locale.
+ * @returns The started instance.
+ */
+const startInstance = (defaultLocale: string) =>
+  startTestInstance({
+    i18n: {
+      module: trifidPluginFactory,
+      config: {
+        locales: ['en', 'fr', 'de'],
+        defaultLocale,
+        directory: resolve(currentDir, 'support/locales'),
       },
     },
-    {
-      i18n: {
-        module: trifidPluginFactory,
-        config,
-      },
-      testPage: {
-        module: async () => {
-          return {
-            defaultConfiguration: async () => {
-              return {
-                methods: ['GET'],
-                paths: ['/'],
-              };
-            },
-            routeHandler: async () => {
-              /**
-               * Route handler.
-               * @param request Request.
-               * @param reply Reply.
-               */
-              const handler = async (request: RequestWithSession, reply: FastifyReply) => {
-                // The i18n plugin stores the translation function in the session
-                const t = request.session.get('t') as (key: string) => string;
-                reply.send(t('test'));
-              };
-              return handler;
-            },
-          };
-        },
-      },
-    },
-  );
-};
-
-describe('trifid-plugin-i18n', () => {
-  let trifidListener: FastifyInstance | undefined;
-
-  afterEach(async () => {
-    if (!trifidListener) {
-      return;
-    }
-    await trifidListener.close();
-    trifidListener = undefined;
+    testPage: { module: testPage },
   });
 
+describe('trifid-plugin-i18n', () => {
   it('should throw if no directory is defined', async () => {
-    await rejects(createTrifidInstance({}), {
-      message: "The 'directory' configuration field should be a non-empty string.",
-    });
+    await assertRejection(
+      trifidPluginFactory(createPluginArgument()),
+      "The 'directory' configuration field should be a non-empty string.",
+    );
   });
 
   it('should work with EN as default locale', async () => {
-    const trifidInstance = await createTrifidInstance({
-      locales: ['en', 'fr', 'de'],
-      defaultLocale: 'en',
-      directory: resolve(currentDir, 'support/locales'),
-    });
-    trifidListener = await trifidInstance.start();
-    const res = await fetch(`${getListenerURL(trifidListener)}/`);
-    const body = await res.text();
+    await using instance = await startInstance('en');
+    const res = await instance.fetch('/');
     strictEqual(res.status, 200);
-    strictEqual(body, 'test-en');
+    strictEqual(res.body, 'test-en');
   });
 
   it('should work with DE as default locale (should return EN)', async () => {
-    const trifidInstance = await createTrifidInstance({
-      locales: ['en', 'fr', 'de'],
-      defaultLocale: 'de',
-      directory: resolve(currentDir, 'support/locales'),
-    });
-    trifidListener = await trifidInstance.start();
-    const res = await fetch(`${getListenerURL(trifidListener)}/`);
-    const body = await res.text();
+    await using instance = await startInstance('de');
+    const res = await instance.fetch('/');
     strictEqual(res.status, 200);
-    strictEqual(body, 'test-en');
+    strictEqual(res.body, 'test-en');
   });
 
   it('should set a cookie in case the language changed', async () => {
-    const trifidInstance = await createTrifidInstance({
-      locales: ['en', 'fr', 'de'],
-      defaultLocale: 'en',
-      directory: resolve(currentDir, 'support/locales'),
-    });
-    trifidListener = await trifidInstance.start();
-    const res = await fetch(`${getListenerURL(trifidListener)}/?lang=fr`);
-    const cookies = res.headers.get('set-cookie') || '';
-    strictEqual(cookies.startsWith('i18n=fr'), true);
-    const body = await res.text(); // Just make sure that the stream is consumed
+    await using instance = await startInstance('en');
+    const res = await instance.fetch('/?lang=fr');
+    strictEqual((res.headers.get('set-cookie') || '').startsWith('i18n=fr'), true);
     strictEqual(res.status, 200);
-    strictEqual(body, 'test-fr');
+    strictEqual(res.body, 'test-fr');
   });
 
   it('should use the language from the cookie', async () => {
-    const trifidInstance = await createTrifidInstance({
-      locales: ['en', 'fr', 'de'],
-      defaultLocale: 'en',
-      directory: resolve(currentDir, 'support/locales'),
-    });
-    trifidListener = await trifidInstance.start();
-    const res = await fetch(`${getListenerURL(trifidListener)}/`, {
-      headers: {
-        cookie: 'i18n=fr',
-      },
-    });
-    const body = await res.text();
+    await using instance = await startInstance('en');
+    const res = await instance.fetch('/', { headers: { cookie: 'i18n=fr' } });
     strictEqual(res.status, 200);
-    strictEqual(body, 'test-fr');
+    strictEqual(res.body, 'test-fr');
   });
 
   it('should override cookie value if language is specified in query parameter', async () => {
-    const trifidInstance = await createTrifidInstance({
-      locales: ['en', 'fr', 'de'],
-      defaultLocale: 'en',
-      directory: resolve(currentDir, 'support/locales'),
-    });
-    trifidListener = await trifidInstance.start();
-    const res = await fetch(`${getListenerURL(trifidListener)}/?lang=fr`, {
-      headers: {
-        cookie: 'i18n=de',
-      },
-    });
-    const cookies = res.headers.get('set-cookie') || '';
-    strictEqual(cookies.startsWith('i18n=fr'), true);
-    const body = await res.text();
+    await using instance = await startInstance('en');
+    const res = await instance.fetch('/?lang=fr', { headers: { cookie: 'i18n=de' } });
+    strictEqual((res.headers.get('set-cookie') || '').startsWith('i18n=fr'), true);
     strictEqual(res.status, 200);
-    strictEqual(body, 'test-fr');
+    strictEqual(res.body, 'test-fr');
   });
 });

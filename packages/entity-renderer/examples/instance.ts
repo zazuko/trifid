@@ -1,22 +1,19 @@
-import { join } from 'path';
+import { join } from 'node:path';
 import trifid from 'trifid-core';
 import entityRendererTrifidPlugin from '../index.ts';
 
-import type { ConfigRecord, LogLevel } from 'trifid-core';
+import type { LogLevel } from 'trifid-core';
 
+/**
+ * Create the example instance, with the entity renderer.
+ *
+ * @param configFilePath The configuration file to extend, relative to the current directory.
+ * @param logLevel The log level.
+ * @returns The Trifid instance.
+ */
 export const createTrifidInstance = async (
   configFilePath: string,
   logLevel: LogLevel = 'debug',
-  additionalConfig: ConfigRecord = {},
-  {
-    subpath,
-    port = 3000,
-  }: {
-    /** The subpath the instance is served under. */
-    subpath?: string;
-    /** The port to listen on; `0` picks a random free port. */
-    port?: number;
-  } = {},
 ) => {
   const configFile = join(process.cwd(), configFilePath);
   return await trifid(
@@ -25,10 +22,9 @@ export const createTrifidInstance = async (
       server: {
         logLevel,
         listener: {
-          port,
+          port: 3000,
           host: '0.0.0.0',
         },
-        ...(subpath ? { subpath } : {}),
       },
     },
     {
@@ -36,7 +32,6 @@ export const createTrifidInstance = async (
         module: entityRendererTrifidPlugin,
         config: {
           followRedirects: true,
-          ...additionalConfig,
         },
       },
     },

@@ -1,12 +1,11 @@
 import { strictEqual } from 'node:assert';
 import { describe, it } from 'node:test';
 
+import { createPluginArgument } from 'trifid-core/test';
+
 import entityRendererTrifidPlugin from '../index.ts';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { TrifidPluginArgument } from 'trifid-core';
-
-const noopLogger = new Proxy({}, { get: () => () => {} });
 
 describe('ignorePaths', () => {
   /**
@@ -19,18 +18,18 @@ describe('ignorePaths', () => {
   const isIgnored = async (subpath: string, url: string) => {
     let queried = false;
     let notFound = false;
-    const plugin = await entityRendererTrifidPlugin({
-      config: {},
-      logger: noopLogger,
-      subpath,
-      query: async () => {
-        queried = true;
-        return false;
-      },
-      notFound: async () => {
-        notFound = true;
-      },
-    } as unknown as TrifidPluginArgument);
+    const plugin = await entityRendererTrifidPlugin(
+      createPluginArgument({
+        subpath,
+        query: async () => {
+          queried = true;
+          return false;
+        },
+        notFound: async () => {
+          notFound = true;
+        },
+      }),
+    );
     const handler = await plugin!.routeHandler!();
 
     await handler(

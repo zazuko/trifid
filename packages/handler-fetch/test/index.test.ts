@@ -3,161 +3,66 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
 
-import trifidCore, { getListenerURL, assertRejection } from 'trifid-core';
+import { assertRejection, startTestInstance } from 'trifid-core/test';
 
 import handlerFetchTrifidPlugin from '../index.ts';
-
-import type { FastifyInstance } from 'fastify';
 
 import type { ConfigRecord } from 'trifid-core';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 
-const createTrifidInstance = async (config?: ConfigRecord) => {
-  return await trifidCore(
-    {
-      server: {
-        listener: {
-          port: 0,
-        },
-        logLevel: 'warn',
-      },
-    },
-    {
-      handlerFetch: {
-        module: handlerFetchTrifidPlugin,
-        config,
-      },
-    },
-  );
+const startInstance = (config?: ConfigRecord) =>
+  startTestInstance({ handlerFetch: { module: handlerFetchTrifidPlugin, config } });
+
+const dataConfig = {
+  url: join(currentDir, 'support', 'data.ttl'),
+  contentType: 'text/turtle',
+  baseIri: 'http://example.com/',
+  unionDefaultGraph: true,
 };
 
 describe('trifid-handler-fetch', () => {
   describe('bad configuration', () => {
     it('should throw if there is no configuration', async () => {
-      return assertRejection(createTrifidInstance());
+      await assertRejection(startInstance(), 'Worker initialization error');
     });
   });
 
   describe('basic tests', () => {
     it('should able to start', async () => {
-      const trifidInstance = await createTrifidInstance({
-        url: join(currentDir, 'support', 'data.ttl'),
-        contentType: 'text/turtle',
-        baseIri: 'http://example.com/',
-        unionDefaultGraph: true,
-      });
-      let trifidListener: FastifyInstance | undefined;
-
-      try {
-        trifidListener = await trifidInstance.start();
-        throw new Error('should have thrown');
-      } catch (e) {
-        strictEqual((e as Error).message, 'should have thrown');
-      } finally {
-        if (trifidListener) {
-          await trifidListener.close();
-        }
-      }
+      await using instance = await startInstance(dataConfig);
+      ok(instance.url);
     });
 
     it('should able to perform a simple GET query', async () => {
-      const trifidInstance = await createTrifidInstance({
-        url: join(currentDir, 'support', 'data.ttl'),
-        contentType: 'text/turtle',
-        baseIri: 'http://example.com/',
-        unionDefaultGraph: true,
-      });
-      let trifidListener: FastifyInstance | undefined;
+      await using instance = await startInstance(dataConfig);
+      const response = await instance.fetch(
+        `/query?query=${encodeURIComponent('ASK { ?s ?p ?o }')}`,
+      );
 
-      let errored = false;
-
-      try {
-        trifidListener = await trifidInstance.start();
-
-        const pluginUrl = `${getListenerURL(trifidListener)}/query?query=ASK%20%7B%20%3Fs%20%3Fp%20%3Fo%20%7D`;
-        const response = await fetch(pluginUrl);
-        const jsonResponse = await response.json();
-        strictEqual(jsonResponse.boolean, true);
-      } catch {
-        errored = true;
-      } finally {
-        if (trifidListener) {
-          await trifidListener.close();
-        }
-      }
-
-      strictEqual(errored, false);
+      strictEqual(response.json<{ boolean: boolean }>().boolean, true);
     });
   });
 
   it('should able to perform a simple POST query', async () => {
-    const trifidInstance = await createTrifidInstance({
-      url: join(currentDir, 'support', 'data.ttl'),
-      contentType: 'text/turtle',
-      baseIri: 'http://example.com/',
-      unionDefaultGraph: true,
+    await using instance = await startInstance(dataConfig);
+    const response = await instance.fetch('/query', {
+      method: 'POST',
+      body: new URLSearchParams({ query: 'ASK { ?s ?p ?o }' }),
     });
-    let trifidListener;
 
-    let errored = false;
-
-    try {
-      trifidListener = await trifidInstance.start();
-
-      const pluginUrl = `${getListenerURL(trifidListener)}/query`;
-      const formData = new URLSearchParams();
-      formData.append('query', 'ASK { ?s ?p ?o }');
-      const response = await fetch(pluginUrl, {
-        method: 'POST',
-        body: formData,
-      });
-      const jsonResponse = await response.json();
-      strictEqual(jsonResponse.boolean, true);
-    } catch {
-      errored = true;
-    } finally {
-      if (trifidListener) {
-        await trifidListener.close();
-      }
-    }
-
-    strictEqual(errored, false);
+    strictEqual(response.json<{ boolean: boolean }>().boolean, true);
   });
 
   it('should able to perform a simple POST query (content as body)', async () => {
-    const trifidInstance = await createTrifidInstance({
-      url: join(currentDir, 'support', 'data.ttl'),
-      contentType: 'text/turtle',
-      baseIri: 'http://example.com/',
-      unionDefaultGraph: true,
+    await using instance = await startInstance(dataConfig);
+    const response = await instance.fetch('/query', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/sparql-query' },
+      body: 'ASK { ?s ?p ?o }',
     });
-    let trifidListener;
 
-    let errored = false;
-
-    try {
-      trifidListener = await trifidInstance.start();
-
-      const pluginUrl = `${getListenerURL(trifidListener)}/query`;
-      const response = await fetch(pluginUrl, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/sparql-query',
-        },
-        body: 'ASK { ?s ?p ?o }',
-      });
-      const jsonResponse = await response.json();
-      strictEqual(jsonResponse.boolean, true);
-    } catch {
-      errored = true;
-    } finally {
-      if (trifidListener) {
-        await trifidListener.close();
-      }
-    }
-
-    strictEqual(errored, false);
+    strictEqual(response.json<{ boolean: boolean }>().boolean, true);
   });
 
   describe('named graph', () => {
@@ -169,16 +74,9 @@ describe('trifid-handler-fetch', () => {
      * @returns The boolean result of the query.
      */
     const ask = async (config: ConfigRecord, query: string): Promise<boolean> => {
-      const trifidInstance = await createTrifidInstance(config);
-      const trifidListener = await trifidInstance.start();
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/query?query=${encodeURIComponent(query)}`;
-        const response = await fetch(pluginUrl);
-        const jsonResponse = await response.json();
-        return jsonResponse.boolean;
-      } finally {
-        await trifidListener.close();
-      }
+      await using instance = await startInstance(config);
+      const response = await instance.fetch(`/query?query=${encodeURIComponent(query)}`);
+      return response.json<{ boolean: boolean }>().boolean;
     };
 
     const graphConfig = {
@@ -223,10 +121,9 @@ describe('trifid-handler-fetch', () => {
       const start = performance.now();
       await assertRejection(
         (async () => {
-          const trifidInstance = await createTrifidInstance(config);
-          const trifidListener = await trifidInstance.start();
-          await trifidListener.close();
+          await using _instance = await startInstance(config);
         })(),
+        'Worker initialization error',
       );
       // The worker gives up after 30 seconds if it is never told that loading failed
       ok(performance.now() - start < 10000, 'startup should not wait for the timeout');
@@ -249,23 +146,12 @@ describe('trifid-handler-fetch', () => {
   });
 
   it('should answer an invalid query with a 400 error', async () => {
-    const trifidInstance = await createTrifidInstance({
-      url: join(currentDir, 'support', 'data.ttl'),
-      contentType: 'text/turtle',
-      baseIri: 'http://example.com/',
-      unionDefaultGraph: true,
-    });
-    const trifidListener = await trifidInstance.start();
-    try {
-      const query = encodeURIComponent('SELEC * WHERE { ?s ?p ?o }');
-      const response = await fetch(`${getListenerURL(trifidListener)}/query?query=${query}`);
-      const body = await response.text();
+    await using instance = await startInstance(dataConfig);
+    const query = encodeURIComponent('SELEC * WHERE { ?s ?p ?o }');
+    const response = await instance.fetch(`/query?query=${query}`);
 
-      strictEqual(response.status, 400);
-      strictEqual(response.headers.get('content-type')?.split(';')[0], 'text/plain');
-      strictEqual(body.length > 0, true);
-    } finally {
-      await trifidListener.close();
-    }
+    strictEqual(response.status, 400);
+    strictEqual(response.contentType, 'text/plain');
+    ok(response.body.length > 0);
   });
 });
