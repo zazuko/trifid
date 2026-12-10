@@ -47,7 +47,13 @@ export interface StandardizedPlugin {
   config: ConfigRecord;
 }
 
-const toArray = (value: string | string[] | undefined): string[] => {
+/**
+ * Turn a value that can be a single string into an array.
+ *
+ * @param value The value.
+ * @returns The array.
+ */
+export const toArray = (value: string | string[] | undefined): string[] => {
   if (typeof value === 'string') {
     return [value];
   }

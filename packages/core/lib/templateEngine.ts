@@ -59,8 +59,12 @@ const templateEngine = async (
   locals: Map<string, unknown>,
   subpath: string = '/',
 ): Promise<TemplateEngineInstance> => {
+  // Each instance has its own Handlebars environment, so that the helpers and
+  // partials of an instance do not leak into the other ones
+  const handlebars = Handlebars.create();
+
   const registerHelper: RegisterTemplateHelper = (name, fn) => {
-    Handlebars.registerHelper(name, fn);
+    handlebars.registerHelper(name, fn);
   };
 
   // A regular function, so that `this` is the current context of the template
@@ -81,7 +85,7 @@ const templateEngine = async (
       return cached;
     }
     const template = await fs.readFile(path);
-    const compiled = Handlebars.compile(`${template}`);
+    const compiled = handlebars.compile(`${template}`);
     resolvedTemplates.set(path, compiled);
     return compiled;
   };
@@ -97,7 +101,7 @@ const templateEngine = async (
   // Register all partials before the first render, and fail at startup if one cannot be loaded
   await Promise.all(
     Object.entries(templateOptions.partials).map(async ([partialName, partialPath]) => {
-      Handlebars.registerPartial(partialName, await resolveTemplate(partialPath));
+      handlebars.registerPartial(partialName, await resolveTemplate(partialPath));
     }),
   );
 
