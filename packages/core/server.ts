@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-import { join } from 'node:path';
+import { resolve } from 'node:path';
 import { Command } from 'commander';
 
 import trifid from './index.ts';
@@ -15,7 +15,8 @@ program
   .parse(process.argv);
 
 const opts = program.opts();
-const configFile = join(process.cwd(), opts.config);
+// Relative paths are resolved from the current working directory; absolute paths are kept as they are
+const configFile = resolve(process.cwd(), opts.config);
 
 // Create a minimal configuration that extends the specified one
 // (adding the optional listener port when provided on the command line)
