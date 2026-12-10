@@ -48,9 +48,14 @@ export interface FakeSparqlEndpoint extends AsyncDisposable {
   url: string;
   /** The requests received so far. */
   requests: FakeSparqlRequest[];
+  /**
+   * The errors thrown by the handler so far. The endpoint then answers with a
+   * `500` response, whose body does not include the error.
+   */
+  errors: unknown[];
   /** Change how the endpoint responds. */
   respond: (handler: FakeSparqlHandler) => void;
-  /** Forget the received requests. */
+  /** Forget the received requests and the errors. */
   reset: () => void;
   /** Stop the endpoint; calling it again does nothing. */
   close: () => Promise<void>;
@@ -86,6 +91,7 @@ export const startFakeSparqlEndpoint = async (
 ): Promise<FakeSparqlEndpoint> => {
   let currentHandler = handler;
   const requests: FakeSparqlRequest[] = [];
+  const errors: unknown[] = [];
 
   const server = createServer(async (req, res) => {
     try {
@@ -119,8 +125,13 @@ export const startFakeSparqlEndpoint = async (
       }
       res.end();
     } catch (error) {
-      res.writeHead(500, { 'content-type': 'text/plain' });
-      res.end(error instanceof Error ? error.message : String(error));
+      errors.push(error);
+      if (res.headersSent) {
+        res.destroy();
+      } else {
+        res.writeHead(500, { 'content-type': 'text/plain' });
+        res.end('The handler of the fake SPARQL endpoint failed');
+      }
     }
   });
 
@@ -139,11 +150,13 @@ export const startFakeSparqlEndpoint = async (
   return {
     url: `http://127.0.0.1:${port}/query`,
     requests,
+    errors,
     respond: (newHandler) => {
       currentHandler = newHandler;
     },
     reset: () => {
       requests.length = 0;
+      errors.length = 0;
     },
     close,
     [Symbol.asyncDispose]: close,

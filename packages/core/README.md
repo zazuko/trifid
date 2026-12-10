@@ -55,5 +55,6 @@ describe('my plugin', () => {
   Its `fetch(path, init)` always reads the response body: an unread body keeps the connection open, and closing the instance then waits for the keep-alive timeout.
 - `startFakeSparqlEndpoint(handler)` starts a local SPARQL endpoint that records the queries it receives (`requests`), and answers with the handler's `{ status, contentType, body }`.
   A `body` given as an array is sent in several chunks.
+  When the handler throws, the endpoint answers with a `500`, and records the error in `errors`.
 - `createPluginArgument(overrides)` creates a complete plugin argument, to call a plugin function directly; `createFakeLogger()` creates a logger that records its messages by level.
 - `fetchText(url, init)` fetches a URL and reads its body; `assertRejection(promise, message)` checks that a promise rejects, optionally with the given message.

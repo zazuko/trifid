@@ -145,7 +145,12 @@ describe('trifid-core/test', () => {
 
       const response = await fetchText(endpoint.url);
       strictEqual(response.status, 500);
-      strictEqual(response.body, 'handler failed');
+      strictEqual(response.body, 'The handler of the fake SPARQL endpoint failed');
+      strictEqual(endpoint.errors.length, 1);
+      match(String(endpoint.errors[0]), /handler failed/);
+
+      endpoint.reset();
+      strictEqual(endpoint.errors.length, 0);
     });
   });
 
