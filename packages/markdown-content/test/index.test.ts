@@ -1,724 +1,205 @@
-import { strictEqual } from 'node:assert';
+import { doesNotMatch, match, strictEqual } from 'node:assert';
 import { describe, it } from 'node:test';
 
-import trifidCore, { getListenerURL } from 'trifid-core';
+import { startTestInstance } from 'trifid-core/test';
 import markdownContentTrifidPlugin from '../src/index.ts';
 
 import type { ConfigRecord } from 'trifid-core';
 
-const createTrifidInstance = async (config?: ConfigRecord, subpath?: string) => {
-  return await trifidCore(
-    {
-      server: {
-        listener: {
-          port: 0,
-        },
-        logLevel: 'warn',
-        ...(subpath ? { subpath } : {}),
-      },
-    },
-    {
-      markdownContent: {
-        module: markdownContentTrifidPlugin,
-        methods: ['GET'],
-        config,
-      },
-    },
-  );
+const contentEntry = {
+  directory: './test/support/content/',
+  mountPath: '/content',
 };
+
+/**
+ * Start an instance with the markdown-content plugin.
+ *
+ * @param config The plugin configuration.
+ * @param subpath The subpath to serve the instance under.
+ * @returns The started instance.
+ */
+const startInstance = (config?: ConfigRecord, subpath?: string) =>
+  startTestInstance(
+    { markdownContent: { module: markdownContentTrifidPlugin, methods: ['GET'], config } },
+    { subpath },
+  );
+
+/**
+ * Start an instance whose only entry is the test content, with additional entry options.
+ *
+ * @param entryOptions Options added to the entry.
+ * @returns The started instance.
+ */
+const startWithEntry = (entryOptions: ConfigRecord = {}) =>
+  startInstance({ entries: { default: { ...contentEntry, ...entryOptions } } });
+
+/**
+ * Start an instance whose only entry is the test content, with the given defaults.
+ *
+ * @param defaults The defaults of all entries.
+ * @returns The started instance.
+ */
+const startWithDefaults = (defaults: ConfigRecord) =>
+  startInstance({ defaults, entries: { default: contentEntry } });
 
 describe('@zazuko/trifid-markdown-content', () => {
   describe('bad configuration', () => {
     it('should not throw if there is no configuration', async () => {
-      const trifidInstance = await createTrifidInstance();
-      let trifidListener;
-
-      try {
-        trifidListener = await trifidInstance.start();
-        throw new Error('should have thrown');
-      } catch (e) {
-        strictEqual((e as Error).message, 'should have thrown');
-      } finally {
-        if (trifidListener) {
-          await trifidListener.close();
-        }
-      }
+      await using instance = await startInstance();
+      strictEqual(typeof instance.url, 'string');
     });
   });
 
   describe('content with "fr" and "en" defined, no fallback (no "default.md" file)', () => {
     it('should display english content by default', async () => {
-      const trifidInstance = await createTrifidInstance({
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-          },
-        },
-      });
-      const trifidListener = await trifidInstance.start();
+      await using instance = await startWithEntry();
+      const response = await instance.fetch('/content/test-entry/');
 
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry/`;
-
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/This is a test/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, true);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
+      strictEqual(response.status, 200);
+      match(response.body, /This is a test/);
     });
 
     it('should display the English version when lang=en', async () => {
-      const trifidInstance = await createTrifidInstance({
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-          },
-        },
-      });
-      const trifidListener = await trifidInstance.start();
+      await using instance = await startWithEntry();
+      const response = await instance.fetch('/content/test-entry/?lang=en');
 
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry/?lang=en`;
-
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/This is a test/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, true);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
+      strictEqual(response.status, 200);
+      match(response.body, /This is a test/);
     });
 
     it('should display the French version when lang=fr', async () => {
-      const trifidInstance = await createTrifidInstance({
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-          },
-        },
-      });
-      const trifidListener = await trifidInstance.start();
+      await using instance = await startWithEntry();
+      const response = await instance.fetch('/content/test-entry/?lang=fr');
 
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry/?lang=fr`;
-
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/Ceci est un test/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, true);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
+      strictEqual(response.status, 200);
+      match(response.body, /Ceci est un test/);
     });
 
     it('should display empty content if there is no "default.md" file when we request another language', async () => {
-      const trifidInstance = await createTrifidInstance({
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-          },
-        },
-      });
-      const trifidListener = await trifidInstance.start();
+      await using instance = await startWithEntry();
+      const response = await instance.fetch('/content/test-entry/?lang=de');
 
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry/?lang=de`;
-
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const matchFR = body.match(/Ceci est un test/) || false;
-        const matchEN = body.match(/This is a test/) || false;
-        const matchDE = body.match(/Das ist ein Test/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(matchEN && matchEN.length > 0, false);
-        strictEqual(matchFR && matchFR.length > 0, false);
-        strictEqual(matchDE && matchDE.length > 0, false);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
+      strictEqual(response.status, 200);
+      doesNotMatch(response.body, /This is a test/);
+      doesNotMatch(response.body, /Ceci est un test/);
+      doesNotMatch(response.body, /Das ist ein Test/);
     });
   });
 
   describe('content with "fr" and "en" defined, with fallback (a "default.md" file exists)', () => {
     it('should display english content by default', async () => {
-      const trifidInstance = await createTrifidInstance({
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-          },
-        },
-      });
-      const trifidListener = await trifidInstance.start();
+      await using instance = await startWithEntry();
+      const response = await instance.fetch('/content/test-entry-with-default/');
 
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry-with-default/`;
-
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/This is a test/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, true);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
+      strictEqual(response.status, 200);
+      match(response.body, /This is a test/);
     });
 
     it('should display the English version when lang=en', async () => {
-      const trifidInstance = await createTrifidInstance({
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-          },
-        },
-      });
-      const trifidListener = await trifidInstance.start();
+      await using instance = await startWithEntry();
+      const response = await instance.fetch('/content/test-entry-with-default/?lang=en');
 
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry-with-default/?lang=en`;
-
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/This is a test/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, true);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
+      strictEqual(response.status, 200);
+      match(response.body, /This is a test/);
     });
 
     it('should display the French version when lang=fr', async () => {
-      const trifidInstance = await createTrifidInstance({
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-          },
-        },
-      });
-      const trifidListener = await trifidInstance.start();
+      await using instance = await startWithEntry();
+      const response = await instance.fetch('/content/test-entry-with-default/?lang=fr');
 
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry-with-default/?lang=fr`;
-
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/Ceci est un test/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, true);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
+      strictEqual(response.status, 200);
+      match(response.body, /Ceci est un test/);
     });
 
     it('should display default content (default.md)', async () => {
-      const trifidInstance = await createTrifidInstance({
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-          },
-        },
-      });
-      const trifidListener = await trifidInstance.start();
+      await using instance = await startWithEntry();
+      const response = await instance.fetch('/content/test-entry-with-default/?lang=de');
 
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry-with-default/?lang=de`;
-
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/Das ist ein Test/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, true);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
+      strictEqual(response.status, 200);
+      match(response.body, /Das ist ein Test/);
     });
   });
 
-  describe('features', () => {
-    it('should use the configured classes', async () => {
-      const trifidInstance = await createTrifidInstance({
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-            classes: {
-              h1: 'h1-class',
-            },
-          },
-        },
+  // The same features, configured on the entry or in the defaults of all entries
+  for (const [name, start] of [
+    ['features', startWithEntry],
+    ['features, using defaults', startWithDefaults],
+  ] as const) {
+    describe(name, () => {
+      it('should use the configured classes', async () => {
+        await using instance = await start({ classes: { h1: 'h1-class' } });
+        const response = await instance.fetch('/content/test-entry/');
+
+        strictEqual(response.status, 200);
+        match(response.body, /h1-class/);
       });
-      const trifidListener = await trifidInstance.start();
 
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry/`;
+      it('should use the configured idPrefix', async () => {
+        await using instance = await start({ idPrefix: 'custom-prefix-' });
+        const response = await instance.fetch('/content/test-entry/?lang=en');
 
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/h1-class/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, true);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
-    });
-
-    it('should use the configured idPrefix', async () => {
-      const trifidInstance = await createTrifidInstance({
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-            idPrefix: 'custom-prefix-',
-          },
-        },
+        strictEqual(response.status, 200);
+        match(response.body, /custom-prefix-title/);
       });
-      const trifidListener = await trifidInstance.start();
 
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry/?lang=en`;
+      it('should use the configured template', async () => {
+        await using instance = await start({ template: './test/support/custom.hbs' });
+        const response = await instance.fetch('/content/test-entry/');
 
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/custom-prefix-title/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, true);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
-    });
-
-    it('should use the configured template', async () => {
-      const trifidInstance = await createTrifidInstance({
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-            template: './test/support/custom.hbs',
-          },
-        },
+        strictEqual(response.status, 200);
+        match(response.body, /This is using custom template/);
       });
-      const trifidListener = await trifidInstance.start();
 
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry/`;
+      it('should use autoLink', async () => {
+        await using instance = await start({ autoLink: true });
+        const response = await instance.fetch('/content/test-entry/?lang=en');
 
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/This is using custom template/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, true);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
-    });
-
-    it('should use autoLink', async () => {
-      const trifidInstance = await createTrifidInstance({
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-            autoLink: true,
-          },
-        },
+        strictEqual(response.status, 200);
+        match(response.body, / href="#content-title"/);
       });
-      const trifidListener = await trifidInstance.start();
 
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry/?lang=en`;
+      it('should use autoLink and custom idPrefix', async () => {
+        await using instance = await start({ autoLink: true, idPrefix: 'custom-prefix-' });
+        const response = await instance.fetch('/content/test-entry/?lang=en');
 
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/ href="#content-title"/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, true);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
-    });
-
-    it('should use autoLink and custom idPrefix', async () => {
-      const trifidInstance = await createTrifidInstance({
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-            autoLink: true,
-            idPrefix: 'custom-prefix-',
-          },
-        },
+        strictEqual(response.status, 200);
+        match(response.body, / href="#custom-prefix-title"/);
       });
-      const trifidListener = await trifidInstance.start();
 
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry/?lang=en`;
+      it('should not insert links if autoLink=false', async () => {
+        await using instance = await start({ autoLink: false });
+        const response = await instance.fetch('/content/test-entry/?lang=en');
 
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/ href="#custom-prefix-title"/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, true);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
-    });
-
-    it('should not insert links if autoLink=false', async () => {
-      const trifidInstance = await createTrifidInstance({
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-            autoLink: false,
-          },
-        },
+        strictEqual(response.status, 200);
+        doesNotMatch(response.body, / href="#content-title"/);
       });
-      const trifidListener = await trifidInstance.start();
-
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry/?lang=en`;
-
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/ href="#content-title"/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, false);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
     });
-  });
-
-  describe('features, using defaults', () => {
-    it('should use the configured classes', async () => {
-      const trifidInstance = await createTrifidInstance({
-        defaults: {
-          classes: {
-            h1: 'h1-class',
-          },
-        },
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-          },
-        },
-      });
-      const trifidListener = await trifidInstance.start();
-
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry/`;
-
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/h1-class/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, true);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
-    });
-
-    it('should use the configured idPrefix', async () => {
-      const trifidInstance = await createTrifidInstance({
-        defaults: {
-          idPrefix: 'custom-prefix-',
-        },
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-          },
-        },
-      });
-      const trifidListener = await trifidInstance.start();
-
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry/?lang=en`;
-
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/custom-prefix-title/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, true);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
-    });
-
-    it('should use the configured template', async () => {
-      const trifidInstance = await createTrifidInstance({
-        defaults: {
-          template: './test/support/custom.hbs',
-        },
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-          },
-        },
-      });
-      const trifidListener = await trifidInstance.start();
-
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry/`;
-
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/This is using custom template/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, true);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
-    });
-
-    it('should use autoLink', async () => {
-      const trifidInstance = await createTrifidInstance({
-        defaults: {
-          autoLink: true,
-        },
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-          },
-        },
-      });
-      const trifidListener = await trifidInstance.start();
-
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry/?lang=en`;
-
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/ href="#content-title"/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, true);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
-    });
-
-    it('should use autoLink and custom idPrefix', async () => {
-      const trifidInstance = await createTrifidInstance({
-        defaults: {
-          autoLink: true,
-          idPrefix: 'custom-prefix-',
-        },
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-          },
-        },
-      });
-      const trifidListener = await trifidInstance.start();
-
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry/?lang=en`;
-
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/ href="#custom-prefix-title"/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, true);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
-    });
-
-    it('should not insert links if autoLink=false', async () => {
-      const trifidInstance = await createTrifidInstance({
-        defaults: {
-          autoLink: false,
-        },
-        entries: {
-          default: {
-            directory: './test/support/content/',
-            mountPath: '/content',
-          },
-        },
-      });
-      const trifidListener = await trifidInstance.start();
-
-      try {
-        const pluginUrl = `${getListenerURL(trifidListener)}/content/test-entry/?lang=en`;
-
-        const res = await fetch(pluginUrl);
-        const body = await res.text();
-        const match = body.match(/ href="#content-title"/) || false;
-
-        strictEqual(res.status, 200);
-        strictEqual(match && match.length > 0, false);
-
-        // eslint-disable-next-line no-useless-catch
-      } catch (e) {
-        throw e;
-      } finally {
-        await trifidListener.close();
-      }
-    });
-  });
+  }
 
   describe('served under a subpath', () => {
-    const config = {
-      entries: {
-        default: {
-          directory: './test/support/content/',
-          mountPath: '/content',
-        },
-      },
-    };
+    const config = { entries: { default: contentEntry } };
 
     it('should serve the content under the subpath', async () => {
-      const trifidInstance = await createTrifidInstance(config, '/SUBPATH');
-      const trifidListener = await trifidInstance.start();
-      try {
-        const res = await fetch(`${getListenerURL(trifidListener)}/SUBPATH/content/test-entry/`);
-        const body = await res.text();
+      await using instance = await startInstance(config, '/SUBPATH');
+      const response = await instance.fetch('/SUBPATH/content/test-entry/');
 
-        strictEqual(res.status, 200);
-        strictEqual(/This is a test/.test(body), true);
-      } finally {
-        await trifidListener.close();
-      }
+      strictEqual(response.status, 200);
+      match(response.body, /This is a test/);
     });
 
     it('should redirect to the trailing slash under the subpath', async () => {
-      const trifidInstance = await createTrifidInstance(config, '/SUBPATH');
-      const trifidListener = await trifidInstance.start();
-      try {
-        const res = await fetch(`${getListenerURL(trifidListener)}/SUBPATH/content/test-entry`, {
-          redirect: 'manual',
-        });
-        await res.text();
+      await using instance = await startInstance(config, '/SUBPATH');
+      const response = await instance.fetch('/SUBPATH/content/test-entry', { redirect: 'manual' });
 
-        strictEqual(res.status, 302);
-        strictEqual(res.headers.get('location'), '/SUBPATH/content/test-entry/');
-      } finally {
-        await trifidListener.close();
-      }
+      strictEqual(response.status, 302);
+      strictEqual(response.headers.get('location'), '/SUBPATH/content/test-entry/');
     });
 
     it('should not serve the content at the root anymore', async () => {
-      const trifidInstance = await createTrifidInstance(config, '/SUBPATH');
-      const trifidListener = await trifidInstance.start();
-      try {
-        const res = await fetch(`${getListenerURL(trifidListener)}/content/test-entry/`);
-        await res.text();
+      await using instance = await startInstance(config, '/SUBPATH');
+      const response = await instance.fetch('/content/test-entry/');
 
-        strictEqual(res.status, 404);
-      } finally {
-        await trifidListener.close();
-      }
+      strictEqual(response.status, 404);
     });
   });
 });

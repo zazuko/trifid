@@ -1,41 +1,21 @@
-import { createServer } from 'node:http';
 import { describe, it, beforeEach, afterEach } from 'node:test';
 import { equal, deepEqual, ok } from 'node:assert';
-import trifidCore, { getListenerURL } from 'trifid-core';
 import rdf from '@zazuko/env-node';
+import { startFakeSparqlEndpoint, startTestInstance } from 'trifid-core/test';
 import sparqlProxy from '../index.ts';
 
-import type { AddressInfo } from 'node:net';
-import type { FastifyInstance } from 'fastify';
 import type { ConfigRecord } from 'trifid-core';
+import type { TestInstance } from 'trifid-core/test';
 
 describe('sparql-proxy', () => {
-  let trifidListener: FastifyInstance | undefined;
+  let instance: TestInstance | undefined;
   let defaultTestConfig: ConfigRecord;
 
   const startTrifid = async (config?: ConfigRecord) => {
-    const server = await trifidCore(
-      {
-        server: {
-          listener: {
-            port: 0,
-          },
-          logLevel: 'warn',
-        },
-      },
-      {
-        sparqlProxy: {
-          module: sparqlProxy,
-          config: {
-            ...defaultTestConfig,
-            ...config,
-          },
-        },
-      },
-    );
-
-    trifidListener = await server.start();
-    return getListenerURL(trifidListener);
+    instance = await startTestInstance({
+      sparqlProxy: { module: sparqlProxy, config: { ...defaultTestConfig, ...config } },
+    });
+    return instance.url;
   };
 
   beforeEach(() => {
@@ -46,7 +26,8 @@ describe('sparql-proxy', () => {
     };
   });
   afterEach(async () => {
-    await trifidListener?.close();
+    await instance?.close();
+    instance = undefined;
   });
 
   it('should start in a timely manner', async () => {
@@ -58,32 +39,15 @@ describe('sparql-proxy', () => {
 
     it('does not serve Service Description when there are any query string', async () => {
       // given: a local endpoint, which the request is proxied to
-      const endpoint = createServer((req, res) => {
-        req.resume();
-        req.on('end', () => {
-          res.writeHead(200, { 'content-type': 'text/plain' });
-          res.end('proxied');
-        });
-      });
-      await new Promise<void>((resolve) => endpoint.listen(0, '127.0.0.1', resolve));
-      const { port } = endpoint.address() as AddressInfo;
+      await using endpoint = await startFakeSparqlEndpoint(() => ({ body: 'proxied' }));
+      await startTrifid({ endpointUrl: endpoint.url, serviceDescriptionTimeout: 0 });
 
-      try {
-        const url = await startTrifid({
-          endpointUrl: `http://127.0.0.1:${port}/sparql`,
-          serviceDescriptionTimeout: 0,
-        });
+      // when
+      const response = await instance!.fetch('/query?foo=bar');
 
-        // when
-        const response = await rdf.fetch(`${url}/query?foo=bar`);
-        const body = await response.text();
-
-        // then
-        equal(response.headers.get('content-type'), 'text/plain');
-        equal(body, 'proxied');
-      } finally {
-        endpoint.close();
-      }
+      // then
+      equal(response.headers.get('content-type'), 'text/plain');
+      equal(response.body, 'proxied');
     });
 
     for (const [property] of forwardedProperties) {
@@ -183,15 +147,10 @@ describe('sparql-proxy', () => {
 
     it('respects content negotiation', async () => {
       // given
-      const url = await startTrifid();
+      await startTrifid();
 
       // when
-      const response = await rdf.fetch(`${url}/query`, {
-        headers: {
-          accept: 'text/turtle',
-        },
-      });
-      await response.text();
+      const response = await instance!.fetch('/query', { headers: { accept: 'text/turtle' } });
 
       // then
       equal(response.headers.get('content-type'), 'text/turtle');

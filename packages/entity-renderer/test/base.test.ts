@@ -1,20 +1,19 @@
 import { strictEqual, deepStrictEqual, throws, doesNotThrow } from 'node:assert';
 import { beforeEach, describe, it } from 'node:test';
 
+import { createFakeLogger } from 'trifid-core/test';
+
 import { checkSingleDatasetBaseUrl, checkDatasetBaseUrl } from '../lib/base.ts';
+
+import type { FakeLogger } from 'trifid-core/test';
 
 describe('lib/base', () => {
   describe('checkSingleDatasetBaseUrl', () => {
-    let logger: { warn: (message: string) => void };
-    let loggerValues: string[];
+    let logger: FakeLogger['logger'];
+    let messages: FakeLogger['messages'];
 
     beforeEach(() => {
-      loggerValues = [];
-      logger = {
-        warn: (msg: string) => {
-          loggerValues.push(msg);
-        },
-      };
+      ({ logger, messages } = createFakeLogger());
     });
 
     it('should not throw on valid value', () => {
@@ -23,7 +22,7 @@ describe('lib/base', () => {
 
     it('should warn on missing trailing slash', () => {
       strictEqual(checkSingleDatasetBaseUrl(logger, 'http://example.com'), true);
-      strictEqual(loggerValues.length, 1);
+      strictEqual(messages.warn.length, 1);
     });
 
     it('should throw on empty value', () => {
@@ -37,16 +36,11 @@ describe('lib/base', () => {
   });
 
   describe('checkDatasetBaseUrl', () => {
-    let logger: { warn: (message: string) => void };
-    let loggerValues: string[];
+    let logger: FakeLogger['logger'];
+    let messages: FakeLogger['messages'];
 
     beforeEach(() => {
-      loggerValues = [];
-      logger = {
-        warn: (msg: string) => {
-          loggerValues.push(msg);
-        },
-      };
+      ({ logger, messages } = createFakeLogger());
     });
 
     it('should not throw on valid value (string)', () => {
@@ -61,7 +55,7 @@ describe('lib/base', () => {
 
     it('should warn on missing trailing slash', () => {
       deepStrictEqual(checkDatasetBaseUrl(logger, 'http://example.com'), ['http://example.com']);
-      strictEqual(loggerValues.length, 1);
+      strictEqual(messages.warn.length, 1);
     });
 
     it('should throw on empty value', () => {

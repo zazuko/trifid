@@ -1,80 +1,34 @@
-import { createServer } from 'node:http';
 import { describe, it, before, after, afterEach } from 'node:test';
 import { equal, ok, match, doesNotMatch } from 'node:assert';
-import trifidCore, { assertRejection, getListenerURL } from 'trifid-core';
+import {
+  assertRejection,
+  fetchText,
+  startFakeSparqlEndpoint,
+  startTestInstance,
+} from 'trifid-core/test';
 import sparqlProxy from '../index.ts';
 
-import type { AddressInfo } from 'node:net';
-import type { IncomingHttpHeaders, Server } from 'node:http';
-import type { FastifyInstance } from 'fastify';
 import type { ConfigRecord } from 'trifid-core';
-
-interface ReceivedRequest {
-  headers: IncomingHttpHeaders;
-  query: string;
-}
-
-interface FakeEndpoint {
-  url: string;
-  requests: ReceivedRequest[];
-  server: Server;
-}
-
-/**
- * Start a fake SPARQL endpoint that answers every query with its own name,
- * and records the requests it receives.
- *
- * @param name Name returned in the body of every response.
- * @returns The fake endpoint.
- */
-const startFakeEndpoint = async (name: string): Promise<FakeEndpoint> => {
-  const requests: ReceivedRequest[] = [];
-  const server = createServer((req, res) => {
-    let body = '';
-    req.on('data', (chunk) => (body += chunk));
-    req.on('end', () => {
-      requests.push({
-        headers: req.headers,
-        query: new URLSearchParams(body).get('query') || '',
-      });
-      res.writeHead(200, { 'content-type': 'text/plain' });
-      res.end(name);
-    });
-  });
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address() as AddressInfo;
-  return { url: `http://127.0.0.1:${port}/sparql`, requests, server };
-};
+import type { FakeSparqlEndpoint, TestInstance } from 'trifid-core/test';
 
 describe('sparql-proxy with multiple endpoints', () => {
-  let trifidListener: FastifyInstance | undefined;
-  let defaultEndpoint: FakeEndpoint;
-  let otherEndpoint: FakeEndpoint;
+  let instance: TestInstance | undefined;
+  // Fake endpoints that answer every query with their own name
+  let defaultEndpoint: FakeSparqlEndpoint;
+  let otherEndpoint: FakeSparqlEndpoint;
 
   const startTrifid = async (config: ConfigRecord) => {
-    const server = await trifidCore(
-      {
-        server: {
-          listener: {
-            port: 0,
-          },
-          logLevel: 'warn',
+    instance = await startTestInstance({
+      sparqlProxy: {
+        module: sparqlProxy,
+        config: {
+          serviceDescriptionWorkerUrl: new URL('./support/workerDouble.js', import.meta.url),
+          serviceDescriptionTimeout: 1000,
+          ...config,
         },
       },
-      {
-        sparqlProxy: {
-          module: sparqlProxy,
-          config: {
-            serviceDescriptionWorkerUrl: new URL('./support/workerDouble.js', import.meta.url),
-            serviceDescriptionTimeout: 1000,
-            ...config,
-          },
-        },
-      },
-    );
-
-    trifidListener = await server.start();
-    return getListenerURL(trifidListener);
+    });
+    return instance.url;
   };
 
   const startWithEndpoints = async (config: ConfigRecord = {}) => {
@@ -88,44 +42,33 @@ describe('sparql-proxy with multiple endpoints', () => {
   };
 
   /**
-   * Send a query to the proxy, and read the whole response.
-   *
-   * The body is always read: an unread body keeps the connection busy, and
-   * closing the instance then waits for the keep-alive timeout (72 seconds).
+   * Send a query to the proxy.
    *
    * @param url URL of the instance.
    * @param params Query parameters.
    * @param cookie Value of the `cookie` header.
-   * @returns Status, headers and body of the response.
+   * @returns The response, with its body.
    */
-  const query = async (url: string, params: Record<string, string> = {}, cookie?: string) => {
+  const query = (url: string, params: Record<string, string> = {}, cookie?: string) => {
     const search = new URLSearchParams({ query: 'ASK {}', ...params });
-    const response = await fetch(`${url}/query?${search}`, {
-      headers: cookie ? { cookie } : {},
-    });
-    const body = await response.text();
-    return {
-      status: response.status,
-      headers: response.headers,
-      text: async () => body,
-    };
+    return fetchText(`${url}/query?${search}`, { headers: cookie ? { cookie } : {} });
   };
 
   before(async () => {
-    defaultEndpoint = await startFakeEndpoint('default');
-    otherEndpoint = await startFakeEndpoint('other');
+    defaultEndpoint = await startFakeSparqlEndpoint(() => ({ body: 'default' }));
+    otherEndpoint = await startFakeSparqlEndpoint(() => ({ body: 'other' }));
   });
 
   after(async () => {
-    defaultEndpoint.server.close();
-    otherEndpoint.server.close();
+    await defaultEndpoint.close();
+    await otherEndpoint.close();
   });
 
   afterEach(async () => {
-    await trifidListener?.close();
-    trifidListener = undefined;
-    defaultEndpoint.requests.length = 0;
-    otherEndpoint.requests.length = 0;
+    await instance?.close();
+    instance = undefined;
+    defaultEndpoint.reset();
+    otherEndpoint.reset();
   });
 
   describe('configuration', () => {
@@ -135,7 +78,7 @@ describe('sparql-proxy with multiple endpoints', () => {
       const response = await query(url);
 
       equal(response.status, 200);
-      equal(await response.text(), 'default');
+      equal(response.body, 'default');
     });
 
     it('should use `endpoints.default.url` over `endpointUrl`', async () => {
@@ -143,7 +86,7 @@ describe('sparql-proxy with multiple endpoints', () => {
 
       const response = await query(url);
 
-      equal(await response.text(), 'default');
+      equal(response.body, 'default');
     });
 
     it('should keep `endpointUrl` if `endpoints.default.url` is not an absolute URL', async () => {
@@ -157,38 +100,41 @@ describe('sparql-proxy with multiple endpoints', () => {
 
       const response = await query(url);
 
-      equal(await response.text(), 'default');
+      equal(response.body, 'default');
     });
 
     it('should throw if there is no default endpoint', async () => {
-      return assertRejection(
+      await assertRejection(
         startTrifid({
           endpoints: {
             other: { url: otherEndpoint.url },
           },
         }),
+        'Missing default endpoint in the endpoints configuration',
       );
     });
 
     it('should throw if the default endpoint has no URL', async () => {
-      return assertRejection(
+      await assertRejection(
         startTrifid({
           endpoints: {
             default: {},
             other: { url: otherEndpoint.url },
           },
         }),
+        'Missing endpoints.default.url parameter',
       );
     });
 
     it('should throw if another endpoint has no URL', async () => {
-      return assertRejection(
+      await assertRejection(
         startTrifid({
           endpoints: {
             default: { url: defaultEndpoint.url },
             other: {},
           },
         }),
+        'Missing endpoints.other.url parameter',
       );
     });
   });
@@ -199,7 +145,7 @@ describe('sparql-proxy with multiple endpoints', () => {
 
       const response = await query(url);
 
-      equal(await response.text(), 'default');
+      equal(response.body, 'default');
       equal(response.headers.getSetCookie().length, 0);
       equal(defaultEndpoint.requests.length, 1);
       equal(otherEndpoint.requests.length, 0);
@@ -210,7 +156,7 @@ describe('sparql-proxy with multiple endpoints', () => {
 
       const response = await query(url, { endpoint: 'other' });
 
-      equal(await response.text(), 'other');
+      equal(response.body, 'other');
       equal(defaultEndpoint.requests.length, 0);
       equal(otherEndpoint.requests.length, 1);
 
@@ -226,7 +172,7 @@ describe('sparql-proxy with multiple endpoints', () => {
 
       const response = await query(url, {}, 'endpointName=other');
 
-      equal(await response.text(), 'other');
+      equal(response.body, 'other');
       // The cookie already has the right value, so it is not set again
       equal(response.headers.getSetCookie().length, 0);
     });
@@ -236,7 +182,7 @@ describe('sparql-proxy with multiple endpoints', () => {
 
       const response = await query(url, { endpoint: 'default' }, 'endpointName=other');
 
-      equal(await response.text(), 'default');
+      equal(response.body, 'default');
     });
 
     it('should clear the cookie when switching back to the default endpoint', async () => {
@@ -253,7 +199,7 @@ describe('sparql-proxy with multiple endpoints', () => {
 
       const response = await query(url, { endpoint: 'ot<h>er' });
 
-      equal(await response.text(), 'other');
+      equal(response.body, 'other');
     });
 
     it('should return a 404 for an unknown endpoint', async () => {
@@ -283,7 +229,7 @@ describe('sparql-proxy with multiple endpoints', () => {
       const response = await query(url, {}, 'endpointName=removed');
 
       equal(response.status, 200);
-      equal(await response.text(), 'default');
+      equal(response.body, 'default');
       const [cookie] = response.headers.getSetCookie();
       match(cookie ?? '', /^endpointName=;/);
     });
@@ -439,7 +385,7 @@ describe('sparql-proxy with multiple endpoints', () => {
       const response = await query(url, { rewrite: 'true' });
 
       equal(response.status, 400);
-      match(await response.text(), /datasetBaseUrl/);
+      match(response.body, /datasetBaseUrl/);
       equal(defaultEndpoint.requests.length, 0);
     });
 
@@ -467,8 +413,7 @@ describe('sparql-proxy with multiple endpoints', () => {
       const url = await startWithEndpoints();
       const search = new URLSearchParams({ query: 'ASK { ?s ?p ?o }', endpoint: 'other' });
 
-      const response = await fetch(`${url}/query/?${search}`, { redirect: 'manual' });
-      await response.text();
+      const response = await fetchText(`${url}/query/?${search}`, { redirect: 'manual' });
 
       equal(response.status, 302);
       equal(response.headers.get('location'), `/query?${search}`);
@@ -478,10 +423,10 @@ describe('sparql-proxy with multiple endpoints', () => {
       const url = await startWithEndpoints();
       const search = new URLSearchParams({ query: 'ASK { ?s ?p ?o }', endpoint: 'other' });
 
-      const response = await fetch(`${url}/query/?${search}`);
+      const response = await fetchText(`${url}/query/?${search}`);
 
       equal(response.status, 200);
-      equal(await response.text(), 'other');
+      equal(response.body, 'other');
       equal(otherEndpoint.requests[0]?.query, 'ASK { ?s ?p ?o }');
     });
 
@@ -489,14 +434,17 @@ describe('sparql-proxy with multiple endpoints', () => {
       const url = await startWithEndpoints();
       const body = new URLSearchParams({ query: 'ASK { ?s ?p ?o }' });
 
-      const redirect = await fetch(`${url}/query/`, { method: 'POST', body, redirect: 'manual' });
-      await redirect.text();
+      const redirect = await fetchText(`${url}/query/`, {
+        method: 'POST',
+        body,
+        redirect: 'manual',
+      });
       equal(redirect.status, 307);
       equal(redirect.headers.get('location'), '/query');
 
-      const response = await fetch(`${url}/query/`, { method: 'POST', body });
+      const response = await fetchText(`${url}/query/`, { method: 'POST', body });
       equal(response.status, 200);
-      equal(await response.text(), 'default');
+      equal(response.body, 'default');
       equal(defaultEndpoint.requests[0]?.query, 'ASK { ?s ?p ?o }');
     });
   });
@@ -506,27 +454,19 @@ describe('sparql-proxy with multiple endpoints', () => {
       // An endpoint that sends a multi-byte character in two separate writes
       const body = Buffer.from('<http://example.org/thing> <http://example.org/name> "Zürich" .\n');
       const cut = body.indexOf(Buffer.from('ü')) + 1;
-      const server = createServer((_req, res) => {
-        res.writeHead(200, { 'content-type': 'application/n-triples' });
-        res.write(body.subarray(0, cut));
-        setTimeout(() => res.end(body.subarray(cut)), 20);
+      await using endpoint = await startFakeSparqlEndpoint(() => ({
+        contentType: 'application/n-triples',
+        body: [body.subarray(0, cut), body.subarray(cut)],
+      }));
+      const url = await startTrifid({
+        endpointUrl: endpoint.url,
+        datasetBaseUrl: 'http://example.org/',
+        rewrite: true,
       });
-      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-      const { port } = server.address() as AddressInfo;
 
-      try {
-        const url = await startTrifid({
-          endpointUrl: `http://127.0.0.1:${port}/sparql`,
-          datasetBaseUrl: 'http://example.org/',
-          rewrite: true,
-        });
+      const response = await query(url, { query: 'CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }' });
 
-        const response = await query(url, { query: 'CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }' });
-
-        equal(await response.text(), `<${url}/thing> <${url}/name> "Zürich" .\n`);
-      } finally {
-        server.close();
-      }
+      equal(response.body, `<${url}/thing> <${url}/name> "Zürich" .\n`);
     });
   });
 });

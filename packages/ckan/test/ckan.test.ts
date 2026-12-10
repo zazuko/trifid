@@ -6,9 +6,9 @@ import { Parser as XMLParser } from 'xml2js';
 import xpath from 'xml2js-xpath';
 
 import { convertLegacyFrequency } from '../src/xml.ts';
-import { createTrifidInstance, getListenerURL } from './support/utils.ts';
+import { startInstance } from './support/utils.ts';
 
-import type { FastifyInstance } from 'fastify';
+import type { TestInstance, TestResponse } from 'trifid-core/test';
 
 /**
  * Remove prefixes from the body.
@@ -38,15 +38,14 @@ const assertContainsSubset = (superset: any, subset: any) => {
 };
 
 describe('@zazuko/trifid-plugin-ckan', () => {
-  let trifidListener: FastifyInstance;
+  let instance: TestInstance;
 
   beforeEach(async () => {
-    const trifidInstance = await createTrifidInstance({ logLevel: 'warn' });
-    trifidListener = await trifidInstance.start();
+    instance = await startInstance();
   });
 
   afterEach(async () => {
-    await trifidListener.close();
+    await instance.close();
   });
 
   describe('basic tests', () => {
@@ -55,36 +54,28 @@ describe('@zazuko/trifid-plugin-ckan', () => {
     });
 
     it('should answer with a 400 status code if the organization parameter is missing', async () => {
-      const ckanUrl = `${getListenerURL(trifidListener)}/ckan`;
-      const res = await fetch(ckanUrl);
-      await res.text();
+      const res = await instance.fetch('/ckan');
       strictEqual(res.status, 400);
     });
 
     it('should get an empty result for an unknown organization', async () => {
-      const ckanUrl = `${getListenerURL(trifidListener)}/ckan?organization=http://example.com/unkown-org`;
-
-      const res = await fetch(ckanUrl);
-      const body = await res.text();
+      const res = await instance.fetch('/ckan?organization=http://example.com/unkown-org');
       const expectedResult = await readFile(
         new URL('./support/empty-result.xml', import.meta.url),
         'utf8',
       );
 
       strictEqual(res.status, 200);
-      strictEqual(removePrefixesFromBody(body), expectedResult);
+      strictEqual(removePrefixesFromBody(res.body), expectedResult);
     });
 
     describe('example organization', () => {
-      let res: Response;
-      let xmlText: string;
+      let res: TestResponse;
       let xmlBody: any;
 
       beforeEach(async () => {
-        const ckanUrl = `${getListenerURL(trifidListener)}/ckan?organization=http://example.com/my-org`;
-        res = await fetch(ckanUrl);
-        xmlText = await res.text();
-        xmlBody = await parser.parseStringPromise(xmlText);
+        res = await instance.fetch('/ckan?organization=http://example.com/my-org');
+        xmlBody = await parser.parseStringPromise(res.body);
       });
 
       it('should get a basic result for a known organization', async () => {
@@ -94,7 +85,7 @@ describe('@zazuko/trifid-plugin-ckan', () => {
         );
 
         strictEqual(res.status, 200);
-        strictEqual(removePrefixesFromBody(xmlText), expectedResult);
+        strictEqual(removePrefixesFromBody(res.body), expectedResult);
       });
 
       it('should take publisher at face value', async () => {
@@ -209,9 +200,10 @@ describe('@zazuko/trifid-plugin-ckan', () => {
     let xmlBody: any;
 
     beforeEach(async () => {
-      const ckanUrl = `${getListenerURL(trifidListener)}/ckan?organization=https://register.ld.admin.ch/opendataswiss/org/bundesamt-fur-landwirtschaft-blw`;
-      const res = await fetch(ckanUrl);
-      xmlBody = await parser.parseStringPromise(await res.text());
+      const res = await instance.fetch(
+        '/ckan?organization=https://register.ld.admin.ch/opendataswiss/org/bundesamt-fur-landwirtschaft-blw',
+      );
+      xmlBody = await parser.parseStringPromise(res.body);
     });
 
     it('should get a correct contactPoint', async () => {
@@ -314,27 +306,15 @@ describe('@zazuko/trifid-plugin-ckan', () => {
 });
 
 describe('@zazuko/trifid-plugin-ckan served under a subpath', () => {
-  let trifidListener: FastifyInstance;
-
-  beforeEach(async () => {
-    const trifidInstance = await createTrifidInstance({ logLevel: 'warn', subpath: '/SUBPATH' });
-    trifidListener = await trifidInstance.start();
-  });
-
-  afterEach(async () => {
-    await trifidListener.close();
-  });
-
   it('should query the root-relative endpoint under the subpath', async () => {
-    const ckanUrl = `${getListenerURL(trifidListener)}/SUBPATH/ckan?organization=http://example.com/my-org`;
-    const res = await fetch(ckanUrl);
-    const body = await res.text();
+    await using instance = await startInstance('/SUBPATH');
+    const res = await instance.fetch('/SUBPATH/ckan?organization=http://example.com/my-org');
     const expectedResult = await readFile(
       new URL('./support/basic-result.xml', import.meta.url),
       'utf8',
     );
 
     strictEqual(res.status, 200);
-    strictEqual(removePrefixesFromBody(body), expectedResult);
+    strictEqual(removePrefixesFromBody(res.body), expectedResult);
   });
 });

@@ -1,102 +1,68 @@
-import { createServer } from 'node:http';
-import { rejects, strictEqual } from 'node:assert';
+import { strictEqual } from 'node:assert';
 import { describe, it, before, after, beforeEach, afterEach } from 'node:test';
 
-import trifidCore, { getListenerURL } from 'trifid-core';
+import {
+  assertRejection,
+  createPluginArgument,
+  startFakeSparqlEndpoint,
+  startTestInstance,
+} from 'trifid-core/test';
+import type { FakeSparqlEndpoint, TestInstance } from 'trifid-core/test';
 
 import trifidPluginFactory from '../index.ts';
-
-import type { AddressInfo } from 'node:net';
-import type { Server } from 'node:http';
-import type { FastifyInstance } from 'fastify';
 
 describe('@zazuko/trifid-plugin-iiif', () => {
   describe('Trifid plugin', () => {
     it('should throw an error if no endpoint parameter is provided', async () => {
-      await rejects(
-        // @ts-expect-error -- deliberately called without the required plugin argument
-        trifidPluginFactory({}),
-        { message: 'missing endpointUrl parameter' },
+      await assertRejection(
+        trifidPluginFactory(createPluginArgument()),
+        'missing endpointUrl parameter',
       );
     });
   });
 
   describe('Trifid instance', () => {
-    let trifidListener: FastifyInstance;
+    let instance: TestInstance;
 
-    // A local SPARQL endpoint: it answers `false` to every ASK query, or fails
-    let endpointFails = false;
-    let endpoint: Server;
-    let endpointUrl: string;
+    // A local SPARQL endpoint: it answers `false` to every ASK query
+    let endpoint: FakeSparqlEndpoint;
+    const answerFalse = () => ({
+      contentType: 'application/sparql-results+json',
+      body: JSON.stringify({ head: {}, boolean: false }),
+    });
 
     before(async () => {
-      endpoint = createServer((req, res) => {
-        req.resume();
-        req.on('end', () => {
-          if (endpointFails) {
-            res.writeHead(500, { 'content-type': 'text/plain' });
-            res.end('Endpoint error');
-            return;
-          }
-          res.writeHead(200, { 'content-type': 'application/sparql-results+json' });
-          res.end(JSON.stringify({ head: {}, boolean: false }));
-        });
-      });
-      await new Promise<void>((resolve) => endpoint.listen(0, '127.0.0.1', resolve));
-      endpointUrl = `http://127.0.0.1:${(endpoint.address() as AddressInfo).port}/query`;
+      endpoint = await startFakeSparqlEndpoint(answerFalse);
     });
 
     after(async () => {
-      await new Promise((resolve) => endpoint.close(resolve));
+      await endpoint.close();
     });
 
     beforeEach(async () => {
-      endpointFails = false;
-      const trifidServer = await trifidCore(
-        {
-          server: {
-            listener: {
-              port: 0,
-            },
-            logLevel: 'warn',
-          },
-        },
-        {
-          iiif: {
-            module: trifidPluginFactory,
-            config: {
-              endpointUrl,
-            },
-          },
-        },
-      );
-      trifidListener = await trifidServer.start();
+      endpoint.respond(answerFalse);
+      instance = await startTestInstance({
+        iiif: { module: trifidPluginFactory, config: { endpointUrl: endpoint.url } },
+      });
     });
 
     afterEach(async () => {
-      await trifidListener.close();
+      await instance.close();
     });
 
     it('should 404', async () => {
-      const res = await fetch(`${getListenerURL(trifidListener)}/iiif/`);
-      await res.text(); // Just make sure that the stream is consumed
+      const res = await instance.fetch('/iiif/');
       strictEqual(res.status, 404);
     });
 
     it('should 404 for a resource that is not a manifest', async () => {
-      const res = await fetch(
-        `${getListenerURL(trifidListener)}/iiif/?uri=http://example.org/data`,
-      );
-      await res.text(); // Just make sure that the stream is consumed
+      const res = await instance.fetch('/iiif/?uri=http://example.org/data');
       strictEqual(res.status, 404);
     });
 
     it('should answer with an error if the endpoint fails', async () => {
-      endpointFails = true;
-      const res = await fetch(
-        `${getListenerURL(trifidListener)}/iiif/?uri=http://example.org/data`,
-      );
-      await res.text(); // Just make sure that the stream is consumed
+      endpoint.respond(() => ({ status: 500, body: 'Endpoint error' }));
+      const res = await instance.fetch('/iiif/?uri=http://example.org/data');
       strictEqual(res.status, 500);
     });
   });

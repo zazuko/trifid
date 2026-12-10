@@ -1,198 +1,147 @@
 import { strictEqual } from 'node:assert';
-import { describe, it, beforeEach, afterEach } from 'node:test';
-import { getListenerURL } from 'trifid-core';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { describe, it } from 'node:test';
 
-import { createTrifidInstance } from '../examples/instance.ts';
+import { startTestInstance } from 'trifid-core/test';
 
-import type { FastifyInstance } from 'fastify';
+import entityRendererTrifidPlugin from '../index.ts';
 
-const trifidConfigUrl = './examples/config/trifid.yaml';
+import type { ConfigRecord } from 'trifid-core';
+
+const trifidConfigPath = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '..',
+  'examples',
+  'config',
+  'trifid.yaml',
+);
+
+/**
+ * Start the example instance with the entity renderer.
+ *
+ * @param config Additional configuration of the entity renderer.
+ * @param subpath The subpath to serve the instance under.
+ * @returns The started instance.
+ */
+const startInstance = (config: ConfigRecord = {}, subpath?: string) =>
+  startTestInstance(
+    {
+      entityRenderer: {
+        module: entityRendererTrifidPlugin,
+        config: { followRedirects: true, ...config },
+      },
+    },
+    { subpath, config: { extends: [trifidConfigPath] } },
+  );
 
 describe('@zazuko/trifid-entity-renderer', () => {
-  let trifidListener: FastifyInstance;
-
   describe('basic tests', () => {
-    beforeEach(async () => {
-      const trifidInstance = await createTrifidInstance(trifidConfigUrl, 'warn', {}, { port: 0 });
-      trifidListener = await trifidInstance.start();
-    });
-
-    afterEach(async () => {
-      await trifidListener.close();
-    });
-
     it('should be able to load a rendered entity', async () => {
-      const entityUrl = `${getListenerURL(trifidListener)}/person/amy-farrah-fowler`;
-      const res = await fetch(entityUrl);
-      const resText = await res.text();
+      await using instance = await startInstance();
+      const res = await instance.fetch('/person/amy-farrah-fowler');
       strictEqual(res.status, 200);
-      strictEqual(resText.toLocaleLowerCase().includes('amy'), true);
+      strictEqual(res.body.toLocaleLowerCase().includes('amy'), true);
     });
 
     it('should be able to load a rendered entity using HTML', async () => {
-      const entityUrl = `${getListenerURL(trifidListener)}/person/amy-farrah-fowler`;
-      const res = await fetch(entityUrl, {
-        headers: {
-          accept: 'text/html',
-        },
+      await using instance = await startInstance();
+      const res = await instance.fetch('/person/amy-farrah-fowler', {
+        headers: { accept: 'text/html' },
       });
-      const resText = await res.text();
       strictEqual(res.status, 200);
-      strictEqual(resText.toLocaleLowerCase().includes('<html'), true);
-      strictEqual(resText.toLocaleLowerCase().includes('amy'), true);
+      strictEqual(res.body.toLocaleLowerCase().includes('<html'), true);
+      strictEqual(res.body.toLocaleLowerCase().includes('amy'), true);
     });
 
     it('should not render non-existant entity', async () => {
-      const entityUrl = `${getListenerURL(trifidListener)}/person/someone-that-does-not-exist`;
-      const res = await fetch(entityUrl);
-      await res.text();
+      await using instance = await startInstance();
+      const res = await instance.fetch('/person/someone-that-does-not-exist');
       strictEqual(res.status, 404);
     });
   });
 
   describe('enableSchemaUrlRedirect', () => {
+    const html = { accept: 'text/html' };
+
+    /**
+     * Request the given path without following the redirects.
+     *
+     * @param enableSchemaUrlRedirect Value of the option.
+     * @param path The requested path.
+     * @param headers The request headers.
+     * @returns The response.
+     */
+    const request = async (
+      enableSchemaUrlRedirect: boolean,
+      path: string,
+      headers: Record<string, string> = {},
+    ) => {
+      await using instance = await startInstance({ enableSchemaUrlRedirect });
+      return await instance.fetch(path, { headers, redirect: 'manual' });
+    };
+
     describe('enabled', () => {
-      beforeEach(async () => {
-        const trifidInstance = await createTrifidInstance(
-          trifidConfigUrl,
-          'warn',
-          { enableSchemaUrlRedirect: true },
-          { port: 0 },
-        );
-        trifidListener = await trifidInstance.start();
-      });
-
-      afterEach(async () => {
-        await trifidListener.close();
-      });
-
       it('should not redirect for non-html content', async () => {
-        const entityUrl = `${getListenerURL(trifidListener)}/test/shouldRedirect`;
-        const res = await fetch(entityUrl, { redirect: 'manual' });
-        await res.text();
+        const res = await request(true, '/test/shouldRedirect');
         strictEqual(res.status, 200);
       });
 
       it('should redirect for html content', async () => {
-        const entityUrl = `${getListenerURL(trifidListener)}/test/shouldRedirect`;
-        const res = await fetch(entityUrl, {
-          headers: {
-            accept: 'text/html',
-          },
-          redirect: 'manual',
-        });
-        await res.text();
+        const res = await request(true, '/test/shouldRedirect', html);
         strictEqual(res.status, 302);
-        const location = res.headers.get('location');
-        strictEqual(location, 'http://example.com/');
+        strictEqual(res.headers.get('location'), 'http://example.com/');
       });
 
       it('should not redirect when disableSchemaUrlRedirect=true', async () => {
-        const entityUrl = `${getListenerURL(trifidListener)}/test/shouldRedirect?disableSchemaUrlRedirect=true`;
-        const res = await fetch(entityUrl, {
-          headers: {
-            accept: 'text/html',
-          },
-          redirect: 'manual',
-        });
-        await res.text();
+        const res = await request(true, '/test/shouldRedirect?disableSchemaUrlRedirect=true', html);
         strictEqual(res.status, 200);
       });
 
       it('should not redirect when x-disable-schema-url-redirect=true', async () => {
-        const entityUrl = `${getListenerURL(trifidListener)}/test/shouldRedirect`;
-        const res = await fetch(entityUrl, {
-          headers: {
-            accept: 'text/html',
-            'x-disable-schema-url-redirect': 'true',
-          },
-          redirect: 'manual',
+        const res = await request(true, '/test/shouldRedirect', {
+          ...html,
+          'x-disable-schema-url-redirect': 'true',
         });
-        await res.text();
         strictEqual(res.status, 200);
       });
 
       it('should not redirect when the value is not an xsd:anyURI', async () => {
-        const entityUrl = `${getListenerURL(trifidListener)}/test/shouldNotRedirect`;
-        const res = await fetch(entityUrl, {
-          headers: {
-            accept: 'text/html',
-          },
-          redirect: 'manual',
-        });
-        await res.text();
+        const res = await request(true, '/test/shouldNotRedirect', html);
         strictEqual(res.status, 200);
       });
     });
 
     describe('disabled', () => {
-      beforeEach(async () => {
-        const trifidInstance = await createTrifidInstance(
-          trifidConfigUrl,
-          'warn',
-          { enableSchemaUrlRedirect: false },
-          { port: 0 },
-        );
-        trifidListener = await trifidInstance.start();
-      });
-
-      afterEach(async () => {
-        await trifidListener.close();
-      });
-
       it('should not redirect for non-html content', async () => {
-        const entityUrl = `${getListenerURL(trifidListener)}/test/shouldRedirect`;
-        const res = await fetch(entityUrl, { redirect: 'manual' });
-        await res.text();
+        const res = await request(false, '/test/shouldRedirect');
         strictEqual(res.status, 200);
       });
 
       it('should not redirect for html content', async () => {
-        const entityUrl = `${getListenerURL(trifidListener)}/test/shouldRedirect`;
-        const res = await fetch(entityUrl, {
-          headers: {
-            accept: 'text/html',
-          },
-          redirect: 'manual',
-        });
-        await res.text();
+        const res = await request(false, '/test/shouldRedirect', html);
         strictEqual(res.status, 200);
       });
 
       it('should not redirect when disableSchemaUrlRedirect=true', async () => {
-        const entityUrl = `${getListenerURL(trifidListener)}/test/shouldRedirect?disableSchemaUrlRedirect=true`;
-        const res = await fetch(entityUrl, {
-          headers: {
-            accept: 'text/html',
-          },
-          redirect: 'manual',
-        });
-        await res.text();
+        const res = await request(
+          false,
+          '/test/shouldRedirect?disableSchemaUrlRedirect=true',
+          html,
+        );
         strictEqual(res.status, 200);
       });
 
       it('should not redirect when x-disable-schema-url-redirect=true', async () => {
-        const entityUrl = `${getListenerURL(trifidListener)}/test/shouldRedirect`;
-        const res = await fetch(entityUrl, {
-          headers: {
-            accept: 'text/html',
-            'x-disable-schema-url-redirect': 'true',
-          },
-          redirect: 'manual',
+        const res = await request(false, '/test/shouldRedirect', {
+          ...html,
+          'x-disable-schema-url-redirect': 'true',
         });
-        await res.text();
         strictEqual(res.status, 200);
       });
 
       it('should not redirect when the value is not an xsd:anyURI', async () => {
-        const entityUrl = `${getListenerURL(trifidListener)}/test/shouldNotRedirect`;
-        const res = await fetch(entityUrl, {
-          headers: {
-            accept: 'text/html',
-          },
-          redirect: 'manual',
-        });
-        await res.text();
+        const res = await request(false, '/test/shouldNotRedirect', html);
         strictEqual(res.status, 200);
       });
     });
@@ -200,65 +149,40 @@ describe('@zazuko/trifid-entity-renderer', () => {
 });
 
 describe('@zazuko/trifid-entity-renderer served under a subpath', () => {
-  let trifidListener: FastifyInstance;
-
-  beforeEach(async () => {
-    const trifidInstance = await createTrifidInstance(
-      trifidConfigUrl,
-      'warn',
-      {},
-      {
-        subpath: '/SUBPATH',
-        port: 0,
-      },
-    );
-    trifidListener = await trifidInstance.start();
-  });
-
-  afterEach(async () => {
-    await trifidListener.close();
-  });
+  const startUnderSubpath = () => startInstance({}, '/SUBPATH');
 
   it('should render an entity under the subpath', async () => {
-    const entityUrl = `${getListenerURL(trifidListener)}/SUBPATH/person/amy-farrah-fowler`;
-    const res = await fetch(entityUrl);
-    const resText = await res.text();
+    await using instance = await startUnderSubpath();
+    const res = await instance.fetch('/SUBPATH/person/amy-farrah-fowler');
     strictEqual(res.status, 200);
-    strictEqual(resText.toLocaleLowerCase().includes('amy'), true);
+    strictEqual(res.body.toLocaleLowerCase().includes('amy'), true);
   });
 
   it('should not render the entity at the root anymore', async () => {
-    const entityUrl = `${getListenerURL(trifidListener)}/person/amy-farrah-fowler`;
-    const res = await fetch(entityUrl);
-    await res.text();
+    await using instance = await startUnderSubpath();
+    const res = await instance.fetch('/person/amy-farrah-fowler');
     strictEqual(res.status, 404);
   });
 
   it('should rewrite the IRIs of the response with the subpath', async () => {
-    const origin = getListenerURL(trifidListener);
-    const res = await fetch(`${origin}/SUBPATH/person/amy-farrah-fowler`, {
-      headers: {
-        accept: 'text/turtle',
-      },
+    await using instance = await startUnderSubpath();
+    const res = await instance.fetch('/SUBPATH/person/amy-farrah-fowler', {
+      headers: { accept: 'text/turtle' },
     });
-    const resText = await res.text();
     strictEqual(res.status, 200);
 
     // The dataset IRIs are served back under the subpath…
-    strictEqual(resText.includes(`${origin}/SUBPATH/person/amy-farrah-fowler`), true);
+    strictEqual(res.body.includes(`${instance.url}/SUBPATH/person/amy-farrah-fowler`), true);
     // …and never at the root
-    strictEqual(resText.includes(`${origin}/person/amy-farrah-fowler`), false);
+    strictEqual(res.body.includes(`${instance.url}/person/amy-farrah-fowler`), false);
   });
 
   it('should render the HTML page with subpath-prefixed assets', async () => {
-    const entityUrl = `${getListenerURL(trifidListener)}/SUBPATH/person/amy-farrah-fowler`;
-    const res = await fetch(entityUrl, {
-      headers: {
-        accept: 'text/html',
-      },
+    await using instance = await startUnderSubpath();
+    const res = await instance.fetch('/SUBPATH/person/amy-farrah-fowler', {
+      headers: { accept: 'text/html' },
     });
-    const resText = await res.text();
     strictEqual(res.status, 200);
-    strictEqual(resText.includes('href="/SUBPATH/static/core/style.css"'), true);
+    strictEqual(res.body.includes('href="/SUBPATH/static/core/style.css"'), true);
   });
 });
