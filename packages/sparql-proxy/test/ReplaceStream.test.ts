@@ -1,8 +1,24 @@
-import { PassThrough } from 'node:stream';
+import { PassThrough, Readable } from 'node:stream';
 import { describe, it } from 'node:test';
 import { equal } from 'node:assert';
 
 import ReplaceStream from '../lib/ReplaceStream.ts';
+
+/**
+ * Send chunks through a replace stream, and collect the output.
+ *
+ * @param chunks The input chunks.
+ * @param search The string to find.
+ * @param replace The string to replace it with.
+ * @returns The output, decoded as UTF-8.
+ */
+const run = async (chunks: Array<string | Buffer>, search: string, replace: string) => {
+  const output: Buffer[] = [];
+  for await (const chunk of Readable.from(chunks).pipe(new ReplaceStream(search, replace))) {
+    output.push(Buffer.from(chunk));
+  }
+  return Buffer.concat(output).toString('utf8');
+};
 
 describe('ReplaceStream', () => {
   it('should replace a single occurrence of a string', async () => {
@@ -78,14 +94,19 @@ describe('ReplaceStream', () => {
     const input = new PassThrough();
     const output = new PassThrough();
 
+    const receivedData: string[] = [];
+
     input.pipe(replaceStream).pipe(output);
     output.setEncoding('utf8');
     output.on('data', (data) => {
-      equal(data, 'no match here');
+      receivedData.push(data);
     });
 
     await new Promise<void>((resolve) => {
-      output.on('end', resolve);
+      output.on('end', () => {
+        equal(receivedData.join(''), 'no match here');
+        resolve();
+      });
       input.write('no match here');
       input.end();
     });
@@ -131,5 +152,44 @@ describe('ReplaceStream', () => {
       input.write(largeInput);
       input.end();
     });
+  });
+
+  it('should keep a multi-byte character that is split across chunks', async () => {
+    const input = Buffer.from('http://a.example/x "Zürich" http://a.example/y');
+    const cut = input.indexOf(Buffer.from('ü')) + 1;
+
+    const result = await run(
+      [input.subarray(0, cut), input.subarray(cut)],
+      'http://a.example/',
+      'https://b.example/',
+    );
+
+    equal(result, 'https://b.example/x "Zürich" https://b.example/y');
+  });
+
+  it('should only replace the exact string, even with regular expression characters', async () => {
+    equal(await run(['a.b ', 'aXb'], 'a.b', 'Z'), 'Z aXb');
+    equal(await run(['(x+)? ', 'xx'], '(x+)?', 'y'), 'y xx');
+  });
+
+  it('should replace a string that is split at the end of the input', async () => {
+    equal(await run(['abc http://a.exam', 'ple/'], 'http://a.example/', 'B/'), 'abc B/');
+  });
+
+  it('should stream the data before the end of the input', { timeout: 2000 }, async () => {
+    const search = 'http://a.example/';
+    const text = 'a long text without the searched string';
+    const input = new PassThrough();
+    const replaceStream = new ReplaceStream(search, 'B/');
+    input.pipe(replaceStream);
+
+    const firstChunk = new Promise<string>((resolve) => {
+      replaceStream.once('data', (chunk) => resolve(chunk.toString()));
+    });
+    input.write(text);
+
+    // Everything except the last characters, which could start a match, is sent right away
+    equal(await firstChunk, text.slice(0, text.length - (search.length - 1)));
+    input.end();
   });
 });

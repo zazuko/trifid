@@ -500,4 +500,33 @@ describe('sparql-proxy with multiple endpoints', () => {
       equal(defaultEndpoint.requests[0]?.query, 'ASK { ?s ?p ?o }');
     });
   });
+
+  describe('rewriting the results', () => {
+    it('should keep the characters that the endpoint splits across chunks', async () => {
+      // An endpoint that sends a multi-byte character in two separate writes
+      const body = Buffer.from('<http://example.org/thing> <http://example.org/name> "Zürich" .\n');
+      const cut = body.indexOf(Buffer.from('ü')) + 1;
+      const server = createServer((_req, res) => {
+        res.writeHead(200, { 'content-type': 'application/n-triples' });
+        res.write(body.subarray(0, cut));
+        setTimeout(() => res.end(body.subarray(cut)), 20);
+      });
+      await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+      const { port } = server.address() as AddressInfo;
+
+      try {
+        const url = await startTrifid({
+          endpointUrl: `http://127.0.0.1:${port}/sparql`,
+          datasetBaseUrl: 'http://example.org/',
+          rewrite: true,
+        });
+
+        const response = await query(url, { query: 'CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }' });
+
+        equal(await response.text(), `<${url}/thing> <${url}/name> "Zürich" .\n`);
+      } finally {
+        server.close();
+      }
+    });
+  });
 });
