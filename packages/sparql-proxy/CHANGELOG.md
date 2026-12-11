@@ -1,5 +1,33 @@
 # @zazuko/trifid-plugin-sparql-proxy
 
+## 3.3.0
+
+### Minor Changes
+
+- 3a4ebf3: Remove the experimental `TRIFID_ENGINE_MODE` environment variable.
+  
+  With `TRIFID_ENGINE_MODE=qlever`, the proxy replaced the `Accept` header of every query that did not ask for JSON results with `text/turtle`, for QLever versions that failed on other formats.
+  The proxy no longer replaces the `Accept` header of the client: it sends it to the endpoint, or `application/sparql-results+json` when the client sends none, unless a `format` query parameter selects another one.
+  The entity renderer no longer needs it, as it asks for `application/n-triples, text/turtle;q=0.9`, and current QLever versions answer an unsupported format with Turtle instead of failing.
+
+### Patch Changes
+
+- d7d6f43: Abort the SPARQL queries of a request when the client goes away, so that the endpoint does not keep running them.
+  
+  - The SPARQL proxy aborts the proxied query, without logging an error.
+  - The entity renderer aborts its queries (the existence check, the redirect, the description, the queries of a collection page, the named graphs and the labels).
+  - When a label query fails or times out, the label loader now also aborts the queries already running, instead of only dropping the ones that had not started yet. The page is still rendered with the labels fetched so far.
+- 74187e4: The redirects that add or remove the trailing slash of the page always lead to a path on the instance.
+  A forged `Host` or `X-Forwarded-Host` header could make the `Location` start with `//`, which browsers follow to another site.
+- 4bf243f: Only pass on the `Content-Type` of the endpoint for SPARQL results, RDF and plain text, and send the responses with an `X-Content-Type-Options: nosniff` header.
+  Any other type, such as the `text/html` of an error page, is now sent as `text/plain`, with its `charset`, so that a browser never runs a page of the endpoint, which may contain a part of the query, from the origin of the instance.
+  A response without a `Content-Type` is sent as `text/plain` too.
+- c1990fb: A query parameter given more than once uses its first value.
+  A repeated `endpoint` parameter (`?endpoint=a&endpoint=b`) failed with a `500 Internal Server Error`, and a repeated `query` parameter was sent to the endpoint as the values joined with a comma.
+  A `format` parameter that is not one of the configured `formats`, such as `?format=constructor`, is ignored, and the `Accept` header of the client is used.
+- Updated dependencies:
+  - trifid-core@6.4.0
+
 ## 3.2.0
 
 ### Minor Changes

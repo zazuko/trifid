@@ -1,5 +1,91 @@
 # @zazuko/trifid-renderer-entity
 
+## 2.3.0
+
+### Minor Changes
+
+- bd45b31: Add the `collectionPaging` option, to show the members of large collections one page at a time in the HTML page.
+  
+  The entity renderer used to fetch and render all the members of a resource, which made the pages of large collections (such as cube observation sets) very slow, or impossible to render.
+  
+  ```yaml
+  collectionPaging:
+    type: https://cube.link/ObservationSet
+    membershipPredicate: https://cube.link/observation
+    pageSize: 100
+    order: asc # or desc
+    showCount: true # show the position of the page, such as 26–50 / 250
+    downloadFormat: nt # or ttl, jsonld, xml, trig
+  ```
+  
+  The HTML page of a resource with the configured type shows one page of its members, ordered by IRI (ascending or descending), the other properties of the collection, and, when there are several pages, a navigation bar with the position of the page and icon buttons that link to the other pages, to the other order, and to the whole description.
+  The other formats still return the whole description.
+- 8bdb0cd: Answer the failures of the SPARQL endpoint with a `502 Bad Gateway`, instead of a `404 Not Found` that a cache could keep for a resource that exists.
+  This covers the existence check, the redirect and the description queries, the queries of a collection page, and a description that cannot be read.
+  Other errors, such as a template that cannot be rendered, are given to the errors handler of Trifid, which answers with a `500 Internal Server Error`.
+- ed5a3d3: Add the `persistRenderingOptions` option (`false` by default): the rendering options given in the query string, such as `technicalCues=false` or `compactMode=false`, are remembered in a cookie, and apply to the next resources the user browses.
+  A value in the query string wins over the remembered one, which wins over the configured one.
+  The `resetRenderingOptions` query parameter forgets the remembered options.
+- 75f2a65: The language selected by the user among the supported languages (`globals.languages`), with the `lang` query parameter, the `i18n` cookie or the `Accept-Language` header of the browser, now wins over the configured `highlightLanguage` for the labels.
+  The configured `highlightLanguage` replaces the default language of the instance.
+  The `highlightLanguage` query parameter still wins over both.
+- e85c76a: Add the `labelLoader.operation` option, to send the label queries with `POST` (`postUrlencoded` or `postDirect`), so that the IRIs of large chunks are not put in the URL.
+  By default, the label queries are sent as the endpoint is configured to (`get` unless configured otherwise).
+- c3d688f: Read the named graphs of a resource with a query of their own, and ask the endpoint for N-Triples.
+  
+  The table of the named graphs (`showNamedGraphs`) used to be built from the graph names of the `DESCRIBE` answer, requested as N-Quads.
+  Some endpoints, such as QLever, could not answer with N-Quads, and others, such as Oxigraph, answer with all the triples in the default graph, so the table showed them all in the default graph.
+  
+  - The `DESCRIBE` query now asks for `application/n-triples, text/turtle;q=0.9` by default (`resourceGraphQueryAcceptHeader` and `containerGraphQueryAcceptHeader`), and the answer is still parsed according to its `Content-Type`.
+    The TriG and JSON-LD outputs therefore no longer contain graph names.
+    To keep them, set `resourceGraphQueryAcceptHeader: application/n-quads`, if the endpoint supports it.
+  - The table comes from the new `namedGraphsQuery` option, a `SELECT` query that counts the triples of the resource in each named graph by default. It only runs when the table is shown, and the page is shown without the table if it fails.
+  - The table only lists named graphs: it no longer has a "Default graph" row, and is not shown when the resource is in no named graph.
+- f6ff92d: Stream the N-Triples output (`?format=nt` or `Accept: application/n-triples`).
+  
+  The triples are now sent while the endpoint returns them, instead of once the whole description has been loaded in memory and serialized, so that large resources, such as collections with many members, can be downloaded.
+  When the client goes away, the query to the endpoint is stopped.
+  
+  The N-Triples output no longer contains graph names when the endpoint answers with N-Quads (as the previous default `resourceGraphQueryAcceptHeader` asked for): they were written in the output, which made it invalid N-Triples.
+
+### Patch Changes
+
+- d7d6f43: Abort the SPARQL queries of a request when the client goes away, so that the endpoint does not keep running them.
+  
+  - The SPARQL proxy aborts the proxied query, without logging an error.
+  - The entity renderer aborts its queries (the existence check, the redirect, the description, the queries of a collection page, the named graphs and the labels).
+  - When a label query fails or times out, the label loader now also aborts the queries already running, instead of only dropping the ones that had not started yet. The page is still rendered with the labels fetched so far.
+- e2fdcf8: With `collectionPaging`, a description of the collection that the endpoint sends but that cannot be read is answered with a `502 Bad Gateway`, as the other failures of the endpoint, instead of a `500 Internal Server Error`.
+- dc86af9: Fix a crash of the whole process when a resource is asked for in Turtle, RDF/XML or TriG and the client goes away while the description is read, or the endpoint sends a description that cannot be read.
+  The description is now read before it is serialized: a description that cannot be read is answered with a `502 Bad Gateway`, as for the HTML page, and a client that goes away is not an error anymore.
+  In N-Triples, a description that fails before its first triple is also answered with a `502 Bad Gateway` instead of a `500 Internal Server Error`; the triples are still streamed.
+- 03f25c9: Upgrade `@zazuko/rdf-entity-webcomponent` to 0.8.1: a label that is not in the language of the user is now in the first of the `preferredLanguages` that has one, before any other language.
+- 2066d18: A query parameter given more than once, such as `?lang=en&lang=fr` or `?endpoint=a&endpoint=b`, no longer fails with a `500 Internal Server Error`: its first value is used.
+  An invalid `maxLevel` query parameter (not a number from 1 to 999) is ignored, instead of removing the depth limit.
+  A `format` query parameter that is not one of the listed values, such as `?format=constructor`, is ignored, and the `Accept` header is used.
+- ac764c2: Without a `datasetBaseUrl`, `rewrite: auto` disables the rewriting, as documented.
+  The rewriting was enabled with nothing to replace: the values of the SELECT queries, such as the location of a redirect, got the URL of the instance inserted between each of their characters.
+  `rewrite: true` without a `datasetBaseUrl` now fails at startup with a clear message, as in the rest of Trifid, instead of corrupting the responses.
+- 8b3e69a: Do not link the IRIs with an unsafe scheme.
+  
+  Any scheme is valid in an IRI: a triple whose object is `<javascript:alert(document.domain)>`, or a named graph with such an IRI, gave a link that ran the script on the origin of Trifid when it was clicked.
+  
+  - The debug table (`?debug=true`) and the table of the named graphs only link the IRIs with an `http:`, `https:` or `mailto:` scheme, and show the others as text.
+  - The named graphs given to the template have a new `namedGraphLink` property, set only when the IRI can be a link. Custom templates should use it instead of `namedGraph` in the `href` of their links.
+  - `@zazuko/rdf-entity-webcomponent` is upgraded to 0.8.2, which does the same for the links it renders.
+- 0ad21d1: Do not put unsafe IRIs in SPARQL queries.
+  
+  The IRI of the requested resource is built from the request, and its host can come from the `Host` or `X-Forwarded-Host` header.
+  A forged header could change the queries sent to the endpoint: the default container queries put the IRI inside a string and a regular expression.
+  
+  - A request whose IRI contains a character that cannot appear in a SPARQL IRI or string (`<`, `>`, `"`, `{`, `}`, `|`, `^`, `` ` ``, `\`, a space or a control character) now gets a `404 Not Found`, without any query.
+  - The default `containerExistsQuery` and `containerGraphQuery` now use `STRSTARTS` instead of `REGEX`, so the IRI is no longer read as a regular expression.
+  - The label loader leaves out such IRIs too.
+  
+  Custom queries should put the `{{iri}}` placeholder inside `<…>` or `"…"`, and not in a regular expression.
+- Updated dependencies:
+  - trifid-core@6.4.0
+
 ## 2.2.0
 
 ### Minor Changes

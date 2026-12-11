@@ -1,5 +1,38 @@
 # trifid-plugin-graph-explorer
 
+## 3.4.0
+
+### Minor Changes
+
+- d18371a: Add options to change what the Graph Explorer workspace displays: `hidePanels`, `hideToolbar`, `hideScrollBars`, `hideHalo`, `hideNavigator`, `collapseNavigator`, `hideTutorial`, `leftPanelInitiallyOpen` and `rightPanelInitiallyOpen`.
+  They are booleans, given to the workspace as they are; an option that is not set keeps the default of Graph Explorer, and any value that is not a boolean is rejected at startup.
+
+### Patch Changes
+
+- 12f1161: Fix the paths of the static files when Trifid is installed in a directory whose path has spaces or non-ASCII characters, or on Windows: `file://` URLs are now converted with `fileURLToPath`, instead of removing their `file://` prefix, which kept the percent-encoded characters (`My%20Projects`) and gave `/C:/…` paths on Windows.
+  
+  Absolute paths are also recognized on Windows (`C:\plugins\plugin.js`), in the `module` of a plugin and in the `cwd:` and `file:` configuration prefixes. An absolute path given to these prefixes is now kept as it is when it ends with a `/` or contains `..`, instead of being appended to the base directory.
+- 5221dd6: Ignore `globals.languages`, which is merged into the configuration of the plugin: it is not a list of languages for Graph Explorer, which got `{ default, supported }` instead of its default list of languages.
+  Without `language`, the language selected by default to display the labels is now the language that Trifid selected for the request, when it is in `languages`, instead of always `en`.
+- c1c5391: Keep the query string when redirecting to the URL with a trailing slash: `/graph-explorer?resources=…` now redirects to `/graph-explorer/?resources=…`, instead of `/graph-explorer/`, which lost the resources to show.
+- 9ac9534: Do not build the endpoint URL from the `Host` header, and serialize the values of the inline scripts safely.
+  
+  The pages resolved a relative endpoint (such as the default `/query`) on the server, against the request URL, whose host comes from the `Host` or `X-Forwarded-Host` header.
+  The URL was then put in an inline script, inside `JSON.parse('…')`: a forged header could run a script in the page, for example through a shared cache, or point the page at another endpoint, which then received the SPEX credentials.
+  
+  - The relative endpoint is now resolved by the browser, against the URL of the page.
+  - The values of the inline scripts are serialized with `serializeForScript`, so a `'` or a `</script>` in the configuration (such as in a prefix or the default query) no longer breaks the page.
+  
+  Custom templates (`template` option) must be updated, as the endpoint can now be a path, to resolve in the browser:
+  
+  - SPEX: resolve `options.sparqlEndpoint` with `new URL(options.sparqlEndpoint, window.location.href)`.
+  - YASGUI: `endpointUrl` can now be a path; the new `endpoint` and `catalog` variables hold the endpoint and the catalog as JavaScript values.
+  - Graph Explorer: resolve `graphExplorerConfig.endpointUrl` with `new URL(graphExplorerConfig.endpointUrl, window.location.href)`.
+- 74187e4: The redirects that add or remove the trailing slash of the page always lead to a path on the instance.
+  A forged `Host` or `X-Forwarded-Host` header could make the `Location` start with `//`, which browsers follow to another site.
+- Updated dependencies:
+  - trifid-core@6.4.0
+
 ## 3.3.2
 
 ### Patch Changes

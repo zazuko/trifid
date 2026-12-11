@@ -1,5 +1,30 @@
 # trifid
 
+## 6.2.2
+
+### Patch Changes
+
+- e543a2c: The `-p` (`--port`) option of the `trifid` and `trifid-core` commands accepts `0`, to listen on a free port, instead of ignoring it, and refuses a value that is not a port number, instead of ignoring it.
+- f652fd2: The `docker-fetch` instance now loads its triples into its named graph (`http://example.com/graph`) instead of the default graph.
+  The entity renderer looks for the labels of the linked resources in the named graphs, so they were never shown with this instance.
+  Queries without a `GRAPH` clause still match all the data.
+- d4bca74: The default configuration of the Docker image (`instances/docker-sparql/config.yaml`) no longer logs at the `debug` level: it now uses the default `info` level, like the `docker-fetch` configuration.
+- 110ae09: Stop the server gracefully on `SIGTERM` and `SIGINT`.
+  
+  Importing `trifid-core` no longer installs signal handlers that exit the process at once, cutting the requests in progress and skipping the `close` handlers of the plugins: an application that uses it as a library now handles the signals itself.
+  
+  The `trifid` and `trifid-core` commands now close the server on `SIGTERM` and `SIGINT`: they wait for the requests in progress (at most 10 seconds), run the `close` handlers, send the pending telemetry, and exit.
+  `trifid-core` exports the `closeOnSignals` and `shutdownTelemetry` functions, to do the same in an application.
+- Updated dependencies:
+  - @zazuko/trifid-entity-renderer@2.3.0
+  - @zazuko/trifid-plugin-sparql-proxy@3.3.0
+  - trifid-core@6.4.0
+  - trifid-plugin-spex@4.1.3
+  - trifid-plugin-yasgui@4.2.3
+  - trifid-plugin-graph-explorer@3.4.0
+  - trifid-handler-fetch@4.1.0
+  - trifid-plugin-i18n@4.1.0
+
 ## 6.2.1
 
 ### Patch Changes

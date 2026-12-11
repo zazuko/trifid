@@ -1,5 +1,33 @@
 # trifid-plugin-spex
 
+## 4.1.3
+
+### Patch Changes
+
+- 12f1161: Fix the paths of the static files when Trifid is installed in a directory whose path has spaces or non-ASCII characters, or on Windows: `file://` URLs are now converted with `fileURLToPath`, instead of removing their `file://` prefix, which kept the percent-encoded characters (`My%20Projects`) and gave `/C:/…` paths on Windows.
+  
+  Absolute paths are also recognized on Windows (`C:\plugins\plugin.js`), in the `module` of a plugin and in the `cwd:` and `file:` configuration prefixes. An absolute path given to these prefixes is now kept as it is when it ends with a `/` or contains `..`, instead of being appended to the base directory.
+- 9ac9534: Do not build the endpoint URL from the `Host` header, and serialize the values of the inline scripts safely.
+  
+  The pages resolved a relative endpoint (such as the default `/query`) on the server, against the request URL, whose host comes from the `Host` or `X-Forwarded-Host` header.
+  The URL was then put in an inline script, inside `JSON.parse('…')`: a forged header could run a script in the page, for example through a shared cache, or point the page at another endpoint, which then received the SPEX credentials.
+  
+  - The relative endpoint is now resolved by the browser, against the URL of the page.
+  - The values of the inline scripts are serialized with `serializeForScript`, so a `'` or a `</script>` in the configuration (such as in a prefix or the default query) no longer breaks the page.
+  
+  Custom templates (`template` option) must be updated, as the endpoint can now be a path, to resolve in the browser:
+  
+  - SPEX: resolve `options.sparqlEndpoint` with `new URL(options.sparqlEndpoint, window.location.href)`.
+  - YASGUI: `endpointUrl` can now be a path; the new `endpoint` and `catalog` variables hold the endpoint and the catalog as JavaScript values.
+  - Graph Explorer: resolve `graphExplorerConfig.endpointUrl` with `new URL(graphExplorerConfig.endpointUrl, window.location.href)`.
+- 74187e4: The redirects that add or remove the trailing slash of the page always lead to a path on the instance.
+  A forged `Host` or `X-Forwarded-Host` header could make the `Location` start with `//`, which browsers follow to another site.
+- 9ac9534: Serve the SPEX bundle (`spex.umd.cjs`) as `text/javascript`, instead of `application/node`: browsers refused to run it when the response had the `X-Content-Type-Options: nosniff` header.
+- c1c5391: Keep the query string when redirecting to the URL with a trailing slash: `/spex?…` now redirects to `/spex/?…`, instead of `/spex/`.
+- 094bce1: Load the static files of SPEX from `/spex/static/` (under the subpath of the instance) in the page, instead of from a path relative to the page: with other `paths`, such as `/explorer/`, the page did not find them.
+- Updated dependencies:
+  - trifid-core@6.4.0
+
 ## 4.1.2
 
 ### Patch Changes

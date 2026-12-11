@@ -1,5 +1,128 @@
 # trifid-core
 
+## 6.4.0
+
+### Minor Changes
+
+- 54a7f7b: When a configuration extends other files, and when the `globals` are merged into the configuration of a plugin, a list now replaces the earlier list as a whole: it was merged item by item, so that a list of `en` and `de` over a list of `en`, `fr`, `de` and `it` gave `en`, `de`, `de` and `it`.
+  Objects are still merged deeply.
+- 5301abb: Give plugins `getInstanceUrl`, and export the `isSafeIri` helper, to query an endpoint safely.
+  
+  - `getInstanceUrl()`, given to plugins, gives the URL of the instance with its subpath (such as `http://0.0.0.0:8080/`), from the listener configuration and the port the instance listens on. Resolve relative endpoint URLs against it, as `query` does, rather than against the URL of the request, whose host comes from the `Host` or `X-Forwarded-Host` header.
+  - `isSafeIri(value)` tells whether a value is an absolute IRI without any of the characters that could end it and change a SPARQL query (`<`, `>`, `"`, `{`, `}`, `|`, `^`, `` ` ``, `\`, a space or a control character). Check the IRIs that come from a request with it, before putting them in a query.
+  
+  `createPluginArgument` of `trifid-core/test` gives a `getInstanceUrl` that returns `http://localhost/`, under the subpath.
+- a589ffd: The CORS headers no longer allow credentials by default.
+  Trifid answered any origin with that origin in `Access-Control-Allow-Origin` and with `Access-Control-Allow-Credentials: true`, so that the pages of any site could send requests with the cookies of the user and read the responses.
+  It now answers with `Access-Control-Allow-Origin: *`, without `Access-Control-Allow-Credentials`: the pages of any site can still read the public responses, but the browsers no longer send cookies with these requests.
+  
+  Configure CORS with the new `server.cors` option:
+  
+  - `server.cors: false` disables CORS: no CORS header is sent.
+  - `server.cors.origins` lists the origins (such as `https://example.com`) that can read the responses; a string can list several origins separated by commas.
+  - `server.cors.credentials: true` sends `Access-Control-Allow-Credentials: true` to these origins, so that the browsers send their cookies. It needs a list of origins, without `*`: Trifid does not start otherwise.
+  
+  A deployment whose pages on another origin need to send cookies to Trifid must now list these origins:
+  
+  ```yaml
+  server:
+    cors:
+      origins:
+        - https://app.example.com
+      credentials: true
+  ```
+- 54a7f7b: Configure the languages of the instance with `globals.languages`: `supported`, the languages that the `lang` query parameter can select (`en`, `fr`, `de` and `it` by default), and `default`, the language of the requests that ask for none of them (the first supported language by default).
+  
+  Without a `lang` query parameter or an `i18n` cookie, the language is now the best supported language of the `Accept-Language` header of the browser, before the default language.
+  The HTML responses have a `Vary: Accept-Language` header, so that a cache keeps a page for each language.
+  A cookie with an unsupported language is ignored, and the languages are matched whatever their case.
+  
+  The session gives `supportedLanguages`, and `languageSource`, which says where the language comes from: `query`, `cookie`, `header` or `default`.
+- e85c76a: Choose how SPARQL queries are sent to an endpoint, with the `operation` option: `get` (by default), `postUrlencoded` or `postDirect`, as in the SPARQL protocol.
+  
+  It can be set for each endpoint, in `globals.endpoints`, or for one query, with the `operation` option of the `query` function given to plugins.
+  `POST` requests keep long queries out of the URL, which servers and proxies limit in length.
+- d7d6f43: The `query` function given to plugins accepts a `signal` option, to abort a query.
+  
+  The new `getRequestSignal(request)` helper gives a signal that aborts when the client goes away before the response is complete.
+  Give it to `query`, so that the endpoint stops running a query whose result nobody will read.
+  An aborted query rejects with an `AbortError`, or its response stream fails with it.
+  
+  Prefer it to Fastify's `request.signal`, which aborts as soon as the body of a `POST` request has been read, while the client is still waiting for the response.
+  
+  An error of the endpoint response, such as an aborted query, now also reaches the stream returned for a `CONSTRUCT` or `DESCRIBE` query when `rewriteResponse` is used: the stream used to stay open instead.
+  
+  The requests recorded by the fake SPARQL endpoint of `trifid-core/test` have a `signal`, which aborts when the client goes away before the response is complete.
+- 9ac9534: Add the `serializeForScript` helper, to put values in an inline script of a template.
+  
+  It serializes a value as JSON, and escapes the characters that could end the script or a single-quoted string (`<`, `>`, `&`, `'`, and the U+2028 and U+2029 line separators).
+  Use the result as a JavaScript value (`const options = {{{ options }}};`).
+  In the older `JSON.parse('{{{ options }}}')` form, it cannot inject a script either, but values with a `"`, a `\` or a line break are not read correctly: use the direct form.
+- d7f14de: Add the `parseJson` template helper, which parses a JSON string so that a template can read its values, such as the `jsonld` variable of the entity renderer: `{{#with (parseJson jsonld)}}{{this.[http://purl.org/dc/terms/title]}}{{/with}}`.
+  A missing or empty value gives nothing, and invalid JSON is an error.
+
+### Patch Changes
+
+- 74187e4: `getRequestUrl` now checks the protocol and the host it reads from the request.
+  They come from the `X-Forwarded-Proto`, `X-Forwarded-Host` and `Host` headers, which any client can set: a forged header gave URLs such as `javascript:…` or `http://x//evil.com/…`, which could end up in links and redirects.
+  
+  - The protocol must be `http` or `https`, whatever its case; otherwise the protocol of the connection is used.
+  - The host must be a DNS name, an IPv4 address or an IPv6 address in brackets, with an optional port; otherwise the `Host` header is used if it is valid, or else the address and the port the request came in on.
+  
+  Requests from a well-behaved reverse proxy get the same URLs as before.
+- e543a2c: The `-p` (`--port`) option of the `trifid` and `trifid-core` commands accepts `0`, to listen on a free port, instead of ignoring it, and refuses a value that is not a port number, instead of ignoring it.
+- 5304ca1: Resolve the values of an extended configuration file only once: a value such as `env:NAME` whose result starts with a prefix (`env:`, `file:` or `cwd:`) is no longer resolved a second time.
+- 23ef911: Resolve the relative paths of a configuration given as an object (its `extends` and its `file:` values) from the current working directory, instead of its parent directory.
+- 407278c: A CONSTRUCT or DESCRIBE query rejects when the endpoint answers with an error status, with the status and the start of the message of the endpoint.
+  Its error message was read as RDF, and the plugins failed with unrelated errors, such as the entity renderer logging "Cannot read properties of null".
+- ff646c8: The CSV output gives the value of typed and language-tagged literals, instead of `[object Object]`.
+- d30430f: The CSV output keeps the values of a description with several subjects, instead of only listing the subjects: it then has a `subject` column before the `key` and `value` columns.
+  The CSV output of a description with a single subject is unchanged.
+- e89b5da: A plugin can be disabled by setting it to `null` in the `plugins` block: it removes the plugin of the same name of an extended configuration file, or a built-in plugin such as `health`.
+  The configuration schema used to reject `null`.
+- 12f1161: Fix the paths of the static files when Trifid is installed in a directory whose path has spaces or non-ASCII characters, or on Windows: `file://` URLs are now converted with `fileURLToPath`, instead of removing their `file://` prefix, which kept the percent-encoded characters (`My%20Projects`) and gave `/C:/…` paths on Windows.
+  
+  Absolute paths are also recognized on Windows (`C:\plugins\plugin.js`), in the `module` of a plugin and in the `cwd:` and `file:` configuration prefixes. An absolute path given to these prefixes is now kept as it is when it ends with a `/` or contains `..`, instead of being appended to the base directory.
+- 110ae09: Stop the server gracefully on `SIGTERM` and `SIGINT`.
+  
+  Importing `trifid-core` no longer installs signal handlers that exit the process at once, cutting the requests in progress and skipping the `close` handlers of the plugins: an application that uses it as a library now handles the signals itself.
+  
+  The `trifid` and `trifid-core` commands now close the server on `SIGTERM` and `SIGINT`: they wait for the requests in progress (at most 10 seconds), run the `close` handlers, send the pending telemetry, and exit.
+  `trifid-core` exports the `closeOnSignals` and `shutdownTelemetry` functions, to do the same in an application.
+- 929c28b: Put IPv6 addresses in brackets in the URL given by `getListenerURL` and in the startup log (`http://[::1]:8080`).
+  `startTestInstance` listens on `127.0.0.1` by default, instead of all the interfaces, and accepts a `host` option.
+- 418ad39: Log the errors of the requests with the logger of the instance.
+  They were logged with the logger of Fastify, which Trifid disables, so that the server errors were never logged.
+  A server error (answered with a `500`) is now logged at the `error` level, with the method, the URL and the error; a client error, such as a body that is too large, at the `debug` level.
+- 0c3fe2a: Do not decompress the request bodies.
+  A body sent with `Content-Encoding: gzip`, `deflate` or `br` was decompressed before being read, so that a body of a few kilobytes could inflate to the 25 MiB of the body limit.
+  Such a body is now read as it is: a compressed JSON body is answered with a 400, for example.
+  Send the request bodies uncompressed.
+  
+  The responses are still compressed, as the client accepts.
+- 7a51bc6: Resolve the promise of the `notFound` function given to the plugins at once when the client is already gone, or the response already sent, instead of never.
+- 6794e8c: Fix the merge of the layout options of a page with the `template` configuration:
+  
+  - the `styles` and `scripts` of a page are added after the configured ones, instead of replacing them item by item (`['a.js', 'b.js']` and `['c.js']` gave `['c.js', 'b.js']`); other lists replace the configured ones;
+  - rendering a page no longer changes the values of `server.locals` and of the session shared between requests, such as the list of supported languages, when the context sets `locals` or `session`.
+- 329db6b: Fix the rewriting of IRIs with a `datasetBaseUrl` that contains a `$`, which was read as a replacement pattern (`$&` inserted the matched origin), or a fragment, which is now dropped as the query string is.
+- 614ebf1: Fix the rewriting of query results, when `datasetBaseUrl` is rewritten:
+  
+  - the values of SELECT results are rewritten everywhere, not only at their first occurrence;
+  - the rewritten response of a CONSTRUCT or DESCRIBE query can be read with `for await`, as its type says;
+  - IRIs with a fragment, such as `https://example.com/resource#this`, are rewritten too.
+- a395eff: `sparqlSerializeQuadStream` rejects when the quad stream it serializes fails, for example with malformed data or a response that is aborted.
+  The Turtle, RDF/XML and TriG serializers did not listen for the errors of their input: the error was left unhandled, and the process exited.
+- de2904d: Apply the `bodyLimit` server option to `application/sparql-query` request bodies, as to the other bodies.
+  The whole body was read in memory, whatever its size; a larger body is now answered with a 413.
+  The limit of all request bodies is now 25 MiB by default, instead of Fastify's 1 MiB, so that large SPARQL queries can be sent; it can be changed with `server.options.bodyLimit`.
+  
+  The body is also decoded as a whole, so that a character split between two chunks of the request is not broken.
+  
+  Client errors keep their status, with the standard message for it, instead of being answered with a 500: for example a 413 for a body that is too large, or a 400 for a body that cannot be parsed.
+  Other errors are still answered with a generic 500.
+- 44be8cd: Redirect the subpath without its trailing slash to the subpath: with `server.subpath: /SUBPATH`, a `GET` request to `/SUBPATH` is redirected to `/SUBPATH/` (with a `302`, keeping the query string), instead of answering with a `404`.
+
 ## 6.3.0
 
 ### Minor Changes
