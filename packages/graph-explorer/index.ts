@@ -56,13 +56,34 @@ const factory: TrifidPlugin = async (trifid) => {
   const acceptBlankNodes = !!acceptBlankNodesConfig;
   const dataLabelProperty = dataLabelPropertyConfig || 'rdfs:label';
   const schemaLabelProperty = schemaLabelPropertyConfig || 'rdfs:label';
-  const language = languageConfig || 'en';
-  const languages = languagesConfig || [
-    { code: 'en', label: 'English' },
-    { code: 'de', label: 'German' },
-    { code: 'fr', label: 'French' },
-    { code: 'it', label: 'Italian' },
-  ];
+  // The globals are merged into the configuration of every plugin: with
+  // `globals.languages`, `languages` is the `default` and `supported` languages
+  // of the instance, not a list of languages for Graph Explorer
+  const languages = Array.isArray(languagesConfig)
+    ? (languagesConfig as unknown[])
+    : [
+        { code: 'en', label: 'English' },
+        { code: 'de', label: 'German' },
+        { code: 'fr', label: 'French' },
+        { code: 'it', label: 'Italian' },
+      ];
+  const languageCodes = languages.map((item) => (item as { code?: unknown } | null)?.code);
+
+  /**
+   * Get the language selected by default to display the labels: the
+   * configured one, or else the language of the request, when it is in the
+   * list of languages, or else `en`.
+   *
+   * @param request The request.
+   * @returns The language.
+   */
+  const getLanguage = (request: FastifyRequest): unknown => {
+    if (languageConfig) {
+      return languageConfig;
+    }
+    const currentLanguage = request.session.get('currentLanguage');
+    return languageCodes.includes(currentLanguage) ? currentLanguage : 'en';
+  };
   const title = titleConfig || 'Graph Explorer';
 
   const settingsPreset =
@@ -120,7 +141,7 @@ const factory: TrifidPlugin = async (trifid) => {
               acceptBlankNodes,
               dataLabelProperty,
               schemaLabelProperty,
-              language,
+              language: getLanguage(request),
               languages,
               settingsPreset,
             }),
