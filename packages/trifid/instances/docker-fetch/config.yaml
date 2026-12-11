@@ -57,4 +57,3 @@ plugins:
       contentType: env:FETCH_HANDLER_FILE_TYPE
       baseIri: http://localhost:8080
       graphName: http://example.com/graph
-      unionDefaultGraph: true

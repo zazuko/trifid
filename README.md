@@ -819,6 +819,20 @@ Here is the list of all packages that are maintained here:
 | [`trifid-plugin-spex`](./packages/spex)                          | [![](https://badge.fury.io/js/trifid-plugin-spex.svg)](https://npm.im/trifid-plugin-spex)                                   | SPEX plugin for Trifid            |
 | [`trifid-plugin-yasgui`](./packages/yasgui)                      | [![](https://badge.fury.io/js/trifid-plugin-yasgui.svg)](https://npm.im/trifid-plugin-yasgui)                               | YASGUI plugin for Trifid          |
 
+### Testing the Docker image
+
+The CI builds the Docker image, and runs smoke tests against it: [`packages/trifid/image-test/run.sh`](./packages/trifid/image-test/run.sh) starts an Oxigraph SPARQL endpoint with a small dataset, and the `docker-sparql` and `docker-fetch` instances of the image.
+The tests check the health check, the pages and their assets, the SPARQL proxy, the dereferencing of an entity and the `404` answers, and fail if a container logs an error.
+
+To run them locally, with Docker, curl and Node.js:
+
+```sh
+docker build -t trifid:smoke .
+packages/trifid/image-test/run.sh trifid:smoke
+```
+
+They use the local ports `17878`, `18080` and `18081`.
+
 ## Support
 
 Issues & feature requests should be reported on [GitHub](https://github.com/zazuko/trifid).
