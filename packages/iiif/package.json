@@ -21,7 +21,7 @@
   ],
   "scripts": {
     "example": "node --conditions=source examples/server.ts",
-    "test": "c8 --all --exclude='**/*.d.ts' --exclude='**/types/**' --exclude='test/**' --exclude=dist --exclude=coverage --exclude=examples --reporter=lcovonly --reporter=text node --conditions=source --test --test-timeout=20000 **/*.test.ts",
+    "test": "c8 --all --exclude='**/*.d.ts' --exclude='**/types/**' --exclude='test/**' --exclude=dist --exclude=coverage --exclude=examples --reporter=lcovonly --reporter=text node --conditions=source --test --test-timeout=20000 '**/*.test.ts'",
     "typecheck": "tsc -p tsconfig.test.json",
     "clean": "rimraf *.tgz dist/ coverage/",
     "build": "tsc"
