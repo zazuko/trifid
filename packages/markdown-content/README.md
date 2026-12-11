@@ -159,6 +159,9 @@ If you want to support multiple languages, you can create a `XX.md` file in each
 If you don't want to use a default language, you can remove the `default.md` file.
 It will serve an empty content instead.
 
+The directories and files are read once, when Trifid starts.
+Restart Trifid after adding, changing or removing content.
+
 ## Using the content in templates
 
 For every request, the rendered content of all namespaces is stored in the session, under `markdown-content-plugin.<namespace>.<directory name>`.
