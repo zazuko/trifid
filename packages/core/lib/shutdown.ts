@@ -37,12 +37,15 @@ export const closeConnectionsWhenClosing = (server: FastifyInstance): void => {
     done();
   });
 
-  // Tell the client that the connection closes after the response
-  server.addHook('onSend', async (request, reply, payload) => {
+  // Tell the client that the connection closes after the response. The hook
+  // calls `done` at once, rather than being `async`: an asynchronous `onSend`
+  // hook would make every response wait, and an `async` handler that calls
+  // `reply.send` without returning `reply` would then be sent twice.
+  server.addHook('onSend', (request, reply, payload, done) => {
     if (closing && request.raw.httpVersionMajor < 2 && !reply.raw.headersSent) {
       reply.header('connection', 'close');
     }
-    return payload;
+    done(null, payload);
   });
 
   // The headers of a response were sent before the server started closing

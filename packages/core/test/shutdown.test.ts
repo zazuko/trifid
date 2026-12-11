@@ -4,7 +4,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { describe, it } from 'node:test';
 import { deepStrictEqual, match, strictEqual } from 'node:assert';
 
-import { fetchText } from '../lib/testing/index.ts';
+import { fetchText, startTestInstance } from '../lib/testing/index.ts';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 const coreDir = join(currentDir, '..');
@@ -98,4 +98,34 @@ process.stdout.write(JSON.stringify([process.listenerCount('SIGTERM'), process.l
       match(output, /trifid closed/);
     },
   );
+});
+
+describe('closing the connections when the server closes', () => {
+  it('should send a response once when an async handler does not return the reply', async () => {
+    const errors: Error[] = [];
+    await using instance = await startTestInstance({
+      plugin: {
+        module: async ({ server }) => {
+          server.addHook('onError', (_request, _reply, error, done) => {
+            errors.push(error);
+            done();
+          });
+          return {
+            defaultConfiguration: async () => ({ paths: ['/send'], methods: ['GET'] }),
+            routeHandler: async () => async (_request, reply) => {
+              // `reply` is not returned: the response must not be sent a second time
+              reply.send('ok');
+            },
+          };
+        },
+      },
+    });
+
+    const res = await instance.fetch('/send');
+    strictEqual(res.status, 200);
+    strictEqual(res.body, 'ok');
+    // Let a second send fail, if there is one
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    deepStrictEqual(errors, []);
+  });
 });
