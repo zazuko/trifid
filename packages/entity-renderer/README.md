@@ -281,6 +281,10 @@ A request whose IRI contains a character that cannot appear in such a query (`<`
   - `concurrency`: The number of queries running at the same time, `2` by default.
   - `timeout`: The timeout of each query, in milliseconds, `1000` by default.
     When a query fails or times out, the other queries are aborted (the running ones) or dropped (the ones that have not started yet), and the page is rendered with the labels fetched so far.
+  - `operation`: How the queries are sent to the endpoint: `get`, `postUrlencoded` or `postDirect`.
+    By default, the `operation` of the endpoint is used (`get` unless configured otherwise in `globals.endpoints`).
+    With `postUrlencoded` or `postDirect`, the IRIs of a chunk are sent in the body of a `POST` request instead of the URL, which servers and proxies limit in length (often to about 8 KB): use it with large `chunkSize` values or long IRIs.
+    HTTP caches usually do not cache `POST` requests.
   - `labelNamespaces`: Only fetch labels for the IRIs starting with one of these values, as a list.
     `labelNamespace` accepts a single value.
     By default, labels are fetched for all IRIs.

@@ -3,7 +3,7 @@ import PQueue from 'p-queue';
 import rdf from '@zazuko/env';
 import { parsers } from '@rdfjs/formats-common';
 import type { Term } from '@rdfjs/types';
-import type { TrifidQuery } from 'trifid-core';
+import type { QueryOperation, TrifidQuery } from 'trifid-core';
 
 import { isSafeIri } from '../../lib/iri.ts';
 
@@ -13,6 +13,7 @@ import { isSafeIri } from '../../lib/iri.ts';
  * concurrency: Number of concurrent queries'
  * timeout: The timeout of each chunk. Will abort it, and return the successful chunks
  * signal: A signal that aborts the label queries, such as the signal of the request
+ * operation: How the queries are sent to the endpoint (`get`, `postUrlencoded` or `postDirect`)
  * labelQuery: The query used to fetch the labels
  * predicates: The predicates a label can be found under
  * maxTerms: The maximum number of terms to fetch labels for
@@ -103,6 +104,7 @@ class LabelLoader {
   queue: PQueue;
   logger: any;
   signal: AbortSignal | undefined;
+  operation: QueryOperation | undefined;
 
   constructor(options: any) {
     const {
@@ -120,6 +122,7 @@ class LabelLoader {
       logger,
       headers,
       signal,
+      operation,
     } = options;
 
     this.query = query;
@@ -140,6 +143,8 @@ class LabelLoader {
     });
     this.logger = logger;
     this.signal = signal;
+    // How the queries are sent: a `POST` keeps the IRIs of large chunks out of the URL
+    this.operation = operation;
   }
 
   labelFilter(pointer: any, term: any) {
@@ -202,6 +207,7 @@ class LabelLoader {
       rewriteResponse: this.rewriteResponse,
       headers: this.headers,
       signal,
+      operation: this.operation,
     });
     // Make sure the Content-Type is lower case and without parameters (e.g. charset)
     const fixedContentType = (response.contentType.split(';')[0] ?? '').trim().toLocaleLowerCase();

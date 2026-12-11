@@ -192,6 +192,23 @@ Each endpoint has a name and a `url`.
 Plugins query the `default` endpoint unless they select another one by name.
 A root-relative URL, such as `/query`, points at a route of the instance itself (for example the SPARQL proxy or the fetch handler), under `server.subpath`.
 
+An endpoint can also set how the queries are sent to it, with `operation`, as in the SPARQL protocol:
+
+- `get` (by default): in the query string of a `GET` request;
+- `postUrlencoded`: in a `POST` request, as an `application/x-www-form-urlencoded` form;
+- `postDirect`: in a `POST` request, as an `application/sparql-query` body.
+
+```yaml
+globals:
+  endpoints:
+    default:
+      url: https://example.com/query
+      operation: postUrlencoded
+```
+
+`POST` requests keep long queries out of the URL, which servers and proxies limit in length, but HTTP caches usually only cache `GET` requests.
+Any other value stops the instance from starting.
+
 The `query` function given to plugins accepts a `signal` option to abort a query.
 Give it the signal of `getRequestSignal`, exported by `trifid-core`, which aborts when the client goes away before the response is complete, so that the endpoint stops running a query whose result nobody will read:
 
@@ -203,6 +220,12 @@ const result = await query('ASK { ?s ?p ?o }', { ask: true, signal: getRequestSi
 
 An aborted query rejects with an `AbortError`, or its response stream fails with it.
 Prefer it to `request.signal`: Fastify aborts that one as soon as the body of a `POST` request has been read, while the client is still waiting.
+
+It also accepts an `operation` option, with the same values, to send one query differently from the others, such as a query with a long `VALUES` list:
+
+```js
+const response = await query(constructQuery, { operation: 'postUrlencoded' });
+```
 
 ### Plugins
 

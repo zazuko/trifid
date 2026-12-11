@@ -67,6 +67,7 @@ export type {
   LogFormat,
   LogLevel,
   ObjectWithExtends,
+  QueryOperation,
   QueryOptions,
   QueryResult,
   QueryResultRow,
