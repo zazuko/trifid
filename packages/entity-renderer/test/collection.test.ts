@@ -60,7 +60,7 @@ const shownMembers = (body: string): string[] =>
  */
 const pageLink = (body: string, rel: string): string | undefined =>
   body
-    .match(new RegExp(`<a class="entity-pagination-button" href="([^"]*)" rel="${rel}">`))?.[1]
+    .match(new RegExp(`<a class="entity-pagination-button" href="([^"]*)" rel="${rel}"`))?.[1]
     ?.replaceAll('&amp;', '&');
 
 const items = (from: number, to: number) =>
@@ -125,7 +125,10 @@ describe('collection paging', () => {
 
     const first = await get('');
     deepStrictEqual(shownMembers(first.body), items(16, 25));
-    strictEqual(first.body.includes('ordered by IRI (descending)'), true);
+    strictEqual(
+      first.body.includes('aria-label="Ordered by IRI, descending: sort ascending">&#9660;</a>'),
+      true,
+    );
 
     const second = await get(pageLink(first.body, 'next') as string);
     deepStrictEqual(shownMembers(second.body), items(6, 15));
@@ -145,7 +148,7 @@ describe('collection paging', () => {
 
     const ascending = await get('');
     const reversed = ascending.body
-      .match(/<a class="entity-pagination-button" href="([^"]*)">Sort descending<\/a>/)?.[1]
+      .match(/href="([^"]*)" aria-label="Ordered by IRI, ascending: sort descending"/)?.[1]
       ?.replaceAll('&amp;', '&');
     strictEqual(reversed, '?membersOrder=desc');
 
@@ -157,7 +160,7 @@ describe('collection paging', () => {
 
     // Changing the order goes back to the first page
     const reversedAgain = (await get(next)).body
-      .match(/<a class="entity-pagination-button" href="([^"]*)">Sort ascending<\/a>/)?.[1]
+      .match(/href="([^"]*)" aria-label="Ordered by IRI, descending: sort ascending"/)?.[1]
       ?.replaceAll('&amp;', '&');
     strictEqual(reversedAgain, '?membersOrder=asc');
   });
@@ -175,7 +178,7 @@ describe('collection paging', () => {
     strictEqual(next.get('membersAfter'), 'http://example.org/item-10');
 
     const download = res.body
-      .match(/<a class="entity-pagination-download" href="([^"]*)">/)?.[1]
+      .match(/<a class="entity-pagination-download" href="([^"]*)"/)?.[1]
       ?.replaceAll('&amp;', '&');
     deepStrictEqual(
       [...new URLSearchParams(download)],
@@ -194,18 +197,29 @@ describe('collection paging', () => {
 
     strictEqual(res.body.split('<nav class="entity-pagination"').length - 1, 2);
     // On the first page, there is no first or previous page to go to
-    strictEqual(
-      res.body.includes(
-        '<span class="entity-pagination-button" aria-disabled="true">&lsaquo; Previous</span>',
-      ),
-      true,
-    );
-    strictEqual(
-      res.body.includes(
-        '<span class="entity-pagination-button" aria-disabled="true">&laquo; First</span>',
-      ),
-      true,
-    );
+    for (const label of ['First page', 'Previous page']) {
+      strictEqual(
+        res.body.includes(
+          `<span class="entity-pagination-button" aria-disabled="true" aria-label="${label}">`,
+        ),
+        true,
+        label,
+      );
+    }
+  });
+
+  it('should not show the navigation when all the members are on one page', async () => {
+    await using instance = await startInstance({
+      collectionPaging: {
+        type: 'http://example.org/Collection',
+        membershipPredicate: 'http://example.org/member',
+        pageSize: 25,
+      },
+    });
+    const res = await instance.fetch('/collection', { host: 'example.org', headers: html });
+
+    deepStrictEqual(shownMembers(res.body), items(1, 25));
+    strictEqual(res.body.includes('<nav class="entity-pagination"'), false);
   });
 
   it('should give all the members in the RDF formats', async () => {

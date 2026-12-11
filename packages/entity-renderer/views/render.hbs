@@ -145,35 +145,24 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 12px 20px;
-    margin: 16px 0;
-    padding: 12px 20px;
-    border: 1px solid var(--border);
-    border-radius: var(--entity-radius);
-    background: var(--entity-surface);
-    color: var(--metadata);
-    font-size: .9rem;
-  }
-
-  .entity-pagination-summary {
-    flex: 1 1 auto;
-  }
-
-  .entity-pagination-buttons {
-    display: inline-flex;
-    gap: 8px;
+    justify-content: flex-end;
+    gap: 6px;
+    margin: 12px 0;
   }
 
   .entity-pagination-button {
     display: inline-flex;
     align-items: center;
-    padding: 6px 14px;
+    justify-content: center;
+    min-width: 34px;
+    height: 34px;
+    padding: 0 10px;
     border: 1px solid var(--trifid-color-border-strong, #d6d1ca);
     border-radius: 999px;
     background: #fff;
     color: var(--color-black);
-    font-weight: 500;
-    white-space: nowrap;
+    font-size: 1rem;
+    line-height: 1;
     transition: border-color .15s ease, box-shadow .15s ease, color .15s ease;
   }
 
@@ -192,6 +181,9 @@
   }
 
   .entity-pagination-download {
+    margin-left: 6px;
+    color: var(--metadata);
+    font-size: .9rem;
     white-space: nowrap;
   }
 

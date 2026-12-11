@@ -361,11 +361,9 @@ const factory: TrifidPlugin = async (trifid) => {
               ? iri.replace(datasetBaseUrl ?? '', iriOrigin!(iriUrlString))
               : iri,
           });
-          // The navigation is shown before and after the members of a collection
-          const pageNavigation = page
-            ? renderPageNavigation(page.count, page.order, page.links)
-            : '';
-          const entityHtml = page
+          // The navigation is shown before and after the members of a collection with several pages
+          const pageNavigation = page ? renderPageNavigation(page.order, page.links) : '';
+          const entityHtml = pageNavigation
             ? `${pageNavigation}\n${renderedEntityHtml}\n${pageNavigation}`
             : renderedEntityHtml;
           const metadata = await metadataProvider(request, { dataset });

@@ -251,8 +251,8 @@ A request whose IRI contains a character that cannot appear in such a query (`<`
   The HTML page of a resource with that type shows:
   - the members of the current page, ordered by IRI in the configured order: the members that are not IRIs (blank nodes or literals) are not shown;
   - the other properties of the collection, with one level of blank nodes: the configured `resourceGraphQuery` is not used for these pages;
-  - before and after the members, links to the first, previous and next pages (with the `membersAfter` and `membersBefore` query parameters), to the first page in the other order, and to the whole description as N-Triples.
-    The links keep the other query parameters of the request.
+  - when the members do not fit on one page, a navigation bar before and after them, with symbols only (`«` `‹` `›` for the first, previous and next pages, with the `membersAfter` and `membersBefore` query parameters, `▲` or `▼` to reverse the order, and `⤓ N-Triples` for the whole description).
+    Its links keep the other query parameters of the request, and have labels for assistive technologies.
 
   The other formats (Turtle, N-Triples, JSON-LD, …) still return the whole description.
 

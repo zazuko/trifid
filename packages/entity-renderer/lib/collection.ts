@@ -225,33 +225,38 @@ export interface PageLinks {
 }
 
 /**
- * Render the navigation between the pages.
+ * Render the navigation between the pages, with symbols only: the labels are
+ * only given to assistive technologies.
  *
- * @param count The number of members on the page.
+ * @param order The order of the members on the page.
  * @param links The links of the page.
- * @returns The HTML of the navigation.
+ * @returns The HTML of the navigation, or an empty string when all the members are on this page.
  */
-export const renderPageNavigation = (
-  count: number,
-  order: MembersOrder,
-  links: PageLinks,
-): string => {
+export const renderPageNavigation = (order: MembersOrder, links: PageLinks): string => {
+  if (links.previous === undefined && links.next === undefined) {
+    return '';
+  }
+
   // A page that does not exist is shown as a disabled button
-  const button = (href: string | undefined, text: string, rel?: string) =>
+  const button = (href: string | undefined, symbol: string, label: string, rel?: string) =>
     href === undefined
-      ? `<span class="entity-pagination-button" aria-disabled="true">${text}</span>`
-      : `<a class="entity-pagination-button" href="${escapeHtml(href)}"${rel ? ` rel="${rel}"` : ''}>${text}</a>`;
-  const hasPrevious = links.previous !== undefined;
+      ? `<span class="entity-pagination-button" aria-disabled="true" aria-label="${label}">${symbol}</span>`
+      : `<a class="entity-pagination-button" href="${escapeHtml(href)}"${rel ? ` rel="${rel}"` : ''} aria-label="${label}">${symbol}</a>`;
+  const ascending = order === 'asc';
   return [
-    '<nav class="entity-pagination" aria-label="Pages of the members of the collection">',
-    `<span class="entity-pagination-summary">${count} ${count === 1 ? 'member' : 'members'} on this page, ordered by IRI (${order === 'asc' ? 'ascending' : 'descending'})</span>`,
-    `<a class="entity-pagination-button" href="${escapeHtml(links.reversed)}">${order === 'asc' ? 'Sort descending' : 'Sort ascending'}</a>`,
-    '<span class="entity-pagination-buttons">',
-    button(hasPrevious ? links.first : undefined, '&laquo; First'),
-    button(links.previous, '&lsaquo; Previous', 'prev'),
-    button(links.next, 'Next &rsaquo;', 'next'),
-    '</span>',
-    `<a class="entity-pagination-download" href="${escapeHtml(links.all)}">Download all members (N-Triples)</a>`,
+    '<nav class="entity-pagination" aria-label="Pages of the members">',
+    button(links.previous === undefined ? undefined : links.first, '&laquo;', 'First page'),
+    button(links.previous, '&lsaquo;', 'Previous page', 'prev'),
+    button(links.next, '&rsaquo;', 'Next page', 'next'),
+    // The symbol shows the current order; the link reverses it
+    button(
+      links.reversed,
+      ascending ? '&#9650;' : '&#9660;',
+      ascending
+        ? 'Ordered by IRI, ascending: sort descending'
+        : 'Ordered by IRI, descending: sort ascending',
+    ),
+    `<a class="entity-pagination-download" href="${escapeHtml(links.all)}" aria-label="All members, as N-Triples">&#10515; N-Triples</a>`,
     '</nav>',
   ].join('\n');
 };
