@@ -16,8 +16,9 @@ const scriptEscapes: Record<string, string> = {
  *
  * The characters that could end the script (`<`, `>`), start an HTML entity
  * (`&`) or end a single-quoted string (`'`) are escaped. The result stays
- * valid JSON, so it is also safe in the older `JSON.parse('{{{ options }}}')`
- * form.
+ * valid JSON: in the older `JSON.parse('{{{ options }}}')` form, it cannot
+ * inject a script either, but values with a `"`, a `\` or a line break are
+ * not read correctly there.
  *
  * @param value The value to serialize.
  * @returns The JSON text, without any of the escaped characters.
