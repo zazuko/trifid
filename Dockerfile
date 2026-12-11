@@ -5,9 +5,11 @@ WORKDIR /app
 # Copy everything, so that it uses local dependencies
 COPY . .
 RUN corepack enable && pnpm ci
-# Build all packages
+# Build all packages, then extract the trifid package with only its production
+# dependencies (the workspace packages it depends on are copied in, as published)
 RUN pnpm run build \
-  && chmod +x /app/packages/trifid/dist/server.js
+  && pnpm --filter trifid deploy --prod /out \
+  && chmod +x /out/dist/server.js
 
 # Runtime stage
 FROM dhi.io/node:26-alpine3.24 AS runtime
@@ -25,4 +27,4 @@ WORKDIR /app/packages/trifid/dist
 
 ENTRYPOINT [ "/app/packages/trifid/dist/server.js" ]
 
-COPY --from=build /app/ /app/
+COPY --from=build /out/ /app/packages/trifid/
