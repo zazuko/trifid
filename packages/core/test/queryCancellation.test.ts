@@ -92,7 +92,11 @@ describe('query cancellation', () => {
       signal: controller.signal,
     })) as QueryResult;
     const [firstChunk] = (await once(response, 'data')) as [Buffer];
-    strictEqual(firstChunk.toString().includes('http://example.org/s'), true);
+    // The first results are rewritten
+    strictEqual(
+      firstChunk.toString().split('\n')[0],
+      '<http://example.org/s> <http://example.org/p> "o" .',
+    );
 
     controller.abort();
     const [error] = (await once(response, 'error')) as [Error];
