@@ -24,9 +24,15 @@ const factory: TrifidPlugin = async (trifid) => {
     throw new Error("The 'directory' configuration field should be a non-empty string.");
   }
 
+  // The languages of the instance are selected by Trifid core, with
+  // `globals.languages`: its default language is the default locale too
+  const { languages, ...i18nConfig } = config;
+  const defaultLanguage = (languages as { default?: unknown } | undefined)?.default;
+
   const i18nInstance = new I18n({
     ...defaults,
-    ...config,
+    ...(typeof defaultLanguage === 'string' ? { defaultLocale: defaultLanguage } : {}),
+    ...i18nConfig,
   } as i18n.ConfigurationOptions);
 
   /**
