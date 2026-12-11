@@ -431,6 +431,18 @@ On top of the built-in helpers of Handlebars, Trifid adds `ifEquals`, which rend
 {{/ifEquals}}
 ```
 
+It also adds `parseJson`, which parses a JSON string, so that a template can read its values, such as the `jsonld` variable of the [entity renderer](./packages/entity-renderer/README.md#define-your-own-csstemplate).
+A key that is not a simple name, such as an IRI or `@id`, is written between square brackets:
+
+```handlebars
+{{#with (parseJson jsonld)}}
+  <h1>{{this.[http://purl.org/dc/terms/title]}}</h1>
+{{/with}}
+```
+
+A missing or empty value gives nothing, and renders the `{{else}}` block of `{{#with}}`.
+Invalid JSON is an error, and the page is not rendered.
+
 Plugins can add their own helpers with `registerTemplateHelper`.
 
 ### Configuration values

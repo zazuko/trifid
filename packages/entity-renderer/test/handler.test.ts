@@ -1,5 +1,6 @@
 import { deepStrictEqual, match, rejects, strictEqual } from 'node:assert';
 import { describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import {
   createFakeLogger,
@@ -562,5 +563,39 @@ describe('@zazuko/trifid-entity-renderer additionalRewrites', () => {
         /Each additional rewrite must have a `find` value/,
       );
     }
+  });
+});
+
+describe('@zazuko/trifid-entity-renderer custom template', () => {
+  const path = fileURLToPath(new URL('./support/parse-json.hbs', import.meta.url));
+
+  it('should let the template read the JSON-LD of a resource with `parseJson`', async () => {
+    const { endpoint, instance } = await startWithFakeEndpoint(defaultAnswer, { path });
+    await using _endpoint = endpoint;
+    await using _instance = instance;
+
+    const res = await instance.fetch('/amy', { host: 'example.org', headers: html });
+
+    strictEqual(res.status, 200);
+    match(res.body, /<name>Amy<\/name>/);
+  });
+
+  it('should let the template read the nodes of the JSON-LD from `@graph`', async () => {
+    const description = [
+      '<http://example.org/amy> <http://schema.org/knows> _:friend .',
+      '_:friend <http://schema.org/name> "Bob" .',
+    ].join('\n');
+    const { endpoint, instance } = await startWithFakeEndpoint(
+      (request) => defaultAnswer(request, description),
+      { path },
+    );
+    await using _endpoint = endpoint;
+    await using _instance = instance;
+
+    const res = await instance.fetch('/amy', { host: 'example.org', headers: html });
+
+    strictEqual(res.status, 200);
+    match(res.body, /<node>http:\/\/example\.org\/amy<\/node>/);
+    match(res.body, /<node>_:[^<]+<\/node>/);
   });
 });
