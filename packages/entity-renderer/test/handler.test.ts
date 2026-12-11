@@ -1,4 +1,4 @@
-import { deepStrictEqual, rejects, strictEqual } from 'node:assert';
+import { deepStrictEqual, match, rejects, strictEqual } from 'node:assert';
 import { describe, it } from 'node:test';
 
 import {
@@ -240,6 +240,10 @@ describe('@zazuko/trifid-entity-renderer description query', () => {
 
     strictEqual(res.status, 404);
     strictEqual(messages.error.length, 1);
+    match(
+      String(messages.error[0]),
+      /The SPARQL endpoint answered with 500 Internal Server Error: Internal error/,
+    );
   });
 
   it('should log the error and answer with a 404 when the description cannot be read', async () => {

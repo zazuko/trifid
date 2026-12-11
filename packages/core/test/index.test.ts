@@ -22,10 +22,14 @@ const notFoundPlugin: TrifidPlugin = async ({ notFound }) => ({
 
 /**
  * A plugin that sends back the body of the request, and its type.
+ *
+ * The handler returns `reply`: an async handler that only calls `reply.send`
+ * sends an empty body once the response is compressed.
  */
 const echoPlugin: TrifidPlugin = async () => ({
   routeHandler: async () => async (request, reply) => {
     reply.send({ type: typeof request.body, body: request.body });
+    return reply;
   },
 });
 
@@ -122,6 +126,40 @@ describe('trifid instance', () => {
       deepStrictEqual(response.json(), { type: 'string', body: query });
     });
 
+    it('should read a character split between two chunks of the body', async () => {
+      await using instance = await start();
+      const bytes = new TextEncoder().encode('ASK { ?s ?p "é" }');
+      const middle = bytes.indexOf(0xc3) + 1;
+
+      const response = await instance.fetch('/echo', {
+        method: 'POST',
+        headers: { 'content-type': 'application/sparql-query' },
+        body: new ReadableStream({
+          start(controller) {
+            controller.enqueue(bytes.slice(0, middle));
+            controller.enqueue(bytes.slice(middle));
+            controller.close();
+          },
+        }),
+        duplex: 'half',
+      } as RequestInit);
+
+      deepStrictEqual(response.json(), { type: 'string', body: 'ASK { ?s ?p "é" }' });
+    });
+
+    it('should answer a body that cannot be parsed with a 400', async () => {
+      await using instance = await start();
+
+      const response = await instance.fetch('/echo', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{ not json',
+      });
+
+      strictEqual(response.status, 400);
+      strictEqual(response.body, 'Bad Request');
+    });
+
     it('should read a form body', async () => {
       await using instance = await start();
 
@@ -145,23 +183,39 @@ describe('trifid instance', () => {
       strictEqual((await lenient.fetch('/healthz/')).body, 'OK\n');
     });
 
-    // The `application/sparql-query` parser reads the raw payload itself, so
-    // Fastify does not apply the `bodyLimit` to it
-    it(
-      'should apply the body limit to `application/sparql-query` bodies',
-      { todo: true },
-      async () => {
-        await using instance = await start({ config: { server: { options: { bodyLimit: 20 } } } });
-
-        const large = await instance.fetch('/echo', {
+    it('should apply the body limit to `application/sparql-query` bodies', async () => {
+      await using instance = await start({ config: { server: { options: { bodyLimit: 20 } } } });
+      const send = (body: string) =>
+        instance.fetch('/echo', {
           method: 'POST',
           headers: { 'content-type': 'application/sparql-query' },
-          body: 'SELECT * WHERE { ?s ?p ?o }',
+          body,
         });
-        // Any error is answered with a 500 by the errors handler
-        notStrictEqual(large.status, 200);
-      },
-    );
+
+      const large = await send('SELECT * WHERE { ?s ?p ?o }');
+      strictEqual(large.status, 413);
+      strictEqual(large.body, 'Payload Too Large');
+
+      const small = await send('ASK {}');
+      deepStrictEqual(small.json(), { type: 'string', body: 'ASK {}' });
+    });
+
+    it('should accept bodies up to 25 MiB by default', async () => {
+      await using instance = await start();
+      const send = (size: number) =>
+        instance.fetch('/echo', {
+          method: 'POST',
+          headers: { 'content-type': 'application/sparql-query' },
+          body: `# ${'a'.repeat(size - 2)}`,
+        });
+
+      const accepted = await send(2 * 1024 * 1024);
+      strictEqual(accepted.status, 200);
+      strictEqual((accepted.json() as { body: string }).body.length, 2 * 1024 * 1024);
+
+      const tooLarge = await send(25 * 1024 * 1024 + 1);
+      strictEqual(tooLarge.status, 413);
+    });
 
     it('should listen on a random port when the port is the string `0`', async () => {
       await using instance = await start({

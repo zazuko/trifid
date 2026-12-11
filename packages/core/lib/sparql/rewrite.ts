@@ -84,6 +84,7 @@ export const getRewriteConfiguration = (
     const parts = new URL(iri);
     parts.pathname = subpath;
     parts.search = '';
+    parts.hash = '';
     parts.username = '';
     parts.password = '';
 

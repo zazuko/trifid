@@ -3,7 +3,7 @@
  * DESCRIBE queries, and rewrites their results.
  */
 
-import { pipeline } from 'node:stream';
+import { PassThrough, pipeline } from 'node:stream';
 
 import replaceStream from 'string-replace-stream';
 import ParsingClient from 'sparql-http-client/ParsingClient.js';
@@ -119,9 +119,11 @@ export const generateClient = (sparqlEndpoint: string, options: QueryOptions): S
             continue;
           }
 
+          // Every occurrence is replaced, as in the CONSTRUCT responses, and
+          // the replacement is used as it is, without `$` patterns
           let value: string = term.value;
-          for (const replacement of rewriteResponse) {
-            value = value.replace(replacement.find, replacement.replace);
+          for (const { find, replace } of rewriteResponse) {
+            value = value.replaceAll(find, () => replace);
           }
           // `term.value` is declared read-only on RDF/JS terms, but we
           // intentionally rewrite it in place here.
@@ -133,12 +135,24 @@ export const generateClient = (sparqlEndpoint: string, options: QueryOptions): S
     }
 
     const result = await simple.query.construct(query, { headers, operation });
+    if (!result.ok) {
+      // The body is an error message, not RDF: give its start in the error
+      const message = await result.text().then(
+        (text) => text.trim().slice(0, 500),
+        () => '',
+      );
+      throw new Error(
+        `The SPARQL endpoint answered with ${result.status} ${result.statusText}${message ? `: ${message}` : ''}`,
+      );
+    }
     const contentType = result.headers.get('Content-Type') || 'application/n-triples';
     const body = result.body as unknown as NodeJS.ReadableStream;
 
     // Apply all replacements in sequence. `pipeline` passes an error of the
     // body (such as an aborted query) on to the returned stream, and destroying
-    // the returned stream closes the body.
+    // the returned stream closes the body. The replacing streams are old-style
+    // streams, which are not async iterable: the result is read through a
+    // `PassThrough`, which is.
     const applyReplacements = (
       stream: NodeJS.ReadableStream,
       replacements: Array<RewriteResponseOptions>,
@@ -149,9 +163,10 @@ export const generateClient = (sparqlEndpoint: string, options: QueryOptions): S
       const streams = replacements.map((replacement) =>
         replaceStream(replacement.find, replacement.replace),
       );
+      const output = new PassThrough();
       // Errors are given to the returned stream, there is nothing more to do here
-      pipeline([stream, ...streams], () => {});
-      return streams[streams.length - 1] as NodeJS.ReadableStream;
+      pipeline([stream, ...streams, output], () => {});
+      return output;
     };
 
     return {

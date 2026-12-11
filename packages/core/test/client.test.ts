@@ -69,10 +69,7 @@ describe('SPARQL client', () => {
       strictEqual(rows[0]?.empty?.value, '');
     });
 
-    // The values are rewritten with `String.prototype.replace` and a string,
-    // which only replaces the first occurrence, while the CONSTRUCT responses
-    // are rewritten everywhere
-    it('should rewrite every occurrence in a value', { todo: true }, async () => {
+    it('should rewrite every occurrence in a value', async () => {
       await using endpoint = await startFakeSparqlEndpoint(() => ({
         contentType: 'application/sparql-results+json',
         body: selectResults([
@@ -125,6 +122,30 @@ describe('SPARQL client', () => {
   describe('CONSTRUCT queries', () => {
     const triples = '<http://example.org/a> <http://example.org/p> <http://example.org/b> .\n';
 
+    it('should reject when the endpoint answers with an error', async () => {
+      await using endpoint = await startFakeSparqlEndpoint(() => ({
+        status: 500,
+        contentType: 'text/plain',
+        body: ' Query evaluation failed \n',
+      }));
+      const { query } = generateClient(endpoint.url, {});
+
+      await assertRejection(
+        query('DESCRIBE <http://example.org/a>', { rewriteResponse }),
+        'The SPARQL endpoint answered with 500 Internal Server Error: Query evaluation failed',
+      );
+    });
+
+    it('should give the status alone when the error has no message', async () => {
+      await using endpoint = await startFakeSparqlEndpoint(() => ({ status: 503, body: '' }));
+      const { query } = generateClient(endpoint.url, {});
+
+      await assertRejection(
+        query('CONSTRUCT {} {}'),
+        'The SPARQL endpoint answered with 503 Service Unavailable',
+      );
+    });
+
     it('should stream the response with its content type', async () => {
       await using endpoint = await startFakeSparqlEndpoint(() => ({
         contentType: 'text/turtle',
@@ -154,10 +175,7 @@ describe('SPARQL client', () => {
       );
     });
 
-    // `QueryResult.response` is typed as a `NodeJS.ReadableStream`, which is
-    // async iterable, but the rewritten response is a `string-replace-stream`
-    // (through2 v2) stream, which is not
-    it('should give an async iterable rewritten response', { todo: true }, async () => {
+    it('should give an async iterable rewritten response', async () => {
       await using endpoint = await startFakeSparqlEndpoint(() => ({
         contentType: 'application/n-triples',
         body: triples,
@@ -166,13 +184,8 @@ describe('SPARQL client', () => {
 
       const { response } = (await query('CONSTRUCT {} {}', { rewriteResponse })) as QueryResult;
       let content = '';
-      try {
-        for await (const chunk of response) {
-          content += chunk.toString();
-        }
-      } finally {
-        // Read what is left, so that the connection is closed
-        await readAll(response).catch(() => {});
+      for await (const chunk of response) {
+        content += String(chunk);
       }
 
       strictEqual(

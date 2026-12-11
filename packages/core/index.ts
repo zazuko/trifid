@@ -90,6 +90,12 @@ export type {
 } from './types/index.ts';
 
 /**
+ * The largest request body, in bytes, unless `server.options.bodyLimit` is
+ * set: 25 MiB, so that large SPARQL queries are accepted.
+ */
+const DEFAULT_BODY_LIMIT = 25 * 1024 * 1024;
+
+/**
  * Create a new Trifid instance.
  *
  * @param config Trifid configuration.
@@ -150,6 +156,7 @@ const trifid = async (
   const server = await fastify({
     logger: false,
     trustProxy: true,
+    bodyLimit: DEFAULT_BODY_LIMIT,
     ...serverOptions,
   });
 
@@ -158,19 +165,13 @@ const trifid = async (
     customTypes: /(turtle|n-triples|n-quads|trig|json)(;.+)?$/,
   });
 
-  // Add support for `application/sparql-query` content type
-  server.addContentTypeParser('application/sparql-query', (_request, payload, done) => {
-    const data: unknown[] = [];
-    payload.on('data', (chunk) => data.push(chunk));
-    payload.on('end', () => {
-      try {
-        const parsed = data.join('');
-        done(null, parsed);
-      } catch (err) {
-        done(err as Error, undefined);
-      }
-    });
-  });
+  // Add support for `application/sparql-query` content type. Fastify reads the
+  // body, so that the `bodyLimit` applies to it, as to the other bodies.
+  server.addContentTypeParser(
+    'application/sparql-query',
+    { parseAs: 'string' },
+    (_request, body, done) => done(null, body),
+  );
 
   // This can be used to pass data from multiple plugins
   const trifidLocals = new Map<string, unknown>();
