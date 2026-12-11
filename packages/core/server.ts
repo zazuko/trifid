@@ -3,7 +3,7 @@
 import { resolve } from 'node:path';
 import { Command } from 'commander';
 
-import trifid from './index.ts';
+import trifid, { closeOnSignals } from './index.ts';
 
 import type { TrifidConfigWithExtends } from './types/index.ts';
 
@@ -29,4 +29,7 @@ const config: TrifidConfigWithExtends = {
 
 // Load the configuration and start the server
 const instance = await trifid(config);
-await instance.start();
+const server = await instance.start();
+
+// Close the server gracefully on SIGTERM and SIGINT
+closeOnSignals(server);

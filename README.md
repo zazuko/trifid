@@ -506,6 +506,27 @@ If you want to use a file that contains your triples instead of a SPARQL endpoin
 Trifid answers `GET /healthz` (under `server.subpath`) with `200` and the body `OK`.
 Use it for the health checks of your container orchestrator or load balancer.
 
+### Stopping the server
+
+On `SIGTERM` or `SIGINT`, the `trifid` and `trifid-core` commands stop gracefully: they stop accepting new requests, wait for the requests in progress, run the `close` handlers of the plugins, send the pending telemetry (see [OpenTelemetry](#opentelemetry)), and exit with the code `0`.
+If the requests in progress are not done within 10 seconds, or if a second signal arrives, they exit with the code `1` instead.
+
+An application that uses `trifid-core` as a library handles the signals itself: importing it installs no signal handler.
+It can call `closeOnSignals(server)`, exported by `trifid-core`, to get the same behaviour, or close the server and then call `shutdownTelemetry()` in its own handler:
+
+```js
+import trifid, { shutdownTelemetry } from 'trifid-core';
+
+const instance = await trifid(config);
+const server = await instance.start();
+
+process.once('SIGTERM', async () => {
+  await server.close();
+  await shutdownTelemetry();
+  // …
+});
+```
+
 ### Reverse Proxy
 
 If you run Trifid behind a reverse proxy, the proxy must set the `X-Forwarded-Host` and `X-Forwarded-Proto` header fields.

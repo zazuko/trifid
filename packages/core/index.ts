@@ -23,6 +23,7 @@ import {
 } from './lib/config/default.ts';
 import { normalizeSubpath } from './lib/subpath.ts';
 import { trackRequestSignal } from './lib/request.ts';
+import { closeConnectionsWhenClosing } from './lib/shutdown.ts';
 import pluginsAssembler from './lib/plugins/assembler.ts';
 import applyPlugins from './lib/plugins/apply.ts';
 import templateEngine from './lib/templateEngine.ts';
@@ -50,6 +51,12 @@ export { normalizeSubpath, joinSubpath } from './lib/subpath.ts';
 // Export the request helpers, to get the URL the client requested, and a signal
 // that aborts when the client goes away
 export { getRequestSignal, getRequestUrl } from './lib/request.ts';
+
+// Export the shutdown helpers: the command-line tools close the server on
+// SIGTERM and SIGINT; an application that embeds Trifid can do the same
+export { shutdownTelemetry } from './otel.ts';
+export { closeOnSignals } from './lib/shutdown.ts';
+export type { CloseOnSignalsOptions } from './lib/shutdown.ts';
 
 // Export the helper to put values in an inline script of a template
 export { serializeForScript } from './lib/script.ts';
@@ -204,6 +211,9 @@ const trifid = async (
   server.addHook('onRequest', async (request, reply) => {
     trackRequestSignal(request, reply);
   });
+
+  // Let the server close once the responses in progress are sent
+  closeConnectionsWhenClosing(server);
 
   // Add support for cookies
   server.register(fastifyCookie);

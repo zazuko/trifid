@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { Command } from 'commander';
-import trifid from 'trifid-core';
+import trifid, { closeOnSignals } from 'trifid-core';
 
 import type { TrifidConfigWithExtends } from 'trifid-core';
 
@@ -52,4 +52,7 @@ const config: TrifidConfigWithExtends = {
 
 // load the configuration and start the server
 const instance = await trifid(config);
-instance.start();
+const server = await instance.start();
+
+// close the server gracefully on SIGTERM and SIGINT
+closeOnSignals(server);
