@@ -30,9 +30,9 @@ const trifidFactory: TrifidPlugin = async (trifid) => {
   }
 
   // Serve static files for YASGUI
-  const yasguiPath = resolve('@zazuko/yasgui/build', import.meta.url);
+  const yasguiPath = fileURLToPath(resolve('@zazuko/yasgui/build', import.meta.url));
   server.register(fastifyStatic, {
-    root: yasguiPath.replace(/^file:\/\//, ''),
+    root: yasguiPath,
     prefix: joinSubpath(subpath, '/yasgui-dist/'),
     decorateReply: false,
   });
@@ -41,7 +41,7 @@ const trifidFactory: TrifidPlugin = async (trifid) => {
   const publicDirectory = new URL('public/', import.meta.url);
   const publicPath = fileURLToPath(publicDirectory);
   server.register(fastifyStatic, {
-    root: publicPath.replace(/^file:\/\//, ''),
+    root: publicPath,
     prefix: joinSubpath(subpath, '/yasgui-public/'),
     decorateReply: false,
   });
@@ -50,7 +50,7 @@ const trifidFactory: TrifidPlugin = async (trifid) => {
   const pluginsUrl = new URL('build/', import.meta.url);
   const pluginsPath = fileURLToPath(pluginsUrl);
   server.register(fastifyStatic, {
-    root: pluginsPath.replace(/^file:\/\//, ''),
+    root: pluginsPath,
     prefix: joinSubpath(subpath, '/yasgui-plugins/'),
     decorateReply: false,
   });
