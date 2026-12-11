@@ -94,9 +94,10 @@ const factory: TrifidPlugin = async (trifid) => {
         const fullUrlObject = new URL(fullUrl);
         const fullUrlPathname = fullUrlObject.pathname;
 
-        // Enforce trailing slash
+        // Enforce trailing slash. The redirect is a path on this instance: a single
+        // leading slash, as a Location starting with `//` would lead to another host.
         if (fullUrlPathname.slice(-1) !== '/') {
-          reply.redirect(`${fullUrlPathname}/`);
+          reply.redirect(`/${fullUrlPathname.replace(/^\/+/, '')}/`);
           return reply;
         }
 

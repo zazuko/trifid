@@ -107,10 +107,12 @@ const factory: TrifidPlugin = async (trifid) => {
           return sendServiceDescription(request, reply, await serviceDescription, fullUrl);
         }
 
-        // Enforce non-trailing slash, keeping the query string; a 307 keeps the method and the body
+        // Enforce non-trailing slash, keeping the query string; a 307 keeps the method and the body.
+        // The redirect is a path on this instance: a single leading slash, as a Location starting
+        // with `//` would lead to another host.
         if (fullUrlPathname.slice(-1) === '/') {
           reply.redirect(
-            `${fullUrlPathname.slice(0, -1)}${fullUrlObject.search}`,
+            `/${fullUrlPathname.slice(0, -1).replace(/^\/+/, '')}${fullUrlObject.search}`,
             request.method === 'GET' ? 302 : 307,
           );
           return reply;

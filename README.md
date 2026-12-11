@@ -537,6 +537,9 @@ Use it for the health checks of your container orchestrator or load balancer.
 If you run Trifid behind a reverse proxy, the proxy must set the `X-Forwarded-Host` and `X-Forwarded-Proto` header fields.
 Trifid builds the URLs of the requested resources from them, so without `X-Forwarded-Proto` an instance served over HTTPS sees its URLs as `http://` ones.
 
+As any client can send these header fields, Trifid checks them: the protocol must be `http` or `https`, and the host a DNS name, an IPv4 address or an IPv6 address in brackets, with an optional port.
+Otherwise, Trifid uses the protocol of the connection, and the `Host` header if it is valid, or else the address and the port the request came in on.
+
 If the proxy serves Trifid under a subpath rather than at the root of the domain, configure that subpath with [`server.subpath`](#serving-under-a-subpath) and forward the requests with the prefix intact.
 
 ## Debugging

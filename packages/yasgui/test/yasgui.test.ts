@@ -64,6 +64,20 @@ describe('trifid-plugin-yasgui', () => {
       strictEqual(res.redirected, true); // Check the redirection
     });
 
+    it('should redirect to a path on the instance, whatever the Host header', async () => {
+      await using instance = await startInstance();
+      const forwardedHeaders: Record<string, string>[] = [
+        {},
+        { 'x-forwarded-host': 'x//evil.example' },
+        { 'x-forwarded-host': 'evil.example', 'x-forwarded-proto': 'javascript:alert(1)//' },
+      ];
+      for (const headers of forwardedHeaders) {
+        const res = await instance.fetch('/sparql', { host: 'x//evil.example', headers });
+        strictEqual(res.status, 302);
+        strictEqual(res.headers.get('location'), '/sparql/');
+      }
+    });
+
     const staticFiles = [
       ['static CSS style', '/yasgui-dist/yasgui.min.css'],
       ['static JavaScript script', '/yasgui-dist/yasgui.min.js'],
