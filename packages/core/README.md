@@ -51,7 +51,7 @@ describe('my plugin', () => {
 });
 ```
 
-- `startTestInstance(plugins, options)` starts an instance on a random port, with the given plugins and options (`subpath`, `logLevel`, and any other `config`).
+- `startTestInstance(plugins, options)` starts an instance on a random port of `127.0.0.1`, with the given plugins and options (`subpath`, `logLevel`, `port`, `host`, and any other `config`).
   Its `fetch(path, init)` always reads the response body: an unread body keeps the connection open, and closing the instance then waits for the keep-alive timeout.
   The response has the `status`, the `headers`, the `contentType` (without its parameters), the `setCookies` (one per cookie), the `body` and a `json()` method.
   To send a custom `Host` header, which `fetch` does not allow, give the `host` option: `instance.fetch('/', { host: 'example.com' })`.

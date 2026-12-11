@@ -2,7 +2,8 @@ import fs from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Handlebars from 'handlebars';
-import merge from 'lodash/merge.js';
+
+import { mergeConfig } from './config/merge.ts';
 
 import type {
   ConfigRecord,
@@ -44,7 +45,17 @@ const defaultConfig = {
   disableFooter: false,
 };
 
-const forceRefresh = false;
+/**
+ * Add the URLs of a page to the URLs of every page, once each.
+ *
+ * @param base The URLs of every page.
+ * @param added The URLs of the page: a list, a single URL, or nothing.
+ * @returns The URLs of the page, in order.
+ */
+const concatUrls = (base: unknown[], added: unknown): unknown[] => {
+  const pageUrls = Array.isArray(added) ? added : added ? [added] : [];
+  return [...new Set([...base, ...pageUrls])];
+};
 
 /**
  * Create a new template engine instance.
@@ -75,13 +86,16 @@ const templateEngine = async (
     },
   );
 
-  const templateOptions = merge({}, defaultConfig, defaultOptions) as TemplateOptions;
+  const templateOptions = mergeConfig<ConfigRecord>(
+    defaultConfig,
+    defaultOptions,
+  ) as TemplateOptions;
 
   const resolvedTemplates = new Map<string, Handlebars.TemplateDelegate>();
 
   const resolveTemplate = async (path: string): Promise<Handlebars.TemplateDelegate> => {
     const cached = resolvedTemplates.get(path);
-    if (cached && !forceRefresh) {
+    if (cached) {
       return cached;
     }
     const template = await fs.readFile(path);
@@ -127,14 +141,30 @@ const templateEngine = async (
     const session = request ? Object.fromEntries(request.session.entries()) : {};
     const template = await resolveTemplate(templatePath);
     const localsObject = Object.fromEntries(locals.entries());
-    const mergedSession = merge(session, context.session as ConfigRecord | undefined);
-    const mergedLocals = merge(localsObject, context.locals as ConfigRecord | undefined);
-    const mergedContext = merge({ subpath }, context);
+    // Merged into new objects: the values of the session and of the locals are
+    // shared between the requests, and must not be changed
+    const mergedSession = mergeConfig<ConfigRecord>(
+      session,
+      context.session as ConfigRecord | undefined,
+    );
+    const mergedLocals = mergeConfig<ConfigRecord>(
+      localsObject,
+      context.locals as ConfigRecord | undefined,
+    );
+    const mergedContext = mergeConfig<ConfigRecord>({ subpath }, context);
     mergedContext.locals = mergedLocals;
     mergedContext.session = mergedSession;
     const body = template(mergedContext);
 
-    const renderedOptions = merge({ subpath }, mergedContext, templateOptions, options);
+    const renderedOptions = mergeConfig<ConfigRecord>(
+      { subpath },
+      mergedContext,
+      templateOptions,
+      options,
+    );
+    // The styles and scripts of the page are added after the ones of every page
+    renderedOptions.styles = concatUrls(templateOptions.styles, options.styles);
+    renderedOptions.scripts = concatUrls(templateOptions.scripts, options.scripts);
     const renderedPartials = Object.fromEntries(
       Object.entries(templatesWithoutMain).map((t) => [t[0], t[1](renderedOptions)]),
     );

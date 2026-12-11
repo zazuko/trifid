@@ -209,6 +209,9 @@ It can also return the triples of the resource in other formats, using the `form
 Without a known `format` value, the format is negotiated using the `Accept` header of the request, among the media types above.
 If none of them is acceptable, the HTML page is returned.
 
+The CSV output has a row for each value: a `key` (the predicate, or `@id` and `@type`) and a `value` column.
+When the description has several subjects, such as the resource and the nodes it links to, a `subject` column comes first, with the subject of each row.
+
 N-Triples is streamed: the triples are sent while the endpoint returns them, without loading the whole description in memory, which suits large resources.
 As N-Triples has no graphs, the triples are written without their graph names.
 The other formats are serialized once the whole description has been read.

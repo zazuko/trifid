@@ -1,0 +1,6 @@
+{
+  "globals": {
+    "value": "env:TRIFID_TEST_EXTENDS_A",
+    "path": "file:static"
+  }
+}
