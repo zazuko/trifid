@@ -4,11 +4,24 @@ on:
   push:
     branches:
       - "**"
-    tags:
-      - "**"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+# Cancel superseded runs of the same branch or pull request, but let every run on main finish
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   tests:
+    # Branches of this repository are already tested by the push event, so the
+    # pull_request event is only needed for pull requests coming from forks
+    # (the same condition is used for every job)
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
 
     timeout-minutes: 5
@@ -16,6 +29,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
@@ -35,9 +50,12 @@ jobs:
       - name: Codecov
         uses: codecov/codecov-action@v7
         with:
+          # The token is not available to pull requests from forks: Codecov then falls
+          # back to a tokenless upload, and an upload error does not fail the job
           token: ${{ secrets.CODECOV_TOKEN }}
 
   lint:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
 
     timeout-minutes: 5
@@ -45,6 +63,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
@@ -65,11 +85,14 @@ jobs:
         run: pnpm run lint
 
   build:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
@@ -92,6 +115,7 @@ jobs:
         run: pnpm run typecheck
 
   otel:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
 
     timeout-minutes: 10
@@ -99,6 +123,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v6
@@ -125,7 +151,7 @@ jobs:
             -p 4317:4317 -p 4318:4318 \
             -v "${{ github.workspace }}/.github/otel-collector-config.yaml:/etc/otelcol-contrib/config.yaml:ro" \
             -v "${{ github.workspace }}/otel-output:/output" \
-            otel/opentelemetry-collector-contrib:latest
+            ghcr.io/open-telemetry/opentelemetry-collector-releases/opentelemetry-collector-contrib:0.167.0
 
       - name: Start the Trifid tbbt instance
         working-directory: packages/trifid

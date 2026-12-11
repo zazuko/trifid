@@ -63,15 +63,25 @@ describe('@zazuko/trifid-entity-renderer with unsafe IRIs', () => {
   it('should not put a forged Host header in a query', async () => {
     const res = await instance.fetch('/', { host: 'x")filter(true)filter(str($s)!="' });
     strictEqual(res.status, 404);
-    strictEqual(endpoint.requests.length, 0);
+    // The forged host is not used: the IRI is built from the address the request came in on
+    const { port } = new URL(instance.url);
+    deepStrictEqual(
+      endpoint.requests.map(({ query }) => query),
+      [`ASK { ?s a ?o. FILTER STRSTARTS(STR(?s), "http://127.0.0.1:${port}/") }`],
+    );
   });
 
   it('should not put a forged X-Forwarded-Host header in a query', async () => {
     const res = await instance.fetch('/person/amy', {
+      host: 'example.org',
       headers: { 'x-forwarded-host': 'example.org"}{x' },
     });
     strictEqual(res.status, 404);
-    strictEqual(endpoint.requests.length, 0);
+    // The forged host is not used: the IRI is built from the `Host` header
+    deepStrictEqual(
+      endpoint.requests.map(({ query }) => query),
+      ['ASK { <http://example.org/person/amy> ?p ?o }'],
+    );
   });
 
   it('should not put an unsafe path in a query', async () => {

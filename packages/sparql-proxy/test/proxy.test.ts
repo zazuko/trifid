@@ -180,13 +180,76 @@ describe('sparql-proxy queries', () => {
     await instance.fetch(`/query?query=${query}&format=tsv`, {
       headers: { accept: 'application/sparql-results+xml' },
     });
+    // An inherited property is not a configured format
+    await instance.fetch(`/query?query=${query}&format=constructor`, {
+      headers: { accept: 'application/sparql-results+xml' },
+    });
+    // The first value of a repeated format is used
+    await instance.fetch(`/query?query=${query}&format=csv&format=tsv`, {
+      headers: { accept: 'application/sparql-results+xml' },
+    });
     // Without an accept header, the results are asked for as JSON
     await instance.fetch(`/query?query=${query}`, { host: 'localhost' });
 
     deepEqual(
       endpoint.requests.map((request) => request.headers.accept),
-      ['text/csv', 'application/sparql-results+xml', 'application/sparql-results+json'],
+      [
+        'text/csv',
+        'application/sparql-results+xml',
+        'application/sparql-results+xml',
+        'text/csv',
+        'application/sparql-results+json',
+      ],
     );
+  });
+
+  it('should pass on the media types of SPARQL results and RDF, with their charset', async () => {
+    const types = [
+      'application/sparql-results+json; charset=utf-8',
+      'application/sparql-results+xml',
+      'text/turtle;charset=UTF-8',
+      'application/n-triples',
+      'text/plain; charset=utf-8',
+    ];
+    // The requests are sent one after the other, so each gets the next type
+    let index = 0;
+    await using endpoint = await startFakeSparqlEndpoint(() => ({
+      contentType: types[index++],
+      body: 'results',
+    }));
+    const { instance } = await startProxy({ endpointUrl: endpoint.url });
+    await using _instance = instance;
+
+    const expected = [
+      'application/sparql-results+json; charset=utf-8',
+      'application/sparql-results+xml',
+      'text/turtle; charset=UTF-8',
+      'application/n-triples',
+      'text/plain; charset=utf-8',
+    ];
+    for (const type of expected) {
+      const response = await instance.fetch(`/query?query=${query}`);
+      equal(response.headers.get('content-type'), type);
+      equal(response.headers.get('x-content-type-options'), 'nosniff');
+      equal(response.body, 'results');
+    }
+  });
+
+  it('should send other responses of the endpoint as plain text', async () => {
+    await using endpoint = await startFakeSparqlEndpoint(() => ({
+      status: 400,
+      contentType: 'text/html; charset=utf-8',
+      body: '<script>alert(1)</script>',
+    }));
+    const { instance } = await startProxy({ endpointUrl: endpoint.url });
+    await using _instance = instance;
+
+    const response = await instance.fetch(`/query?query=${query}`);
+
+    equal(response.status, 400);
+    equal(response.headers.get('content-type'), 'text/plain; charset=utf-8');
+    equal(response.headers.get('x-content-type-options'), 'nosniff');
+    equal(response.body, '<script>alert(1)</script>');
   });
 
   it('should refuse the methods it cannot read a query from', async () => {

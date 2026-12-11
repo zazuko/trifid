@@ -5,6 +5,7 @@
 import formats from '@rdfjs-elements/formats-pretty';
 
 import type { EventEmitter } from 'node:events';
+import type { Readable } from 'node:stream';
 
 import type { Quad, Stream } from '@rdfjs/types';
 
@@ -138,10 +139,25 @@ export const serializeQuadStream = async (
     throw new Error('No quad stream available');
   }
 
+  // Some serializers do not listen for the errors of the quads they read: an
+  // error of the quad stream, such as malformed data or an aborted response,
+  // would be left without a listener and crash the process. It rejects the
+  // serialization instead, and stops the serializer.
+  let formatted: ReturnType<typeof formats.serializers.import> = null;
+  const failure = new Promise<never>((_resolve, reject) => {
+    (quadStream as unknown as EventEmitter).on('error', (error: Error) => {
+      (formatted as Partial<Readable> | null)?.destroy?.();
+      reject(error);
+    });
+  });
+  // An error that comes once the serialization is done is not waited for: it
+  // must not be reported as an unhandled rejection
+  failure.catch(() => {});
+
   const isCsv = mimeType === 'text/csv';
   const serializerMimeType = isCsv ? 'application/ld+json' : mimeType;
-  const formatted = formats.serializers.import(serializerMimeType, quadStream);
-  let serialized = await serializeFormattedStream(formatted);
+  formatted = formats.serializers.import(serializerMimeType, quadStream);
+  let serialized = await Promise.race([serializeFormattedStream(formatted), failure]);
   // Pretty print JSON-LD
   if (serializerMimeType === 'application/ld+json') {
     serialized = JSON.stringify(JSON.parse(serialized), null, 2);

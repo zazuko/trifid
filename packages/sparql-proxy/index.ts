@@ -9,6 +9,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { TrifidPlugin } from 'trifid-core';
 
 import ReplaceStream from './lib/ReplaceStream.ts';
+import { getProxyContentType } from './lib/contentType.ts';
 import { createQueryLogger, getOptions } from './lib/config.ts';
 import {
   DEFAULT_ENDPOINT_NAME,
@@ -17,10 +18,8 @@ import {
   getRequestRewriteConfiguration,
   selectEndpointName,
 } from './lib/endpoints.ts';
-import { getQuery } from './lib/query.ts';
+import { getQuery, readQueryParameters } from './lib/query.ts';
 import { fetchServiceDescription, sendServiceDescription } from './lib/serviceDescription.ts';
-
-import type { ProxyQueryParameters } from './lib/query.ts';
 
 const oneMonthSeconds = 60 * 60 * 24 * 30; // `maxAge` of cookies is in seconds
 
@@ -78,7 +77,10 @@ const factory: TrifidPlugin = async (trifid) => {
        * @param reply Reply.
        */
       const handler = async (request: FastifyRequest, reply: FastifyReply) => {
-        const queryParams = request.query as ProxyQueryParameters;
+        // Browsers must use the media type of the responses, and not guess another one
+        reply.header('X-Content-Type-Options', 'nosniff');
+
+        const queryParams = readQueryParameters(request.query);
 
         // Select the endpoint, and remember it in a cookie
         const savedEndpointName = request.cookies.endpointName;
@@ -103,14 +105,16 @@ const factory: TrifidPlugin = async (trifid) => {
         const fullUrlPathname = fullUrlObject.pathname;
 
         // Handle Service Description request
-        if (Object.keys(queryParams).length === 0 && request.method === 'GET') {
+        if (Object.keys(request.query ?? {}).length === 0 && request.method === 'GET') {
           return sendServiceDescription(request, reply, await serviceDescription, fullUrl);
         }
 
-        // Enforce non-trailing slash, keeping the query string; a 307 keeps the method and the body
+        // Enforce non-trailing slash, keeping the query string; a 307 keeps the method and the body.
+        // The redirect is a path on this instance: a single leading slash, as a Location starting
+        // with `//` would lead to another host.
         if (fullUrlPathname.slice(-1) === '/') {
           reply.redirect(
-            `${fullUrlPathname.slice(0, -1)}${fullUrlObject.search}`,
+            `/${fullUrlPathname.slice(0, -1).replace(/^\/+/, '')}${fullUrlObject.search}`,
             request.method === 'GET' ? 302 : 307,
           );
           return reply;
@@ -167,7 +171,8 @@ const factory: TrifidPlugin = async (trifid) => {
 
         try {
           let acceptHeader = request.headers.accept || 'application/sparql-results+json';
-          if (queryParams.format) {
+          // Only the configured formats, and not the inherited properties (`constructor`)
+          if (queryParams.format && Object.hasOwn(options.formats, queryParams.format)) {
             acceptHeader = options.formats[queryParams.format] || acceptHeader;
           }
 
@@ -203,10 +208,8 @@ const factory: TrifidPlugin = async (trifid) => {
           reply
             .status(response.status)
             .header('Server-Timing', `sparql-proxy;dur=${duration};desc="Querying the endpoint"`);
-          const contentType = response.headers.get('content-type');
-          if (contentType) {
-            reply.header('content-type', contentType);
-          }
+          // Only the types of SPARQL results, RDF and plain text are passed on
+          reply.header('content-type', getProxyContentType(response.headers.get('content-type')));
           reply.send(responseStream);
           return reply;
         } catch (error) {

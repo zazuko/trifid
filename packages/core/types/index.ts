@@ -77,6 +77,24 @@ export interface TrifidPluginConfig {
 }
 
 /**
+ * Cross-Origin Resource Sharing (CORS) configuration of the server.
+ */
+export interface TrifidCorsConfig {
+  /**
+   * The origins (such as `https://example.com`) whose pages can read the
+   * responses; a string can hold several origins, separated by commas.
+   * Without origins, or with `*`, any origin can read them.
+   */
+  origins?: string | string[];
+  /**
+   * Allow the browsers to send cookies and authorization with the requests of
+   * the allowed origins (`Access-Control-Allow-Credentials: true`). It needs
+   * a list of origins, without `*`. Defaults to `false`.
+   */
+  credentials?: boolean;
+}
+
+/**
  * Trifid server configuration.
  */
 export interface TrifidServerConfig {
@@ -96,6 +114,12 @@ export interface TrifidServerConfig {
   logLevel?: LogLevel;
   /** The log format. */
   logFormat?: LogFormat;
+  /**
+   * Cross-Origin Resource Sharing: `false` disables it, and an object
+   * restricts it to some origins. By default, any origin can read the
+   * responses, without credentials.
+   */
+  cors?: boolean | TrifidCorsConfig;
   /** Server options. */
   options?: ConfigRecord;
 }
@@ -191,6 +215,16 @@ export interface TrifidPluginArgument {
    * starts and ends with a slash (`/` by default).
    */
   subpath: string;
+  /**
+   * Get the URL of the instance, including its subpath (such as
+   * `http://0.0.0.0:8080/SUBPATH/`), built from the listener configuration and
+   * the port the instance listens on; call it once the instance has started.
+   *
+   * Resolve relative endpoint URLs against it rather than against the URL of
+   * the request, whose host comes from the `Host` or `X-Forwarded-Host`
+   * header, which the client controls.
+   */
+  getInstanceUrl: () => string;
   /** The render function. */
   render: RenderFunction;
   /** The SPARQL query function. */

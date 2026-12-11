@@ -11,9 +11,13 @@ const currentDir = dirname(fileURLToPath(import.meta.url));
  * Start an instance with a local store (`/query`) and the CKAN plugin (`/ckan`).
  *
  * @param subpath The subpath to serve the instance under.
+ * @param ckanConfig The configuration of the CKAN plugin.
  * @returns The started instance.
  */
-export const startInstance = (subpath?: string) =>
+export const startInstance = (
+  subpath?: string,
+  ckanConfig: Record<string, unknown> = { endpointUrl: '/query' },
+) =>
   startTestInstance(
     {
       store: {
@@ -31,9 +35,7 @@ export const startInstance = (subpath?: string) =>
         module: ckanTrifidPlugin,
         paths: ['/ckan'],
         methods: ['GET'],
-        config: {
-          endpointUrl: '/query',
-        },
+        config: ckanConfig,
       },
     },
     { subpath },

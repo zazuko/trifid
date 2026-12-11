@@ -8,6 +8,7 @@ import xpath from 'xml2js-xpath';
 import { convertLegacyFrequency } from '../src/xml.ts';
 import { startInstance } from './support/utils.ts';
 
+import { startFakeSparqlEndpoint } from 'trifid-core/test';
 import type { TestInstance, TestResponse } from 'trifid-core/test';
 
 /**
@@ -319,5 +320,82 @@ describe('@zazuko/trifid-plugin-ckan served under a subpath', () => {
 
     strictEqual(res.status, 200);
     strictEqual(removePrefixesFromBody(res.body), expectedResult);
+  });
+});
+
+describe('@zazuko/trifid-plugin-ckan security', () => {
+  it('should answer with a 400 status code if the organization is not a safe absolute IRI', async () => {
+    await using endpoint = await startFakeSparqlEndpoint();
+    await using instance = await startInstance(undefined, { endpointUrl: endpoint.url });
+    const values = [
+      // Would end the IRI, and change the query
+      'http://x> . } UNION { ?dataset ?p ?o . #',
+      'http://example.com/my org',
+      'http://example.com/"org"',
+      'http://example.com/{org}',
+      // Not absolute
+      'my-org',
+      '/my-org',
+    ];
+    for (const value of values) {
+      const res = await instance.fetch(`/ckan?organization=${encodeURIComponent(value)}`);
+      strictEqual(res.status, 400, value);
+    }
+    strictEqual(endpoint.requests.length, 0);
+  });
+
+  it('should answer with a 400 status code if the organization is given more than once', async () => {
+    await using endpoint = await startFakeSparqlEndpoint();
+    await using instance = await startInstance(undefined, { endpointUrl: endpoint.url });
+    const res = await instance.fetch(
+      '/ckan?organization=http://example.com/my-org&organization=http://example.com/other-org',
+    );
+    strictEqual(res.status, 400);
+    strictEqual(endpoint.requests.length, 0);
+  });
+
+  for (const header of ['host', 'x-forwarded-host']) {
+    it(`should not resolve the endpoint against the ${header} header of the request`, async () => {
+      await using attacker = await startFakeSparqlEndpoint();
+      await using instance = await startInstance(undefined, {
+        endpointUrl: '/query',
+        user: 'user',
+        password: 'secret',
+      });
+      const attackerHost = new URL(attacker.url).host;
+      const res = await instance.fetch(
+        '/ckan?organization=http://example.com/my-org',
+        header === 'host' ? { host: attackerHost } : { headers: { [header]: attackerHost } },
+      );
+      const expectedResult = await readFile(
+        new URL('./support/basic-result.xml', import.meta.url),
+        'utf8',
+      );
+
+      strictEqual(attacker.requests.length, 0);
+      strictEqual(res.status, 200);
+      strictEqual(removePrefixesFromBody(res.body), expectedResult);
+    });
+  }
+
+  it('should send the credentials to an absolute endpoint URL', async () => {
+    await using endpoint = await startFakeSparqlEndpoint(() => ({
+      contentType: 'application/n-triples',
+      body: '',
+    }));
+    await using instance = await startInstance(undefined, {
+      endpointUrl: endpoint.url,
+      user: 'user',
+      password: 'secret',
+    });
+    const res = await instance.fetch('/ckan?organization=http://example.com/my-org');
+
+    strictEqual(res.status, 200);
+    strictEqual(endpoint.requests.length, 1);
+    strictEqual(
+      endpoint.requests[0]?.headers.authorization,
+      `Basic ${Buffer.from('user:secret').toString('base64')}`,
+    );
+    ok(endpoint.requests[0]?.query.includes('<http://example.com/my-org>'));
   });
 });

@@ -2,7 +2,7 @@ import { deepStrictEqual, strictEqual, throws } from 'node:assert';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { startTestInstance } from 'trifid-core/test';
+import { createFakeLogger, startFakeSparqlEndpoint, startTestInstance } from 'trifid-core/test';
 import fetchHandler from 'trifid-handler-fetch';
 
 import entityRendererTrifidPlugin from '../index.ts';
@@ -311,6 +311,45 @@ describe('collection paging', () => {
       new URLSearchParams(pageLink(res.body, 'next')).get('membersAfter'),
       'http://example.org/item-10',
     );
+  });
+
+  it('should answer with a 502 when the description of the collection cannot be read', async () => {
+    await using endpoint = await startFakeSparqlEndpoint((request) => {
+      if (request.query.startsWith('ASK')) {
+        return {
+          contentType: 'application/sparql-results+json',
+          body: JSON.stringify({ head: {}, boolean: true }),
+        };
+      }
+      if (request.query.startsWith('SELECT')) {
+        return {
+          contentType: 'application/sparql-results+json',
+          body: JSON.stringify({ head: { vars: ['member'] }, results: { bindings: [] } }),
+        };
+      }
+      return { contentType: 'application/n-triples', body: '<http://example.org/c> broken' };
+    });
+    const { logger, messages } = createFakeLogger();
+    await using instance = await startTestInstance(
+      {
+        entityRenderer: {
+          module: async (trifid) => entityRendererTrifidPlugin({ ...trifid, logger }),
+          config: {
+            collectionPaging: {
+              type: 'http://example.org/Collection',
+              membershipPredicate: 'http://example.org/member',
+            },
+          },
+        },
+      },
+      { config: { globals: { endpoints: { default: { url: endpoint.url } } } } },
+    );
+
+    const res = await instance.fetch('/collection', { host: 'example.org', headers: html });
+
+    strictEqual(res.status, 502);
+    strictEqual(res.body, 'Bad Gateway');
+    strictEqual(messages.error.length, 1);
   });
 
   it('should reject invalid page parameters', async () => {

@@ -51,7 +51,16 @@ The format of the response depends on the query type:
 - `SELECT` and `ASK` queries: `application/sparql-results+json`
 - `CONSTRUCT` and `DESCRIBE` queries: `application/n-quads`
 
-If a query does not complete within 30 seconds, the response is a `500` error.
+A query that cannot be executed, for example because of a syntax error, gets a `400` response, with the error message as `text/plain`.
+
+The queries are run one at a time, in the order they came.
+If a query does not complete within `queryTimeout` milliseconds (30 seconds by default), the response is a `500` error.
+When the client goes away before the response is ready, a query that waits for its turn is dropped, and a running query is stopped once it has run for 1 second (or `queryTimeout`, if it is shorter): a shorter query is left to finish, and its result is dropped.
+
+Stopping a running query restarts the worker thread that holds the dataset, which loads the dataset again from the URL.
+The queries waiting for their turn at that moment, and the queries received while the dataset loads again, get a `503` response, with a `Retry-After` header.
+The worker is also restarted if it stops unexpectedly.
+If the dataset cannot be loaded again (for example because the URL is not available anymore), the queries get a `500` response until Trifid is restarted.
 
 ## Options
 
@@ -67,6 +76,8 @@ If a query does not complete within 30 seconds, the response is a `500` error.
   Queries always see the union of all graphs as their default graph: a query without a `GRAPH` clause matches all the data, whatever the value of this option.
   This option only decides whether the data is in the named graph, that is, whether a `GRAPH <graphName>` clause matches it.
 - `queryLogLevel`: the log level for the queries. Defaults to `debug`.
+- `queryTimeout`: the time a query has to complete, in milliseconds, including the time it waits for the queries before it.
+  Defaults to `30000`.
 
 Supported formats:
 
@@ -76,3 +87,5 @@ Supported formats:
 - [N-Quads](https://www.w3.org/TR/n-quads/): `application/n-quads` or `nq`
 - [N3](https://w3c.github.io/N3/spec/): `text/n3` or `n3`
 - [RDF/XML](https://www.w3.org/TR/rdf-syntax-grammar/): `application/rdf+xml` or `rdf`
+- [JSON-LD](https://www.w3.org/TR/json-ld/): `application/ld+json` or `jsonld`.
+  Remote contexts are not loaded: the context must be in the document.

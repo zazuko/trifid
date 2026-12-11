@@ -294,6 +294,11 @@ describe('trifid-core/test', () => {
 
       deepStrictEqual(argument.config, { name: 'test' });
       strictEqual(argument.subpath, '/');
+      strictEqual(argument.getInstanceUrl(), 'http://localhost/');
+      strictEqual(
+        createPluginArgument({ subpath: '/sub/' }).getInstanceUrl(),
+        'http://localhost/sub/',
+      );
       strictEqual(
         await argument.render({} as Parameters<typeof argument.render>[0], 'template', {}),
         '',

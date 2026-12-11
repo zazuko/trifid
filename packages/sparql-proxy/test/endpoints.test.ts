@@ -167,6 +167,24 @@ describe('sparql-proxy with multiple endpoints', () => {
       match(cookie ?? '', /Max-Age=2592000(;|$)/);
     });
 
+    it('should use the first value of a repeated parameter', async () => {
+      const url = await startWithEndpoints();
+      const search = new URLSearchParams([
+        ['query', 'ASK { ?s ?p ?o }'],
+        ['query', 'ASK {}'],
+        ['endpoint', 'other'],
+        ['endpoint', 'default'],
+        ['rewrite', 'false'],
+        ['rewrite', 'true'],
+      ]);
+
+      const response = await fetchText(`${url}/query?${search}`);
+
+      equal(response.status, 200);
+      equal(response.body, 'other');
+      equal(otherEndpoint.requests[0]?.query, 'ASK { ?s ?p ?o }');
+    });
+
     it('should use the endpoint from the `endpointName` cookie', async () => {
       const url = await startWithEndpoints();
 
@@ -414,6 +432,19 @@ describe('sparql-proxy with multiple endpoints', () => {
       const search = new URLSearchParams({ query: 'ASK { ?s ?p ?o }', endpoint: 'other' });
 
       const response = await fetchText(`${url}/query/?${search}`, { redirect: 'manual' });
+
+      equal(response.status, 302);
+      equal(response.headers.get('location'), `/query?${search}`);
+    });
+
+    it('should redirect to a path on the instance, whatever the Host header', async () => {
+      const url = await startWithEndpoints();
+      const search = new URLSearchParams({ query: 'ASK { ?s ?p ?o }' });
+
+      const response = await fetchText(`${url}/query/?${search}`, {
+        host: 'x//evil.example',
+        headers: { 'x-forwarded-host': 'y//evil.example' },
+      });
 
       equal(response.status, 302);
       equal(response.headers.get('location'), `/query?${search}`);

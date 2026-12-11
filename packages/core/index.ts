@@ -24,6 +24,7 @@ import {
 import { normalizeSubpath } from './lib/subpath.ts';
 import { trackRequestSignal } from './lib/request.ts';
 import { closeConnectionsWhenClosing } from './lib/shutdown.ts';
+import { getCorsOptions } from './lib/cors.ts';
 import pluginsAssembler from './lib/plugins/assembler.ts';
 import applyPlugins from './lib/plugins/apply.ts';
 import templateEngine from './lib/templateEngine.ts';
@@ -62,6 +63,9 @@ export type { CloseOnSignalsOptions } from './lib/shutdown.ts';
 // Export the helper to put values in an inline script of a template
 export { serializeForScript } from './lib/script.ts';
 
+// Export the helper to check an IRI before putting it in a SPARQL query
+export { isSafeIri } from './lib/iri.ts';
+
 // Kept for backward compatibility: the test helpers are available from `trifid-core/test`
 export { assertRejection } from './lib/testing/assert.ts';
 export { getListenerURL } from './lib/testing/listener.ts';
@@ -87,6 +91,7 @@ export type {
   TemplateEngineInstance,
   TrifidConfig,
   TrifidConfigWithExtends,
+  TrifidCorsConfig,
   TrifidPlugin,
   TrifidPluginArgument,
   TrifidPluginConfig,
@@ -133,6 +138,9 @@ const trifid = async (
 
   const serverOptions = fullConfig?.server?.options || {};
 
+  // Read the CORS configuration first, so that a wrong one stops the start
+  const corsOptions = getCorsOptions(fullConfig?.server?.cors);
+
   // Template configuration
   const template = fullConfig?.template || {};
 
@@ -168,9 +176,12 @@ const trifid = async (
     ...serverOptions,
   });
 
-  // Register fastifyCompress and add custom compressible mime-types (in addition to mime-db)
+  // Register fastifyCompress and add custom compressible mime-types (in addition to mime-db).
+  // Only the responses are compressed: the request bodies are not decompressed, as a small
+  // compressed body could inflate to a large one, bypassing the body limit.
   await server.register(fastifyCompress, {
     customTypes: /(turtle|n-triples|n-quads|trig|json)(;.+)?$/,
+    globalDecompression: false,
   });
 
   // Add support for `application/sparql-query` content type. Fastify reads the
@@ -202,11 +213,10 @@ const trifid = async (
   };
   server.addHook('onRequest', addSessionHandler);
 
-  // Add required plugins
-  server.register(fastifyCors, {
-    credentials: true,
-    origin: true,
-  });
+  // Add the CORS headers, unless CORS is disabled
+  if (corsOptions) {
+    server.register(fastifyCors, corsOptions);
+  }
 
   // Track each request, so that `getRequestSignal` can tell when its client goes away
   server.addHook('onRequest', async (request, reply) => {
@@ -230,7 +240,8 @@ const trifid = async (
   const { render } = templateEngineInstance;
 
   // Add error and not found handlers (requires template engine to be ready)
-  server.setErrorHandler(errorsHandler);
+  // The errors are logged with the logger of the instance, as the one of Fastify is disabled
+  server.setErrorHandler(errorsHandler({ logger }));
   const notFoundHandlerFn = await notFoundHandler({ render, subpath });
   server.setNotFoundHandler(notFoundHandlerFn);
 
