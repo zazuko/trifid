@@ -263,6 +263,24 @@ describe('@zazuko/trifid-entity-renderer description query', () => {
     strictEqual(messages.error.length, 1);
   });
 
+  it('should answer with a 502 when the description cannot be read, in every RDF format', async () => {
+    const { endpoint, instance, messages } = await startWithFakeEndpoint((request) =>
+      request.query.startsWith('DESCRIBE')
+        ? { contentType: 'application/n-triples', body: '<http://example.org/amy> broken' }
+        : defaultAnswer(request),
+    );
+    await using _endpoint = endpoint;
+    await using _instance = instance;
+
+    for (const format of ['ttl', 'xml', 'trig', 'jsonld', 'csv', 'nt']) {
+      const res = await instance.fetch(`/amy?format=${format}`, { host: 'example.org' });
+
+      strictEqual(res.status, 502, format);
+      strictEqual(res.body, 'Bad Gateway', format);
+    }
+    strictEqual(messages.error.length, 6);
+  });
+
   it('should answer with a 502 when the existence query fails', async () => {
     const { endpoint, instance, messages } = await startWithFakeEndpoint(() => ({
       status: 503,

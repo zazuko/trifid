@@ -368,21 +368,26 @@ const factory: TrifidPlugin = async (trifid) => {
 
             // N-Triples is streamed: large descriptions are not loaded in memory
             if (acceptHeader === 'application/n-triples') {
+              const output = await fromEndpoint(streamNTriples(quadStream, entityStream));
               dereferencedCounter.add(1, { format: acceptHeader, endpoint_name: endpointName });
-              reply.type(acceptHeader).send(streamNTriples(quadStream, entityStream));
+              reply.type(acceptHeader).send(output);
               return reply;
             }
 
+            // The description is read before it is serialized: a failure of the
+            // endpoint is then answered with a `502 Bad Gateway`, and the
+            // serializers only read quads that cannot fail
+            dataset = await fromEndpoint(rdf.dataset().import(quadStream as never));
+
             if (sparqlSupportedTypes.includes(acceptHeader)) {
-              dereferencedCounter.add(1, { format: acceptHeader, endpoint_name: endpointName });
-              const serialized = await fromEndpoint(
-                sparqlSerializeQuadStream(quadStream as never, acceptHeader),
+              const serialized = await sparqlSerializeQuadStream(
+                dataset.toStream() as never,
+                acceptHeader,
               );
+              dereferencedCounter.add(1, { format: acceptHeader, endpoint_name: endpointName });
               reply.type(acceptHeader).send(serialized);
               return reply;
             }
-
-            dataset = await fromEndpoint(rdf.dataset().import(quadStream as never));
           }
           if (mergedConfig.enableSchemaUrlRedirect && acceptHeader === 'text/html') {
             const disabledSchemaUrlRedirect =

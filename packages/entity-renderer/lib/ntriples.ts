@@ -25,6 +25,12 @@ const CHUNK_SIZE = 16 * 1024;
  * as the parser has to wait for the endpoint: a slow endpoint does not hold
  * back the triples that already arrived.
  *
+ * The stream is given once the first chunk is ready, or the quads are done:
+ * until then, nothing is sent, and a failure of the endpoint, such as a
+ * response that cannot be read, rejects the returned promise, so that it can
+ * still be answered with an error status. A later failure can only cut the
+ * response short.
+ *
  * Destroying the returned stream, for example when the client goes away,
  * destroys the quads and the source they are parsed from.
  *
@@ -32,10 +38,10 @@ const CHUNK_SIZE = 16 * 1024;
  * @param source The stream the quads are parsed from, destroyed with the output.
  * @returns The N-Triples, as a stream of strings.
  */
-export const streamNTriples = (
+export const streamNTriples = async (
   quads: AsyncIterable<Quad> & { readableLength?: number },
   source?: NodeJS.ReadableStream,
-): Readable => {
+): Promise<Readable> => {
   // Stop reading from the endpoint once the output is done or destroyed
   const dispose = () => {
     (quads as Partial<Readable>).destroy?.();
@@ -66,8 +72,22 @@ export const streamNTriples = (
   // finishes destroying the output: while it waits for the next quad, the
   // quads have to be destroyed first to stop it
   const chunks = serialize();
+  let first: IteratorResult<string> | undefined;
+  try {
+    first = await chunks.next();
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+
   const output = new Readable({
     read() {
+      if (first) {
+        const { done, value } = first;
+        first = undefined;
+        this.push(done ? null : value);
+        return;
+      }
       chunks.next().then(
         ({ done, value }) => this.push(done ? null : value),
         (error: Error) => this.destroy(error),
