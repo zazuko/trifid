@@ -226,7 +226,8 @@ const trifid = async (
   const { render } = templateEngineInstance;
 
   // Add error and not found handlers (requires template engine to be ready)
-  server.setErrorHandler(errorsHandler);
+  // The errors are logged with the logger of the instance, as the one of Fastify is disabled
+  server.setErrorHandler(errorsHandler({ logger }));
   const notFoundHandlerFn = await notFoundHandler({ render });
   server.setNotFoundHandler(notFoundHandlerFn);
 

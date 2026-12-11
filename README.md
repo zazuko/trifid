@@ -173,7 +173,7 @@ server:
 | `server.cors`          | `true`    | Cross-Origin Resource Sharing, see [CORS](#cors)                                                 |
 | `server.options`       | `{}`      | Options passed to the [Fastify](https://fastify.dev/docs/latest/Reference/Server/) server        |
 
-Trifid creates the Fastify server with `trustProxy: true`, `logger: false`, and a `bodyLimit` of 25 MiB (`26214400` bytes), so that large SPARQL queries can be sent in a request body.
+Trifid creates the Fastify server with `trustProxy: true`, `logger: false` (Trifid logs with its own logger, see [Debugging](#debugging)), and a `bodyLimit` of 25 MiB (`26214400` bytes), so that large SPARQL queries can be sent in a request body.
 Values set in `server.options` override them.
 
 Trifid compresses its responses, with an encoding that the client accepts (such as gzip or Brotli), but does not decompress the request bodies: a body sent with a `Content-Encoding` header is read as it is, so a small compressed body cannot inflate to a large one.
@@ -548,6 +548,9 @@ If the proxy serves Trifid under a subpath rather than at the root of the domain
 
 The log level can be configured by using the `server.logLevel` property (default: `info`).
 Supported log levels are: `fatal`, `error`, `warn`, `info`, `debug`, `trace` and `silent`.
+
+A request that fails with a server error (answered with a `500`) is logged at the `error` level, with the method, the URL and the error.
+A request that fails with a client error, such as a body that is too large or that cannot be parsed, is logged at the `debug` level.
 
 ### OpenTelemetry
 
