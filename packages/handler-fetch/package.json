@@ -44,7 +44,7 @@
   ],
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",
-    "oxigraph": "^0.5.13",
+    "oxigraph": "^0.5.14",
     "trifid-core": "workspace:^",
     "uuid": "^14.0.3"
   },
