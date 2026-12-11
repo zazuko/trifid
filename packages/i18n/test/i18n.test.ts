@@ -94,4 +94,29 @@ describe('trifid-plugin-i18n', () => {
     strictEqual(res.status, 200);
     strictEqual(res.body, 'test-fr');
   });
+
+  it('should use the language of the browser', async () => {
+    await using instance = await startInstance('en');
+    const res = await instance.fetch('/', { headers: { 'accept-language': 'fr-CH, de;q=0.5' } });
+    strictEqual(res.body, 'test-fr');
+    strictEqual(res.setCookies.length, 0);
+  });
+
+  it('should use the default language of `globals.languages` as the default locale', async () => {
+    await using instance = await startTestInstance(
+      {
+        i18n: {
+          module: trifidPluginFactory,
+          // Without `defaultLocale`, and without writing the missing locale files
+          config: { directory: resolve(currentDir, 'support/locales'), updateFiles: false },
+        },
+        testPage: { module: testPage },
+      },
+      { config: { globals: { languages: { default: 'de', supported: ['de', 'rm'] } } } },
+    );
+
+    strictEqual((await instance.fetch('/')).body, 'test-de');
+    // There is no translation in `rm`: the default locale is used instead
+    strictEqual((await instance.fetch('/?lang=rm')).body, 'test-de');
+  });
 });

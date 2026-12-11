@@ -1,3 +1,6 @@
+import { once } from 'node:events';
+import { request } from 'node:http';
+import type { IncomingMessage } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
@@ -213,8 +216,22 @@ describe('trifid instance', () => {
       strictEqual(accepted.status, 200);
       strictEqual((accepted.json() as { body: string }).body.length, 2 * 1024 * 1024);
 
-      const tooLarge = await send(25 * 1024 * 1024 + 1);
-      strictEqual(tooLarge.status, 413);
+      // The server answers as soon as it reads the length of the body, and
+      // closes the connection: only the start of the body is sent, as the
+      // rest could not be written anyway
+      const tooLarge = request(new URL('/echo', instance.url), {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/sparql-query',
+          'content-length': String(25 * 1024 * 1024 + 1),
+        },
+      });
+      tooLarge.on('error', () => {});
+      tooLarge.write('# ');
+      const [response] = (await once(tooLarge, 'response')) as [IncomingMessage];
+      response.resume();
+      strictEqual(response.statusCode, 413);
+      tooLarge.destroy();
     });
 
     it('should listen on a random port when the port is the string `0`', async () => {

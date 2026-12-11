@@ -41,16 +41,24 @@ The plugin uses the following defaults for the i18n package:
 
 ## Language selection
 
-The language of each request is selected by Trifid core, not by the i18n package:
+The language of each request is selected by Trifid core, not by the i18n package: the `lang` query parameter, then the `i18n` cookie, then the `Accept-Language` header of the browser, and then the default language.
+The languages that can be selected are configured once for the whole instance, with `globals.languages`; see [Language selection](https://github.com/zazuko/trifid#language-selection) in the Trifid documentation.
 
-1. the `lang` query parameter (for example `?lang=de`), if it is one of `en`, `fr`, `de` or `it`; it is then also stored in the `i18n` cookie for 30 days;
-2. otherwise, the value of the `i18n` cookie;
-3. otherwise, `en`.
+```yaml
+globals:
+  languages:
+    default: en
+    supported:
+      - en
+      - de
+```
 
-Adding a locale to `locales` does not make it selectable with the `lang` query parameter.
+The plugin translates into the selected language, from its file in `directory`.
+`locales` only lists the files that the i18n package loads when it starts; it does not change which languages can be selected.
+
+`defaultLocale` is the default language of `globals.languages` unless it is set: the i18n package uses it when there is no file for the selected language, and for its own fallbacks, such as `retryInDefaultLocale`.
 
 The options of the i18n package that detect the locale from the request (`queryParameter`, `cookie`, `header`) have no effect.
-`defaultLocale` does not change the default language either; the i18n package only uses it for its own fallbacks, such as `retryInDefaultLocale`.
 
 ## Using the translations
 

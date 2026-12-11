@@ -21,12 +21,18 @@ import {
  *
  * @param query Query parameters.
  * @param currentLanguage Language stored in the session.
+ * @param languageSource Where the language of the session comes from.
  * @returns The request.
  */
-const createRequest = (query: Record<string, string> = {}, currentLanguage = 'en') => ({
+const createRequest = (
+  query: Record<string, string> = {},
+  currentLanguage = 'en',
+  languageSource = 'default',
+) => ({
   query,
   session: {
-    get: (key: string) => (key === 'currentLanguage' ? currentLanguage : undefined),
+    get: (key: string) =>
+      ({ currentLanguage, languageSource })[key as 'currentLanguage' | 'languageSource'],
   },
 });
 
@@ -52,11 +58,21 @@ describe('renderer options', () => {
       strictEqual(config.highlightLanguage, 'fr');
     });
 
-    it('should prefer the configured `highlightLanguage` to the language of the session', () => {
+    it('should prefer the configured `highlightLanguage` to the default language', () => {
       const config = getRendererConfig(createRequest({}, 'fr'), { highlightLanguage: 'de' });
 
       strictEqual(config.highlightLanguage, 'de');
     });
+
+    for (const source of ['query', 'cookie', 'header']) {
+      it(`should prefer the language of the user (${source}) to the configured one`, () => {
+        const config = getRendererConfig(createRequest({}, 'fr', source), {
+          highlightLanguage: 'de',
+        });
+
+        strictEqual(config.highlightLanguage, 'fr');
+      });
+    }
 
     it('should prefer the `highlightLanguage` query parameter to the configured one', () => {
       const config = getRendererConfig(createRequest({ highlightLanguage: 'it' }, 'fr'), {
@@ -107,6 +123,46 @@ describe('renderer options', () => {
       const { entityLabel } = await render(createRequest(), { dataset, entityRoot: iri });
 
       strictEqual(entityLabel, 'Configured label');
+    });
+  });
+
+  describe('language of the labels', () => {
+    const iri = 'http://example.org/thing';
+    const dataset = rdf.dataset(
+      (
+        [
+          ['Thing', 'en'],
+          ['Chose', 'fr'],
+          ['Cosa', 'it'],
+        ] as const
+      ).map(([label, language]) =>
+        rdf.quad(rdf.namedNode(iri), rdf.ns.rdfs.label, rdf.literal(label, language)),
+      ),
+    );
+
+    /**
+     * Render the entity for a user, and get its label.
+     *
+     * @param language The language of the user.
+     * @param preferredLanguages The configured preferred languages.
+     * @returns The label of the entity.
+     */
+    const labelFor = async (language: string, preferredLanguages: string[]) => {
+      const render = createEntityRenderer({ options: { preferredLanguages } });
+      const { entityLabel } = await render(createRequest({}, language, 'header'), {
+        dataset,
+        entityRoot: iri,
+      });
+      return entityLabel;
+    };
+
+    it('should show the label in the language of the user', async () => {
+      strictEqual(await labelFor('it', ['en', 'fr', 'de', 'it']), 'Cosa');
+    });
+
+    it('should fall back to the preferred languages, in their order', async () => {
+      strictEqual(await labelFor('de', ['de', 'fr', 'it', 'en']), 'Chose');
+      strictEqual(await labelFor('de', ['de', 'it', 'fr', 'en']), 'Cosa');
     });
   });
 
