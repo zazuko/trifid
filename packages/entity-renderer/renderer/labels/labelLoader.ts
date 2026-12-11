@@ -5,6 +5,8 @@ import { parsers } from '@rdfjs/formats-common';
 import type { Term } from '@rdfjs/types';
 import type { TrifidQuery } from 'trifid-core';
 
+import { isSafeIri } from '../../lib/iri.ts';
+
 /**
  * labelNamespace: If specified, only fetches labels for iris starting with this
  * chunkSize: The number of labels to be fetched by each query
@@ -179,7 +181,11 @@ class LabelLoader {
   }
 
   async fetchLabels(iris: any[]) {
-    const uris = iris.map((x) => `<${this.replaceIri(x.value)}>`).join(' ');
+    const uris = iris
+      .map((x) => this.replaceIri(x.value))
+      .filter(isSafeIri)
+      .map((iri) => `<${iri}>`)
+      .join(' ');
     this.logger?.debug(`Fetching labels for terms without label: ${uris}`);
     const predicates = this.labelPredicates.map((predicate) => `<${predicate}>`).join(' ');
     const query = this.labelQuery

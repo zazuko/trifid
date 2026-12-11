@@ -18,6 +18,7 @@ import type { TrifidPlugin } from 'trifid-core';
 import { defaultConfiguration } from './lib/config.ts';
 import { getAcceptHeader } from './lib/headers.ts';
 import { checkDatasetBaseUrl } from './lib/base.ts';
+import { isSafeIri } from './lib/iri.ts';
 
 import { createEntityRenderer } from './renderer/entity.ts';
 import { createMetadataProvider } from './renderer/metadata.ts';
@@ -180,6 +181,10 @@ const factory: TrifidPlugin = async (trifid) => {
           }
 
           const tmpIri = value.replaceIri(iriUrlString);
+          if (!isSafeIri(tmpIri)) {
+            logger.debug(`IRI value cannot be used in a query: ${tmpIri}`);
+            continue;
+          }
           const tmpIsContainer = mergedConfig.resourceNoSlash && tmpIri.endsWith('/');
           logger.debug(
             `IRI value: ${tmpIri}${value.rewrite ? ' (rewritten)' : ''} - is container: ${tmpIsContainer ? 'true' : 'false'}`,
