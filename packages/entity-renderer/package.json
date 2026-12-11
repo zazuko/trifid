@@ -38,7 +38,7 @@
     "@rdfjs/to-ntriples": "^3.0.1",
     "@zazuko/env": "^3.0.6",
     "@zazuko/prefixes": "^3.0.1",
-    "@zazuko/rdf-entity-webcomponent": "^0.8.1",
+    "@zazuko/rdf-entity-webcomponent": "^0.8.2",
     "lit": "^3.3.3",
     "mimeparse": "^0.1.4",
     "p-queue": "^10.0.0",

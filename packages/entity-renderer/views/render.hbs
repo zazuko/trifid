@@ -267,12 +267,11 @@
         <tbody>
           {{#each metadata.namedGraphs}}
             <tr>
-              {{#if this.namedGraph}}
-                <td><a href="{{this.namedGraph}}">{{this.namedGraphLabel}}</a></td>
-              {{/if}}
-              {{#unless this.namedGraph}}
+              {{#if this.namedGraphLink}}
+                <td><a href="{{this.namedGraphLink}}">{{this.namedGraphLabel}}</a></td>
+              {{else}}
                 <td>{{this.namedGraphLabel}}</td>
-              {{/unless}}
+              {{/if}}
               <td>{{this.quadsCount}}</td>
             </tr>
           {{/each}}

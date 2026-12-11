@@ -68,6 +68,22 @@ describe('renderTerm', () => {
     );
   });
 
+  it('should only link the named nodes with a safe scheme', () => {
+    strictEqual(
+      toHtml(renderTerm(rdf.namedNode('mailto:amy@example.org'))),
+      '<a href="mailto:amy@example.org">mailto:amy@example.org</a>',
+    );
+    strictEqual(
+      toHtml(renderTerm(rdf.namedNode('javascript:alert(document.domain)'))),
+      'javascript:alert(document.domain)',
+    );
+    strictEqual(toHtml(renderTerm(rdf.namedNode('JavaScript:alert(1)'))), 'JavaScript:alert(1)');
+    strictEqual(
+      toHtml(renderTerm(rdf.namedNode('data:text/html,<script>alert(1)</script>'))),
+      'data:text/html,&lt;script&gt;alert(1)&lt;/script&gt;',
+    );
+  });
+
   it('should write the other terms as N-Triples, escaped', () => {
     strictEqual(toHtml(renderTerm(rdf.literal('Amy', 'en'))), '&quot;Amy&quot;@en');
     strictEqual(toHtml(renderTerm(rdf.literal('<b>'))), '&quot;&lt;b&gt;&quot;');

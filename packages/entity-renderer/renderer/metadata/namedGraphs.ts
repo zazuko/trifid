@@ -1,5 +1,7 @@
 import { shrink } from '@zazuko/prefixes';
 
+import { safeLink } from '../../lib/safeUrl.ts';
+
 import type { QueryResultRow, RewriteResponseOptions, TrifidQuery } from 'trifid-core';
 
 /**
@@ -10,6 +12,11 @@ export interface NamedGraphCount {
   namedGraph: string;
   /** The IRI of the graph, shortened with the known prefixes. */
   namedGraphLabel: string;
+  /**
+   * The IRI of the graph, if it can be a link: only the IRIs with an `http:`,
+   * `https:` or `mailto:` scheme are links.
+   */
+  namedGraphLink?: string;
   /** The number of triples of the resource in the graph. */
   quadsCount: number;
 }
@@ -66,9 +73,11 @@ export const loadNamedGraphs = async ({
     if (graph?.termType !== 'NamedNode' || !Number.isSafeInteger(count)) {
       continue;
     }
+    const namedGraphLink = safeLink(graph.value);
     namedGraphs.push({
       namedGraph: graph.value,
       namedGraphLabel: shrink(graph.value) || graph.value,
+      ...(namedGraphLink === undefined ? {} : { namedGraphLink }),
       quadsCount: count,
     });
   }
