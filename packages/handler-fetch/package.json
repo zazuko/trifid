@@ -45,6 +45,7 @@
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",
     "oxigraph": "^0.5.13",
+    "trifid-core": "workspace:^",
     "uuid": "^14.0.3"
   },
   "devDependencies": {
@@ -52,7 +53,6 @@
     "c8": "^12.0.0",
     "fastify": "^5.12.8",
     "rimraf": "^6.1.4",
-    "trifid-core": "workspace:^",
     "typescript": "^7.0.2"
   },
   "publishConfig": {

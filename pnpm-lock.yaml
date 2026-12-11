@@ -479,6 +479,9 @@ importers:
       oxigraph:
         specifier: ^0.5.13
         version: 0.5.13
+      trifid-core:
+        specifier: workspace:^
+        version: link:../core
       uuid:
         specifier: ^14.0.3
         version: 14.0.3
@@ -495,9 +498,6 @@ importers:
       rimraf:
         specifier: ^6.1.4
         version: 6.1.4
-      trifid-core:
-        specifier: workspace:^
-        version: link:../core
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
