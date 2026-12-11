@@ -12,7 +12,8 @@ collectionPaging:
   membershipPredicate: https://cube.link/observation
   pageSize: 100
   order: asc # or desc
+  showCount: true # show the position of the page, such as 26–50 / 250
 ```
 
-The HTML page of a resource with the configured type shows one page of its members, ordered by IRI (ascending or descending), the other properties of the collection, and links to the other pages, to the other order, and to the whole description.
+The HTML page of a resource with the configured type shows one page of its members, ordered by IRI (ascending or descending), the other properties of the collection, and a navigation bar with the position of the page and icon buttons that link to the other pages, to the other order, and to the whole description.
 The other formats still return the whole description.

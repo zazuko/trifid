@@ -6,7 +6,7 @@ import { startTestInstance } from 'trifid-core/test';
 import fetchHandler from 'trifid-handler-fetch';
 
 import entityRendererTrifidPlugin from '../index.ts';
-import { parseCollectionPaging } from '../lib/collection.ts';
+import { formatCount, parseCollectionPaging, renderPageNavigation } from '../lib/collection.ts';
 
 import type { ConfigRecord } from 'trifid-core';
 
@@ -63,6 +63,15 @@ const pageLink = (body: string, rel: string): string | undefined =>
     .match(new RegExp(`<a class="entity-pagination-button" href="([^"]*)" rel="${rel}"`))?.[1]
     ?.replaceAll('&amp;', '&');
 
+/**
+ * Get the position of the page shown in the navigation.
+ *
+ * @param body The HTML of the page.
+ * @returns The position (`11–20 / 25`), or `undefined` if there is none.
+ */
+const shownPosition = (body: string): string | undefined =>
+  body.match(/<span class="entity-pagination-count"[^>]*>([^<]*)<\/span>/)?.[1];
+
 const items = (from: number, to: number) =>
   Array.from(
     { length: to - from + 1 },
@@ -78,6 +87,7 @@ describe('collection paging', () => {
 
     strictEqual(res.status, 200);
     deepStrictEqual(shownMembers(res.body), items(1, 10));
+    strictEqual(shownPosition(res.body), '1\u201310 / 25');
     strictEqual(res.body.includes('The collection'), true);
     // The blank node is described too
     strictEqual(res.body.includes('The creator'), true);
@@ -97,13 +107,16 @@ describe('collection paging', () => {
       `?${new URLSearchParams({ membersAfter: 'http://example.org/item-10' })}`,
     );
     deepStrictEqual(shownMembers(second.body), items(11, 20));
+    strictEqual(shownPosition(second.body), '11\u201320 / 25');
 
     const last = await get(pageLink(second.body, 'next') as string);
     deepStrictEqual(shownMembers(last.body), items(21, 25));
+    strictEqual(shownPosition(last.body), '21\u201325 / 25');
     strictEqual(pageLink(last.body, 'next'), undefined);
 
     const backToSecond = await get(pageLink(last.body, 'prev') as string);
     deepStrictEqual(shownMembers(backToSecond.body), items(11, 20));
+    strictEqual(shownPosition(backToSecond.body), '11\u201320 / 25');
 
     const backToFirst = await get(pageLink(backToSecond.body, 'prev') as string);
     deepStrictEqual(shownMembers(backToFirst.body), items(1, 10));
@@ -125,13 +138,18 @@ describe('collection paging', () => {
 
     const first = await get('');
     deepStrictEqual(shownMembers(first.body), items(16, 25));
+    // The position counts in the order of the page
+    strictEqual(shownPosition(first.body), '1\u201310 / 25');
     strictEqual(
-      first.body.includes('aria-label="Ordered by IRI, descending: sort ascending">&#9660;</a>'),
+      first.body.includes(
+        'aria-label="Ordered by IRI, descending: sort ascending"><svg class="entity-pagination-icon"',
+      ),
       true,
     );
 
     const second = await get(pageLink(first.body, 'next') as string);
     deepStrictEqual(shownMembers(second.body), items(6, 15));
+    strictEqual(shownPosition(second.body), '11\u201320 / 25');
 
     const last = await get(pageLink(second.body, 'next') as string);
     deepStrictEqual(shownMembers(last.body), items(1, 5));
@@ -178,7 +196,7 @@ describe('collection paging', () => {
     strictEqual(next.get('membersAfter'), 'http://example.org/item-10');
 
     const download = res.body
-      .match(/<a class="entity-pagination-download" href="([^"]*)"/)?.[1]
+      .match(/href="([^"]*)" aria-label="All members, as N-Triples"/)?.[1]
       ?.replaceAll('&amp;', '&');
     deepStrictEqual(
       [...new URLSearchParams(download)],
@@ -206,6 +224,22 @@ describe('collection paging', () => {
         label,
       );
     }
+  });
+
+  it('should not count the members when `showCount` is false', async () => {
+    await using instance = await startInstance({
+      collectionPaging: {
+        type: 'http://example.org/Collection',
+        membershipPredicate: 'http://example.org/member',
+        pageSize: 10,
+        showCount: false,
+      },
+    });
+    const res = await instance.fetch('/collection', { host: 'example.org', headers: html });
+
+    deepStrictEqual(shownMembers(res.body), items(1, 10));
+    strictEqual(res.body.includes('<nav class="entity-pagination"'), true);
+    strictEqual(shownPosition(res.body), undefined);
   });
 
   it('should not show the navigation when all the members are on one page', async () => {
@@ -300,7 +334,12 @@ describe('parseCollectionPaging', () => {
   });
 
   it('should use 100 members per page by default', () => {
-    deepStrictEqual(parseCollectionPaging(valid), { ...valid, pageSize: 100, order: 'asc' });
+    deepStrictEqual(parseCollectionPaging(valid), {
+      ...valid,
+      pageSize: 100,
+      order: 'asc',
+      showCount: true,
+    });
   });
 
   it('should reject invalid values', () => {
@@ -314,5 +353,42 @@ describe('parseCollectionPaging', () => {
     throws(() => parseCollectionPaging({ ...valid, pageSize: 1.5 }), /pageSize/);
     throws(() => parseCollectionPaging({ ...valid, pageSize: '10' }), /pageSize/);
     throws(() => parseCollectionPaging({ ...valid, order: 'random' }), /order/);
+    throws(() => parseCollectionPaging({ ...valid, showCount: 'no' }), /showCount/);
+  });
+});
+
+describe('renderPageNavigation', () => {
+  const links = {
+    first: '?',
+    next: '?membersAfter=x',
+    all: '?format=nt',
+    reversed: '?membersOrder=desc',
+  };
+
+  it('should group the digits without depending on a language', () => {
+    strictEqual(formatCount(7), '7');
+    strictEqual(formatCount(1234), '1\u202f234');
+    strictEqual(formatCount(1234567), '1\u202f234\u202f567');
+  });
+
+  it('should show the position of the page, with large numbers', () => {
+    const navigation = renderPageNavigation('asc', links, {
+      start: 1001,
+      end: 1100,
+      total: 1234567,
+    });
+    strictEqual(
+      navigation.includes(
+        '<span class="entity-pagination-count" aria-label="Members 1001 to 1100 of 1234567">1\u202f001\u20131\u202f100 / 1\u202f234\u202f567</span>',
+      ),
+      true,
+    );
+  });
+
+  it('should only use icons, without visible text', () => {
+    const navigation = renderPageNavigation('asc', links);
+    strictEqual(navigation.includes('entity-pagination-count'), false);
+    // Once the tags are removed, nothing is left to read
+    strictEqual(navigation.replace(/<[^>]*>/g, '').trim(), '');
   });
 });

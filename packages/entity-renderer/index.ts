@@ -279,6 +279,7 @@ const factory: TrifidPlugin = async (trifid) => {
                   rewriteResponse,
                   headers: queryHeaders,
                   signal: getRequestSignal(request),
+                  logger,
                 })
               : undefined;
 
@@ -362,7 +363,9 @@ const factory: TrifidPlugin = async (trifid) => {
               : iri,
           });
           // The navigation is shown before and after the members of a collection with several pages
-          const pageNavigation = page ? renderPageNavigation(page.order, page.links) : '';
+          const pageNavigation = page
+            ? renderPageNavigation(page.order, page.links, page.position)
+            : '';
           const entityHtml = pageNavigation
             ? `${pageNavigation}\n${renderedEntityHtml}\n${pageNavigation}`
             : renderedEntityHtml;

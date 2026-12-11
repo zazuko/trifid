@@ -247,11 +247,15 @@ A request whose IRI contains a character that cannot appear in such a query (`<`
   - `pageSize`: The number of members on a page, from `1` to `10000`, `100` by default.
   - `order`: The order of the members, by IRI: `asc` (ascending, by default) or `desc` (descending).
     A visitor can change it with the `membersOrder` query parameter.
+  - `showCount`: Whether to count the members, to show the position of the page (`26–50 / 250`), `true` by default.
+    Counting takes one more query on each page: set it to `false` if it is too slow on the endpoint.
+    If the count fails, the page is shown without it.
 
   The HTML page of a resource with that type shows:
   - the members of the current page, ordered by IRI in the configured order: the members that are not IRIs (blank nodes or literals) are not shown;
   - the other properties of the collection, with one level of blank nodes: the configured `resourceGraphQuery` is not used for these pages;
-  - when the members do not fit on one page, a navigation bar before and after them, with symbols only (`«` `‹` `›` for the first, previous and next pages, with the `membersAfter` and `membersBefore` query parameters, `▲` or `▼` to reverse the order, and `⤓ N-Triples` for the whole description).
+  - when the members do not fit on one page, a navigation bar before and after them, without any word, so that it reads the same in all languages:
+    the position of the page and the number of members (`26–50 / 250`), and buttons with inline SVG icons for the first, previous and next pages (with the `membersAfter` and `membersBefore` query parameters), to reverse the order, and to download the whole description as N-Triples.
     Its links keep the other query parameters of the request, and have labels for assistive technologies.
 
   The other formats (Turtle, N-Triples, JSON-LD, …) still return the whole description.

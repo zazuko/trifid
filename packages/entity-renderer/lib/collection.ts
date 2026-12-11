@@ -23,6 +23,8 @@ export interface CollectionPagingConfig {
   pageSize: number;
   /** The order of the members, by IRI. */
   order: MembersOrder;
+  /** Whether to count the members, to show the position of the page. */
+  showCount: boolean;
 }
 
 /**
@@ -86,6 +88,20 @@ const parseOrder = (value: unknown, name: string): MembersOrder => {
 };
 
 /**
+ * Check a boolean option.
+ *
+ * @param value The configured value.
+ * @param name The name of the option, for the error message.
+ * @returns The value.
+ */
+const parseBoolean = (value: unknown, name: string): boolean => {
+  if (typeof value !== 'boolean') {
+    throw new Error(`\`collectionPaging.${name}\` must be \`true\` or \`false\``);
+  }
+  return value;
+};
+
+/**
  * Validate the `collectionPaging` option.
  *
  * @param value The configured value.
@@ -114,6 +130,7 @@ export const parseCollectionPaging = (value: unknown): CollectionPagingConfig | 
     membershipPredicate: parseIri(options.membershipPredicate, 'membershipPredicate'),
     pageSize: pageSize as number,
     order: parseOrder(options.order ?? 'asc', '`collectionPaging.order`'),
+    showCount: parseBoolean(options.showCount ?? true, 'showCount'),
   };
 };
 
@@ -225,38 +242,104 @@ export interface PageLinks {
 }
 
 /**
- * Render the navigation between the pages, with symbols only: the labels are
- * only given to assistive technologies.
+ * The icons of the navigation, as the content of a 24×24 SVG drawn with strokes.
+ */
+const icons = {
+  first: '<path d="M11 17l-5-5 5-5"/><path d="M18 17l-5-5 5-5"/>',
+  previous: '<path d="M15 18l-6-6 6-6"/>',
+  next: '<path d="M9 18l6-6-6-6"/>',
+  ascending:
+    '<path d="M7 20V4"/><path d="M3 8l4-4 4 4"/><path d="M14 8h3"/><path d="M14 12h5"/><path d="M14 16h7"/>',
+  descending:
+    '<path d="M7 4v16"/><path d="M3 16l4 4 4-4"/><path d="M14 8h7"/><path d="M14 12h5"/><path d="M14 16h3"/>',
+  download: '<path d="M12 4v11"/><path d="M7 10l5 5 5-5"/><path d="M5 20h14"/>',
+} as const;
+
+/**
+ * Render an icon of the navigation, hidden from assistive technologies.
+ *
+ * @param name The name of the icon.
+ * @returns The SVG of the icon.
+ */
+const icon = (name: keyof typeof icons): string =>
+  `<svg class="entity-pagination-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${icons[name]}</svg>`;
+
+/**
+ * Format a number without depending on a language: digits grouped by three,
+ * with narrow no-break spaces (`1 234 567`).
+ *
+ * @param value The number.
+ * @returns The formatted number.
+ */
+export const formatCount = (value: number): string =>
+  String(value).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f');
+
+/**
+ * The position of a page among all the members.
+ */
+export interface PagePosition {
+  /** The position of the first member of the page, from 1. */
+  start: number;
+  /** The position of the last member of the page. */
+  end: number;
+  /** The number of members of the collection. */
+  total: number;
+}
+
+/**
+ * Render the navigation between the pages, with icons and numbers only: the
+ * labels are only given to assistive technologies.
  *
  * @param order The order of the members on the page.
  * @param links The links of the page.
+ * @param position The position of the page, if the members were counted.
  * @returns The HTML of the navigation, or an empty string when all the members are on this page.
  */
-export const renderPageNavigation = (order: MembersOrder, links: PageLinks): string => {
+export const renderPageNavigation = (
+  order: MembersOrder,
+  links: PageLinks,
+  position?: PagePosition,
+): string => {
   if (links.previous === undefined && links.next === undefined) {
     return '';
   }
 
   // A page that does not exist is shown as a disabled button
-  const button = (href: string | undefined, symbol: string, label: string, rel?: string) =>
+  const button = (
+    href: string | undefined,
+    content: string,
+    label: string,
+    rel?: string,
+    className = 'entity-pagination-button',
+  ) =>
     href === undefined
-      ? `<span class="entity-pagination-button" aria-disabled="true" aria-label="${label}">${symbol}</span>`
-      : `<a class="entity-pagination-button" href="${escapeHtml(href)}"${rel ? ` rel="${rel}"` : ''} aria-label="${label}">${symbol}</a>`;
+      ? `<span class="${className}" aria-disabled="true" aria-label="${label}">${content}</span>`
+      : `<a class="${className}" href="${escapeHtml(href)}"${rel ? ` rel="${rel}"` : ''} aria-label="${label}">${content}</a>`;
   const ascending = order === 'asc';
+  const count = position
+    ? `<span class="entity-pagination-count" aria-label="Members ${position.start} to ${position.end} of ${position.total}">${
+        position.end >= position.start
+          ? `${formatCount(position.start)}\u2013${formatCount(position.end)}`
+          : '0'
+      } / ${formatCount(position.total)}</span>`
+    : '';
   return [
     '<nav class="entity-pagination" aria-label="Pages of the members">',
-    button(links.previous === undefined ? undefined : links.first, '&laquo;', 'First page'),
-    button(links.previous, '&lsaquo;', 'Previous page', 'prev'),
-    button(links.next, '&rsaquo;', 'Next page', 'next'),
-    // The symbol shows the current order; the link reverses it
+    count,
+    '<span class="entity-pagination-buttons">',
+    button(links.previous === undefined ? undefined : links.first, icon('first'), 'First page'),
+    button(links.previous, icon('previous'), 'Previous page', 'prev'),
+    button(links.next, icon('next'), 'Next page', 'next'),
+    // The icon shows the current order; the link reverses it
     button(
       links.reversed,
-      ascending ? '&#9650;' : '&#9660;',
+      icon(ascending ? 'ascending' : 'descending'),
       ascending
         ? 'Ordered by IRI, ascending: sort descending'
         : 'Ordered by IRI, descending: sort ascending',
     ),
-    `<a class="entity-pagination-download" href="${escapeHtml(links.all)}" aria-label="All members, as N-Triples">&#10515; N-Triples</a>`,
+    button(links.all, icon('download'), 'All members, as N-Triples'),
+    '</span>',
     '</nav>',
   ].join('\n');
 };
@@ -273,6 +356,8 @@ export interface CollectionPage {
   order: MembersOrder;
   /** The links to the other pages. */
   links: PageLinks;
+  /** The position of the page, if the members were counted. */
+  position?: PagePosition;
 }
 
 /**
@@ -293,6 +378,8 @@ export interface LoadCollectionPageOptions {
   headers: Record<string, string>;
   /** The signal that aborts the queries. */
   signal?: AbortSignal;
+  /** The logger, for the counts that fail. */
+  logger?: { warn: (message: string) => void };
 }
 
 /**
@@ -314,6 +401,7 @@ export const loadCollectionPage = async ({
   rewriteResponse,
   headers,
   signal,
+  logger,
 }: LoadCollectionPageOptions): Promise<CollectionPage | undefined> => {
   const { type, membershipPredicate, pageSize } = config;
   const { after, before, order } = readPageParameters(searchParams, config.order);
@@ -378,12 +466,44 @@ LIMIT ${pageSize + 1}`,
 
   const first = members[0];
   const last = members[members.length - 1];
+
+  // Count the members, and the ones before the page, in one pass. The first
+  // member comes from the endpoint: it is only put in the query when it is safe.
+  let position: PagePosition | undefined;
+  if (config.showCount && (first === undefined || isSafeIri(first))) {
+    try {
+      const [counts] = await query(
+        `SELECT (COUNT(?member) AS ?total) ${
+          first === undefined
+            ? ''
+            : `(SUM(IF(STR(?member) ${order === 'asc' ? '<' : '>'} "${first}", 1, 0)) AS ?before)`
+        } WHERE {
+  <${iri}> <${membershipPredicate}> ?member .
+  FILTER(isIRI(?member))
+}`,
+        { select: true, headers, signal },
+      );
+      const total = Number.parseInt(counts?.total?.value ?? '', 10);
+      const preceding = Number.parseInt(counts?.before?.value ?? '0', 10);
+      if (Number.isSafeInteger(total) && Number.isSafeInteger(preceding)) {
+        position = { start: preceding + 1, end: preceding + members.length, total };
+      }
+    } catch (error) {
+      if (signal?.aborted) {
+        throw error;
+      }
+      // The page is still useful without the count
+      logger?.warn(`Could not count the members of <${iri}>: ${(error as Error).message}`);
+    }
+  }
+
   const hasPrevious = before === undefined ? after !== undefined : hasMore;
   const hasNext = before === undefined ? hasMore : true;
   return {
     dataset,
     count: members.length,
     order,
+    position,
     links: {
       first: linkWith(searchParams),
       previous:
