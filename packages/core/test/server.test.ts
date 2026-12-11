@@ -11,15 +11,19 @@ const configPath = join(currentDir, 'support', 'cli', 'config.yaml');
 /**
  * Start the CLI with the given arguments, and wait until the server listens.
  *
+ * @param signal The signal of the test: the process is killed when it ends.
  * @param args Arguments of the CLI.
  * @returns The output of the CLI, until the server listens or the process exits.
  */
-const runServer = (args: string[]): Promise<string> => {
+const runServer = (signal: AbortSignal, args: string[]): Promise<string> => {
   return new Promise((resolve) => {
     const child = spawn(process.execPath, [serverPath, ...args], {
       cwd: currentDir,
       stdio: ['ignore', 'pipe', 'pipe'],
+      signal,
     });
+    // Killed by the signal, once the test is over: nothing to report
+    child.on('error', () => {});
     let output = '';
     const onData = (chunk: Buffer) => {
       output += chunk.toString();
@@ -30,19 +34,32 @@ const runServer = (args: string[]): Promise<string> => {
     child.stdout.on('data', onData);
     child.stderr.on('data', onData);
     child.on('exit', () => resolve(output));
-    // Never wait forever
-    setTimeout(() => child.kill(), 20000).unref();
   });
 };
 
-describe('server CLI', () => {
-  it('should start with a configuration file given with a relative path', async () => {
-    const output = await runServer(['-c', relative(currentDir, configPath)]);
-    match(output, /Server listening on/);
-  });
+/**
+ * Each test starts a Node process, which loads Trifid and the OpenTelemetry
+ * SDK: this can take a while when the machine is busy, as when all the tests
+ * run at once.
+ */
+const timeout = 60000;
 
-  it('should start with a configuration file given with an absolute path', async () => {
-    const output = await runServer(['-c', configPath]);
-    match(output, /Server listening on/);
-  });
+describe('server CLI', () => {
+  it(
+    'should start with a configuration file given with a relative path',
+    { timeout },
+    async (t) => {
+      const output = await runServer(t.signal, ['-c', relative(currentDir, configPath)]);
+      match(output, /Server listening on/);
+    },
+  );
+
+  it(
+    'should start with a configuration file given with an absolute path',
+    { timeout },
+    async (t) => {
+      const output = await runServer(t.signal, ['-c', configPath]);
+      match(output, /Server listening on/);
+    },
+  );
 });
