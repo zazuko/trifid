@@ -70,7 +70,7 @@ plugins:
 | `embedLists`         | `true`                     | Show the RDF lists as ordered lists                                                     |
 | `maxLevel`           | `3`                        | The maximum depth of the embedded nodes                                                 |
 | `debug`              | `false`                    | Add a table with all the triples fetched for the resource below it                      |
-| `showNamedGraphs`    | `true`                     | Add a table with the number of triples in each named graph below the resource           |
+| `showNamedGraphs`    | `true`                     | Add a table with the number of triples of the resource in each named graph below it, see `namedGraphsQuery` |
 
 The default `labelProperties` are `foaf:name`, `skos:prefLabel`, `schema:name` and `rdfs:label`:
 
@@ -224,12 +224,32 @@ A request whose IRI contains a character that cannot appear in such a query (`<`
 
 - `resourceExistsQuery`: The `ASK` query to check whether the resources exists or not (default value is `ASK { <{{iri}}> ?p ?o }`).
 - `resourceGraphQuery`: The query to fetch the actual triples of the resource (default value is `DESCRIBE <{{iri}}>`).
-- `resourceGraphQueryAcceptHeader`: The value to set in the `Accept` header when performing the resource graph query (default value is `application/n-quads`).
+- `resourceGraphQueryAcceptHeader`: The value to set in the `Accept` header when performing the resource graph query (default value is `application/n-triples, text/turtle;q=0.9`).
+  The answer is parsed according to its `Content-Type`, which can be any RDF format: N-Triples, Turtle, N-Quads, TriG, JSON-LD or RDF/XML.
+  As a `DESCRIBE` returns a graph, N-Triples is enough, and all common endpoints can return it, or Turtle; the named graphs are read with `namedGraphsQuery`.
 - `containerExistsQuery`: The `ASK` query to check whether the container exists or not.
   By default, a container exists if the IRI of some subject starts with the IRI of the container (`ASK { ?s a ?o. FILTER STRSTARTS(STR(?s), "{{iri}}") }`).
 - `containerGraphQuery`: The query to fetch the actual triples of the container.
   By default, it returns the types of the subjects whose IRI starts with the IRI of the container (`CONSTRUCT { ?s a ?o. } WHERE { ?s a ?o. FILTER STRSTARTS(STR(?s), "{{iri}}") }`).
-- `containerGraphQueryAcceptHeader`: The value to set in the `Accept` header when performing the container graph query (default value is `application/n-quads`).
+- `containerGraphQueryAcceptHeader`: The value to set in the `Accept` header when performing the container graph query (default value is `application/n-triples, text/turtle;q=0.9`).
+- `namedGraphsQuery`: The `SELECT` query that gives the named graphs the resource has triples in, for the table shown with `showNamedGraphs`.
+  It returns the IRI of each graph in `?graph`, and its number of triples in `?count`.
+  By default, it counts the triples whose subject is the resource, in each named graph:
+
+  ```sparql
+  SELECT ?graph (COUNT(*) AS ?count)
+  WHERE {
+    GRAPH ?graph {
+      <{{iri}}> ?p ?o
+    }
+  }
+  GROUP BY ?graph
+  ORDER BY DESC(?count)
+  ```
+
+  It is a query of its own because most endpoints do not tell which named graphs the triples of a `DESCRIBE` come from, and some put them all in the default graph.
+  It only runs for the HTML page of a resource (not a container) when the table is shown; when it fails, the page is shown without the table.
+  The table only lists named graphs, and is not shown when the resource is in none of them.
 - `resourceNoSlash`: If set to `true`, an IRI ending with a `/` is handled as a container, using `containerExistsQuery` and `containerGraphQuery` instead of the resource queries.
   If set to `false`, it is handled as any other resource, and the container logic never runs.
   Set it to `false` if the IRIs of your resources end with a `/`.

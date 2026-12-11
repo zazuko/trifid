@@ -2,11 +2,24 @@ export const defaultConfiguration = {
   resourceNoSlash: true,
   resourceExistsQuery: 'ASK { <{{iri}}> ?p ?o }',
   resourceGraphQuery: 'DESCRIBE <{{iri}}>',
-  resourceGraphQueryAcceptHeader: 'application/n-quads',
+  // A DESCRIBE result is a graph: N-Triples is enough, and the endpoints that
+  // cannot return it can answer with Turtle. The named graphs are read with
+  // `namedGraphsQuery` instead.
+  resourceGraphQueryAcceptHeader: 'application/n-triples, text/turtle;q=0.9',
   containerExistsQuery: 'ASK { ?s a ?o. FILTER STRSTARTS(STR(?s), "{{iri}}") }',
   containerGraphQuery:
     'CONSTRUCT { ?s a ?o. } WHERE { ?s a ?o. FILTER STRSTARTS(STR(?s), "{{iri}}") }',
-  containerGraphQueryAcceptHeader: 'application/n-quads',
+  containerGraphQueryAcceptHeader: 'application/n-triples, text/turtle;q=0.9',
+  namedGraphsQuery: `
+    SELECT ?graph (COUNT(*) AS ?count)
+    WHERE {
+      GRAPH ?graph {
+        <{{iri}}> ?p ?o
+      }
+    }
+    GROUP BY ?graph
+    ORDER BY DESC(?count)
+  `,
   redirectQuery: `
     PREFIX http2011: <http://www.w3.org/2011/http#>
     PREFIX http2006: <http://www.w3.org/2006/http#>
