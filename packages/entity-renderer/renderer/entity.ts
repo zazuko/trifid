@@ -5,6 +5,7 @@ import { ns } from '@zazuko/rdf-entity-webcomponent/src/namespaces.js';
 import { getBuilderOptions } from '@zazuko/rdf-entity-webcomponent/src/options.js';
 import type { BuilderOptions } from '@zazuko/rdf-entity-webcomponent/src/types.js';
 import rdf from '@zazuko/env';
+import { getQueryParameter } from '../lib/queryParameters.ts';
 import { LabelLoader } from './labels/labelLoader.ts';
 import { TrifidResourceDescription } from './web-component/TrifidResourceDescription.ts';
 
@@ -143,35 +144,45 @@ const getRendererConfig = (req: any, options: Record<string, any> = {}) => {
   Object.assign(rendererConfig, parseWebComponentOptions(options));
 
   // Honor parameters in the request
-  if (req.query.technicalCues !== undefined) {
-    rendererConfig.technicalCues = toBoolean(req.query.technicalCues);
+  const param = (name: string) => getQueryParameter(req.query, name);
+
+  const technicalCues = param('technicalCues');
+  if (technicalCues !== undefined) {
+    rendererConfig.technicalCues = toBoolean(technicalCues);
   }
 
-  if (req.query.embedNamedNodes !== undefined) {
-    rendererConfig.embedNamedNodes = toBoolean(req.query.embedNamedNodes);
+  const embedNamedNodes = param('embedNamedNodes');
+  if (embedNamedNodes !== undefined) {
+    rendererConfig.embedNamedNodes = toBoolean(embedNamedNodes);
   }
 
-  if (req.query.embedBlankNodes !== undefined) {
-    rendererConfig.embedBlankNodes = toBoolean(req.query.embedBlankNodes);
+  const embedBlankNodes = param('embedBlankNodes');
+  if (embedBlankNodes !== undefined) {
+    rendererConfig.embedBlankNodes = toBoolean(embedBlankNodes);
   }
 
-  if (req.query.embedLists !== undefined) {
-    rendererConfig.embedLists = toBoolean(req.query.embedLists);
+  const embedLists = param('embedLists');
+  if (embedLists !== undefined) {
+    rendererConfig.embedLists = toBoolean(embedLists);
   }
 
-  if (req.query.maxLevel !== undefined) {
-    rendererConfig.maxLevel = parseInt(req.query.maxLevel);
+  // An invalid depth is ignored: it would remove the limit
+  const maxLevel = param('maxLevel');
+  if (maxLevel !== undefined && /^\d{1,3}$/.test(maxLevel) && parseInt(maxLevel, 10) > 0) {
+    rendererConfig.maxLevel = parseInt(maxLevel, 10);
   }
 
-  if (req.query.debug !== undefined) {
-    rendererConfig.debug = toBoolean(req.query.debug);
+  const debug = param('debug');
+  if (debug !== undefined) {
+    rendererConfig.debug = toBoolean(debug);
   }
 
   // The requested language comes first, followed by the configured ones
-  if (req.query.lang) {
+  const lang = param('lang');
+  if (lang) {
     rendererConfig.preferredLanguages = [
-      req.query.lang,
-      ...rendererConfig.preferredLanguages.filter((lang: string) => lang !== req.query.lang),
+      lang,
+      ...rendererConfig.preferredLanguages.filter((value: string) => value !== lang),
     ];
   }
 
@@ -181,11 +192,12 @@ const getRendererConfig = (req: any, options: Record<string, any> = {}) => {
   const languageSource = req.session.get('languageSource');
   const isUserLanguage = languageSource !== undefined && languageSource !== 'default';
   rendererConfig.highlightLanguage =
-    req.query.highlightLanguage ||
+    param('highlightLanguage') ||
     (isUserLanguage ? currentLanguage : options.highlightLanguage || currentLanguage);
 
-  if (req.query.compactMode !== undefined) {
-    rendererConfig.compactMode = toBoolean(req.query.compactMode);
+  const compactMode = param('compactMode');
+  if (compactMode !== undefined) {
+    rendererConfig.compactMode = toBoolean(compactMode);
   }
 
   if (rendererConfig.compactMode !== undefined) {
@@ -193,8 +205,9 @@ const getRendererConfig = (req: any, options: Record<string, any> = {}) => {
     rendererConfig.groupPropertiesByValue = rendererConfig.compactMode;
   }
 
-  if (req.query.simplifiedMode !== undefined) {
-    rendererConfig.simplifiedMode = toBoolean(req.query.simplifiedMode);
+  const simplifiedMode = param('simplifiedMode');
+  if (simplifiedMode !== undefined) {
+    rendererConfig.simplifiedMode = toBoolean(simplifiedMode);
   }
 
   if (rendererConfig.simplifiedMode) {

@@ -78,6 +78,13 @@ describe('trifid-plugin-yasgui', () => {
       }
     });
 
+    it('should keep the query string when it adds the trailing slash', async () => {
+      await using instance = await startInstance();
+      const res = await instance.fetch('/sparql?endpoint=%2Fquery&a=b', { redirect: 'manual' });
+      strictEqual(res.status, 302);
+      strictEqual(res.headers.get('location'), '/sparql/?endpoint=%2Fquery&a=b');
+    });
+
     const staticFiles = [
       ['static CSS style', '/yasgui-dist/yasgui.min.css'],
       ['static JavaScript script', '/yasgui-dist/yasgui.min.js'],

@@ -9,6 +9,7 @@ import rdf from '@zazuko/env';
 import type { NamedNode } from '@rdfjs/types';
 import type { RewriteResponseOptions, TrifidQuery } from 'trifid-core';
 
+import { fromEndpoint } from './endpoint.ts';
 import { isSafeIri } from './iri.ts';
 
 /**
@@ -497,7 +498,8 @@ LIMIT ${pageSize + 1}`,
   );
   const contentType = (description.contentType.split(';')[0] ?? '').trim().toLowerCase();
   const quads = parsers.import(contentType || 'application/n-triples', description.response);
-  const dataset = await rdf.dataset().import(quads as never);
+  // The response is read here, after the query: its failure is also one of the endpoint
+  const dataset = await fromEndpoint(rdf.dataset().import(quads as never));
 
   const subject = rdf.namedNode(rewrite(iri, rewriteResponse));
   const predicate: NamedNode = rdf.namedNode(rewrite(membershipPredicate, rewriteResponse));

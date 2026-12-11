@@ -37,7 +37,11 @@ The plugin uses the following defaults for the i18n package:
 - `extension`: `.json`
 - `indent`: two spaces
 - `objectNotation`: `true`, so that a key like `nav.home` reads the `home` field of the `nav` object
+- `updateFiles`: `false`, so that the missing keys are not written to the JSON files while Trifid runs
+- `syncFiles`: `false`, so that the keys are not copied from one JSON file to the others
 - `logDebugFn`, `logWarnFn`, `logErrorFn`: functions that do nothing, so that the i18n package does not log anything
+
+The globals of Trifid are merged into the configuration of every plugin: only the [options of the i18n package](https://www.npmjs.com/package/i18n#list-of-all-configuration-options) are given to it, the other fields (such as `endpoints`) are ignored.
 
 ## Language selection
 
@@ -56,7 +60,7 @@ globals:
 The plugin translates into the selected language, from its file in `directory`.
 `locales` only lists the files that the i18n package loads when it starts; it does not change which languages can be selected.
 
-`defaultLocale` is the default language of `globals.languages` unless it is set: the i18n package uses it when there is no file for the selected language, and for its own fallbacks, such as `retryInDefaultLocale`.
+`defaultLocale` is the default language of `globals.languages` unless it is set (its `default`, or else its first `supported` language, as for Trifid core): the i18n package uses it when there is no file for the selected language, and for its own fallbacks, such as `retryInDefaultLocale`.
 
 The options of the i18n package that detect the locale from the request (`queryParameter`, `cookie`, `header`) have no effect.
 
@@ -87,4 +91,4 @@ const label = t('nav.home');
 
 If a key has no translation, the key itself is returned.
 A default text can be given after a `:`, for example `{{i18n "nav.home:Home"}}` returns `Home` if `nav.home` has no translation.
-Note that by default the i18n package also writes missing keys to the JSON files; set `updateFiles: false` to prevent this.
+The missing keys are not written to the JSON files; set `updateFiles: true` to add them, while developing for example.

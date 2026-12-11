@@ -12,9 +12,11 @@ jobs:
     name: Release
     runs-on: ubuntu-latest
 
+    # Git pushes, the release pull request and the GitHub releases all use the GitHub App
+    # token generated below, so GITHUB_TOKEN only needs to read the repository and to
+    # request an OIDC token for npm trusted publishing with provenance
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
       id-token: write
 
     steps:

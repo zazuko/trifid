@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { resolve } from 'import-meta-resolve';
 import fastifyStatic from '@fastify/static';
-import { getRequestUrl, joinSubpath, serializeForScript } from 'trifid-core';
+import { joinSubpath, serializeForScript } from 'trifid-core';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { TrifidPlugin } from 'trifid-core';
@@ -56,13 +56,34 @@ const factory: TrifidPlugin = async (trifid) => {
   const acceptBlankNodes = !!acceptBlankNodesConfig;
   const dataLabelProperty = dataLabelPropertyConfig || 'rdfs:label';
   const schemaLabelProperty = schemaLabelPropertyConfig || 'rdfs:label';
-  const language = languageConfig || 'en';
-  const languages = languagesConfig || [
-    { code: 'en', label: 'English' },
-    { code: 'de', label: 'German' },
-    { code: 'fr', label: 'French' },
-    { code: 'it', label: 'Italian' },
-  ];
+  // The globals are merged into the configuration of every plugin: with
+  // `globals.languages`, `languages` is the `default` and `supported` languages
+  // of the instance, not a list of languages for Graph Explorer
+  const languages = Array.isArray(languagesConfig)
+    ? (languagesConfig as unknown[])
+    : [
+        { code: 'en', label: 'English' },
+        { code: 'de', label: 'German' },
+        { code: 'fr', label: 'French' },
+        { code: 'it', label: 'Italian' },
+      ];
+  const languageCodes = languages.map((item) => (item as { code?: unknown } | null)?.code);
+
+  /**
+   * Get the language selected by default to display the labels: the
+   * configured one, or else the language of the request, when it is in the
+   * list of languages, or else `en`.
+   *
+   * @param request The request.
+   * @returns The language.
+   */
+  const getLanguage = (request: FastifyRequest): unknown => {
+    if (languageConfig) {
+      return languageConfig;
+    }
+    const currentLanguage = request.session.get('currentLanguage');
+    return languageCodes.includes(currentLanguage) ? currentLanguage : 'en';
+  };
   const title = titleConfig || 'Graph Explorer';
 
   const settingsPreset =
@@ -90,14 +111,13 @@ const factory: TrifidPlugin = async (trifid) => {
        * @param reply Reply.
        */
       const handler = async (request: FastifyRequest, reply: FastifyReply) => {
-        const fullUrl = getRequestUrl(request);
-        const fullUrlObject = new URL(fullUrl);
-        const fullUrlPathname = fullUrlObject.pathname;
-
-        // Enforce trailing slash. The redirect is a path on this instance: a single
-        // leading slash, as a Location starting with `//` would lead to another host.
-        if (fullUrlPathname.slice(-1) !== '/') {
-          reply.redirect(`/${fullUrlPathname.replace(/^\/+/, '')}/`);
+        // Enforce trailing slash, and keep the query string (such as `resources`)
+        const queryIndex = request.url.indexOf('?');
+        const path = queryIndex === -1 ? request.url : request.url.slice(0, queryIndex);
+        if (!path.endsWith('/')) {
+          const query = queryIndex === -1 ? '' : request.url.slice(queryIndex);
+          // A location starting with `//` would point at another host
+          reply.redirect(`/${path.replace(/^\/+/, '')}/${query}`);
           return reply;
         }
 
@@ -121,7 +141,7 @@ const factory: TrifidPlugin = async (trifid) => {
               acceptBlankNodes,
               dataLabelProperty,
               schemaLabelProperty,
-              language,
+              language: getLanguage(request),
               languages,
               settingsPreset,
             }),

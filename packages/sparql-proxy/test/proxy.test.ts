@@ -180,12 +180,26 @@ describe('sparql-proxy queries', () => {
     await instance.fetch(`/query?query=${query}&format=tsv`, {
       headers: { accept: 'application/sparql-results+xml' },
     });
+    // An inherited property is not a configured format
+    await instance.fetch(`/query?query=${query}&format=constructor`, {
+      headers: { accept: 'application/sparql-results+xml' },
+    });
+    // The first value of a repeated format is used
+    await instance.fetch(`/query?query=${query}&format=csv&format=tsv`, {
+      headers: { accept: 'application/sparql-results+xml' },
+    });
     // Without an accept header, the results are asked for as JSON
     await instance.fetch(`/query?query=${query}`, { host: 'localhost' });
 
     deepEqual(
       endpoint.requests.map((request) => request.headers.accept),
-      ['text/csv', 'application/sparql-results+xml', 'application/sparql-results+json'],
+      [
+        'text/csv',
+        'application/sparql-results+xml',
+        'application/sparql-results+xml',
+        'text/csv',
+        'application/sparql-results+json',
+      ],
     );
   });
 

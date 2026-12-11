@@ -18,10 +18,8 @@ import {
   getRequestRewriteConfiguration,
   selectEndpointName,
 } from './lib/endpoints.ts';
-import { getQuery } from './lib/query.ts';
+import { getQuery, readQueryParameters } from './lib/query.ts';
 import { fetchServiceDescription, sendServiceDescription } from './lib/serviceDescription.ts';
-
-import type { ProxyQueryParameters } from './lib/query.ts';
 
 const oneMonthSeconds = 60 * 60 * 24 * 30; // `maxAge` of cookies is in seconds
 
@@ -82,7 +80,7 @@ const factory: TrifidPlugin = async (trifid) => {
         // Browsers must use the media type of the responses, and not guess another one
         reply.header('X-Content-Type-Options', 'nosniff');
 
-        const queryParams = request.query as ProxyQueryParameters;
+        const queryParams = readQueryParameters(request.query);
 
         // Select the endpoint, and remember it in a cookie
         const savedEndpointName = request.cookies.endpointName;
@@ -107,7 +105,7 @@ const factory: TrifidPlugin = async (trifid) => {
         const fullUrlPathname = fullUrlObject.pathname;
 
         // Handle Service Description request
-        if (Object.keys(queryParams).length === 0 && request.method === 'GET') {
+        if (Object.keys(request.query ?? {}).length === 0 && request.method === 'GET') {
           return sendServiceDescription(request, reply, await serviceDescription, fullUrl);
         }
 
@@ -173,7 +171,8 @@ const factory: TrifidPlugin = async (trifid) => {
 
         try {
           let acceptHeader = request.headers.accept || 'application/sparql-results+json';
-          if (queryParams.format) {
+          // Only the configured formats, and not the inherited properties (`constructor`)
+          if (queryParams.format && Object.hasOwn(options.formats, queryParams.format)) {
             acceptHeader = options.formats[queryParams.format] || acceptHeader;
           }
 

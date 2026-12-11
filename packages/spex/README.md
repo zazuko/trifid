@@ -41,5 +41,8 @@ The following options are supported (all of them optional):
 - `forceIntrospection`: force introspection (default: `false`)
 - `template`: Path to an alternative template (default: `views/index.hbs` of this package)
 
+The static files of SPEX are served at `/spex/static/` (under the subpath of the instance), whatever the `paths` of the plugin.
+An alternative template loads them from `{{subpath}}spex/static/`, such as `{{subpath}}spex/static/spex.umd.cjs`, so that they are found from any page.
+
 SPEX queries the SPARQL endpoint from the browser, so the `user` and `password` values are embedded in the HTML page sent to every visitor.
 Only use them for credentials that may be public, such as those of a read-only account.

@@ -14,12 +14,11 @@
     "url": "https://github.com/zazuko/trifid/issues"
   },
   "scripts": {
-    "test": "c8 --all --exclude='**/*.d.ts' --exclude='**/types/**' --exclude='test/**' --exclude=dist --exclude=scripts --exclude=coverage --reporter=lcov --reporter=text node --conditions=source --test --test-timeout=20000 test/**.test.ts test/**/*.test.ts",
-    "watch": "nodemon server.ts",
+    "test": "c8 --all --exclude='**/*.d.ts' --exclude='**/types/**' --exclude='test/**' --exclude=dist --exclude=scripts --exclude=coverage --reporter=lcov --reporter=text node --conditions=source --test --test-timeout=20000 'test/**/*.test.ts'",
+    "watch": "node --conditions=source --watch server.ts",
     "typecheck": "tsc -p tsconfig.test.json",
     "build": "tsc && node scripts/copy-assets.ts",
-    "clean": "rimraf *.tgz dist/ coverage/",
-    "release": "changeset publish"
+    "clean": "rimraf *.tgz dist/ coverage/"
   },
   "files": [
     "dist/",
@@ -97,7 +96,6 @@
     "@types/lodash": "^4.17.28",
     "@types/node": "^26.6.11",
     "c8": "^12.0.0",
-    "nodemon": "^3.1.14",
     "rimraf": "^6.1.4",
     "typescript": "^7.0.2"
   },

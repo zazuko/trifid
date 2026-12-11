@@ -28,6 +28,7 @@ import {
 } from './lib/collection.ts';
 import { streamNTriples } from './lib/ntriples.ts';
 import { EndpointError, fromEndpoint } from './lib/endpoint.ts';
+import { getQueryParameter } from './lib/queryParameters.ts';
 import { persistRenderingOptions } from './lib/renderingOptions.ts';
 
 import { createEntityRenderer } from './renderer/entity.ts';
@@ -90,8 +91,11 @@ const factory: TrifidPlugin = async (trifid) => {
     }
   >();
   if (datasetBaseUrls.length === 0) {
+    // Without a dataset base URL, there is nothing to rewrite: `auto` disables
+    // the rewriting, and `true` fails, as there is no value to replace
+    sparqlGetRewriteConfiguration(rewriteConfigValue, undefined, subpath);
     dbu.set('default', {
-      rewrite: rewriteConfigValue,
+      rewrite: false,
       replaceIri: (iri) => iri,
       iriOrigin: (iri) => iri,
       datasetBaseUrl: '',
@@ -192,12 +196,11 @@ const factory: TrifidPlugin = async (trifid) => {
         if (rememberRenderingOptions) {
           persistRenderingOptions(request, reply);
         }
-        const q = request.query as Record<string, any>;
-
         // Get the endpoint name from the query parameter or from the cookie (if allowed)
         const savedEndpointName = request.cookies.endpointName || DEFAULT_ENDPOINT_NAME;
-        let endpointName = q.endpoint || savedEndpointName;
-        endpointName = endpointName.replace(/[^a-z0-9-]/gi, '');
+        const endpointName = (
+          getQueryParameter(request.query, 'endpoint') || savedEndpointName
+        ).replace(/[^a-z0-9-]/gi, '');
 
         const i18nValue = `${request.session.get('currentLanguage') || 'en'}`.replace(
           /[^a-z0-9-]/gi,
@@ -368,26 +371,31 @@ const factory: TrifidPlugin = async (trifid) => {
 
             // N-Triples is streamed: large descriptions are not loaded in memory
             if (acceptHeader === 'application/n-triples') {
+              const output = await fromEndpoint(streamNTriples(quadStream, entityStream));
               dereferencedCounter.add(1, { format: acceptHeader, endpoint_name: endpointName });
-              reply.type(acceptHeader).send(streamNTriples(quadStream, entityStream));
+              reply.type(acceptHeader).send(output);
               return reply;
             }
 
+            // The description is read before it is serialized: a failure of the
+            // endpoint is then answered with a `502 Bad Gateway`, and the
+            // serializers only read quads that cannot fail
+            dataset = await fromEndpoint(rdf.dataset().import(quadStream as never));
+
             if (sparqlSupportedTypes.includes(acceptHeader)) {
-              dereferencedCounter.add(1, { format: acceptHeader, endpoint_name: endpointName });
-              const serialized = await fromEndpoint(
-                sparqlSerializeQuadStream(quadStream as never, acceptHeader),
+              const serialized = await sparqlSerializeQuadStream(
+                dataset.toStream() as never,
+                acceptHeader,
               );
+              dereferencedCounter.add(1, { format: acceptHeader, endpoint_name: endpointName });
               reply.type(acceptHeader).send(serialized);
               return reply;
             }
-
-            dataset = await fromEndpoint(rdf.dataset().import(quadStream as never));
           }
           if (mergedConfig.enableSchemaUrlRedirect && acceptHeader === 'text/html') {
             const disabledSchemaUrlRedirect =
               request.headers['x-disable-schema-url-redirect'] === 'true' ||
-              q.disableSchemaUrlRedirect === 'true';
+              getQueryParameter(request.query, 'disableSchemaUrlRedirect') === 'true';
 
             // Get all triples that have a schema:URL property with value of type xsd:anyURI
             const urls: string[] = [];

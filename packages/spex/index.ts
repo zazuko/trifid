@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { resolve } from 'import-meta-resolve';
 import fastifyStatic from '@fastify/static';
-import { getRequestUrl, joinSubpath, serializeForScript } from 'trifid-core';
+import { joinSubpath, serializeForScript } from 'trifid-core';
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ConfigRecord, RenderFunction, TrifidPlugin } from 'trifid-core';
@@ -83,14 +83,13 @@ const createPlugin = async (
    * @param reply Reply.
    */
   const handler = async (request: FastifyRequest, reply: FastifyReply) => {
-    const fullUrl = getRequestUrl(request);
-    const fullUrlObject = new URL(fullUrl);
-    const fullUrlPathname = fullUrlObject.pathname;
-
-    // Enforce trailing slash. The redirect is a path on this instance: a single
-    // leading slash, as a Location starting with `//` would lead to another host.
-    if (fullUrlPathname.slice(-1) !== '/') {
-      reply.redirect(`/${fullUrlPathname.replace(/^\/+/, '')}/`);
+    // Enforce trailing slash, and keep the query string
+    const queryIndex = request.url.indexOf('?');
+    const path = queryIndex === -1 ? request.url : request.url.slice(0, queryIndex);
+    if (!path.endsWith('/')) {
+      const query = queryIndex === -1 ? '' : request.url.slice(queryIndex);
+      // A location starting with `//` would point at another host
+      reply.redirect(`/${path.replace(/^\/+/, '')}/${query}`);
       return reply;
     }
 
