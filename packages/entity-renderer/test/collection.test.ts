@@ -59,7 +59,9 @@ const shownMembers = (body: string): string[] =>
  * @returns The link, or `undefined` if there is none.
  */
 const pageLink = (body: string, rel: string): string | undefined =>
-  body.match(new RegExp(`<a href="([^"]*)" rel="${rel}">`))?.[1]?.replaceAll('&amp;', '&');
+  body
+    .match(new RegExp(`<a class="entity-pagination-button" href="([^"]*)" rel="${rel}">`))?.[1]
+    ?.replaceAll('&amp;', '&');
 
 const items = (from: number, to: number) =>
   Array.from(
@@ -109,16 +111,101 @@ describe('collection paging', () => {
     strictEqual(typeof pageLink(backToFirst.body, 'next'), 'string');
   });
 
-  it('should keep the other query parameters in the links', async () => {
+  it('should go through the pages in descending order', async () => {
+    await using instance = await startInstance({
+      collectionPaging: {
+        type: 'http://example.org/Collection',
+        membershipPredicate: 'http://example.org/member',
+        pageSize: 10,
+        order: 'desc',
+      },
+    });
+    const get = (link: string) =>
+      instance.fetch(`/collection${link}`, { host: 'example.org', headers: html });
+
+    const first = await get('');
+    deepStrictEqual(shownMembers(first.body), items(16, 25));
+    strictEqual(first.body.includes('ordered by IRI (descending)'), true);
+
+    const second = await get(pageLink(first.body, 'next') as string);
+    deepStrictEqual(shownMembers(second.body), items(6, 15));
+
+    const last = await get(pageLink(second.body, 'next') as string);
+    deepStrictEqual(shownMembers(last.body), items(1, 5));
+    strictEqual(pageLink(last.body, 'next'), undefined);
+
+    const backToSecond = await get(pageLink(last.body, 'prev') as string);
+    deepStrictEqual(shownMembers(backToSecond.body), items(6, 15));
+  });
+
+  it('should let the request change the order, and keep it in the links', async () => {
     await using instance = await startInstance();
-    const res = await instance.fetch('/collection?compactMode=true', {
+    const get = (link: string) =>
+      instance.fetch(`/collection${link}`, { host: 'example.org', headers: html });
+
+    const ascending = await get('');
+    const reversed = ascending.body
+      .match(/<a class="entity-pagination-button" href="([^"]*)">Sort descending<\/a>/)?.[1]
+      ?.replaceAll('&amp;', '&');
+    strictEqual(reversed, '?membersOrder=desc');
+
+    const descending = await get(reversed);
+    deepStrictEqual(shownMembers(descending.body), items(16, 25));
+    const next = pageLink(descending.body, 'next') as string;
+    strictEqual(new URLSearchParams(next).get('membersOrder'), 'desc');
+    deepStrictEqual(shownMembers((await get(next)).body), items(6, 15));
+
+    // Changing the order goes back to the first page
+    const reversedAgain = (await get(next)).body
+      .match(/<a class="entity-pagination-button" href="([^"]*)">Sort ascending<\/a>/)?.[1]
+      ?.replaceAll('&amp;', '&');
+    strictEqual(reversedAgain, '?membersOrder=asc');
+  });
+
+  it('should keep the other query parameters in the links, repeated ones included', async () => {
+    await using instance = await startInstance();
+    const res = await instance.fetch('/collection?compactMode=true&tag=a&tag=b', {
       host: 'example.org',
       headers: html,
     });
 
     const next = new URLSearchParams(pageLink(res.body, 'next'));
     strictEqual(next.get('compactMode'), 'true');
+    deepStrictEqual(next.getAll('tag'), ['a', 'b']);
     strictEqual(next.get('membersAfter'), 'http://example.org/item-10');
+
+    const download = res.body
+      .match(/<a class="entity-pagination-download" href="([^"]*)">/)?.[1]
+      ?.replaceAll('&amp;', '&');
+    deepStrictEqual(
+      [...new URLSearchParams(download)],
+      [
+        ['compactMode', 'true'],
+        ['tag', 'a'],
+        ['tag', 'b'],
+        ['format', 'nt'],
+      ],
+    );
+  });
+
+  it('should show the navigation before and after the members, with disabled buttons', async () => {
+    await using instance = await startInstance();
+    const res = await instance.fetch('/collection', { host: 'example.org', headers: html });
+
+    strictEqual(res.body.split('<nav class="entity-pagination"').length - 1, 2);
+    // On the first page, there is no first or previous page to go to
+    strictEqual(
+      res.body.includes(
+        '<span class="entity-pagination-button" aria-disabled="true">&lsaquo; Previous</span>',
+      ),
+      true,
+    );
+    strictEqual(
+      res.body.includes(
+        '<span class="entity-pagination-button" aria-disabled="true">&laquo; First</span>',
+      ),
+      true,
+    );
   });
 
   it('should give all the members in the RDF formats', async () => {
@@ -162,12 +249,22 @@ describe('collection paging', () => {
 
   it('should reject invalid page parameters', async () => {
     await using instance = await startInstance();
-    const get = (params: Record<string, string>) =>
+    const get = (params: Record<string, string> | string[][]) =>
       instance.fetch(`/collection?${new URLSearchParams(params)}`, {
         host: 'example.org',
         headers: html,
       });
 
+    strictEqual((await get({ membersOrder: 'random' })).status, 400);
+    strictEqual(
+      (
+        await get([
+          ['membersAfter', 'http://example.org/a'],
+          ['membersAfter', 'http://example.org/b'],
+        ])
+      ).status,
+      400,
+    );
     strictEqual((await get({ membersAfter: 'http://example.org/a" } #' })).status, 400);
     strictEqual(
       (await get({ membersAfter: 'http://example.org/a', membersBefore: 'http://example.org/b' }))
@@ -189,7 +286,7 @@ describe('parseCollectionPaging', () => {
   });
 
   it('should use 100 members per page by default', () => {
-    deepStrictEqual(parseCollectionPaging(valid), { ...valid, pageSize: 100 });
+    deepStrictEqual(parseCollectionPaging(valid), { ...valid, pageSize: 100, order: 'asc' });
   });
 
   it('should reject invalid values', () => {
@@ -202,5 +299,6 @@ describe('parseCollectionPaging', () => {
     throws(() => parseCollectionPaging({ ...valid, pageSize: 0 }), /pageSize/);
     throws(() => parseCollectionPaging({ ...valid, pageSize: 1.5 }), /pageSize/);
     throws(() => parseCollectionPaging({ ...valid, pageSize: '10' }), /pageSize/);
+    throws(() => parseCollectionPaging({ ...valid, order: 'random' }), /order/);
   });
 });

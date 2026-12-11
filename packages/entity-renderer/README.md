@@ -206,7 +206,7 @@ The following query parameters change the rendering of a single request:
 - `lang`: the language to show the labels in first; the configured `preferredLanguages` follow it
 - `highlightLanguage`: highlight the literals in this language (by default, the configured `highlightLanguage`, or the language of the current session)
 - `format`: the format of the response, see [Formats](#formats)
-- `membersAfter` and `membersBefore`: select a page of the members of a collection, see `collectionPaging` below
+- `membersAfter`, `membersBefore` and `membersOrder`: select a page of the members of a collection, and their order (`asc` or `desc`), see `collectionPaging` below
 - `disableSchemaUrlRedirect`: see `enableSchemaUrlRedirect` below
 - `endpoint`: see `allowEndpointSwitch` below
 
@@ -245,11 +245,14 @@ A request whose IRI contains a character that cannot appear in such a query (`<`
   - `type`: The IRI of the type (`rdf:type`) of the collections, required.
   - `membershipPredicate`: The IRI of the predicate that links a collection to its members, required.
   - `pageSize`: The number of members on a page, from `1` to `10000`, `100` by default.
+  - `order`: The order of the members, by IRI: `asc` (ascending, by default) or `desc` (descending).
+    A visitor can change it with the `membersOrder` query parameter.
 
   The HTML page of a resource with that type shows:
-  - the members of the current page, ordered by IRI: the members that are not IRIs (blank nodes or literals) are not shown;
+  - the members of the current page, ordered by IRI in the configured order: the members that are not IRIs (blank nodes or literals) are not shown;
   - the other properties of the collection, with one level of blank nodes: the configured `resourceGraphQuery` is not used for these pages;
-  - links to the first, previous and next pages (with the `membersAfter` and `membersBefore` query parameters), and to the whole description as N-Triples.
+  - before and after the members, links to the first, previous and next pages (with the `membersAfter` and `membersBefore` query parameters), to the first page in the other order, and to the whole description as N-Triples.
+    The links keep the other query parameters of the request.
 
   The other formats (Turtle, N-Triples, JSON-LD, …) still return the whole description.
 
@@ -258,6 +261,7 @@ A request whose IRI contains a character that cannot appear in such a query (`<`
     type: https://cube.link/ObservationSet
     membershipPredicate: https://cube.link/observation
     pageSize: 100
+    order: desc
   ```
 
 - `labelLoader`: Fetch the labels of the IRIs that the resource references but that have no label in its data, using additional queries.

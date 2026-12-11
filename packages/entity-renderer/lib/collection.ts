@@ -21,7 +21,19 @@ export interface CollectionPagingConfig {
   membershipPredicate: string;
   /** The number of members on a page. */
   pageSize: number;
+  /** The order of the members, by IRI. */
+  order: MembersOrder;
 }
+
+/**
+ * The order of the members, by IRI.
+ */
+export type MembersOrder = 'asc' | 'desc';
+
+/**
+ * The query parameter that changes the order of the members.
+ */
+export const ORDER_PARAMETER = 'membersOrder';
 
 /**
  * The default number of members on a page.
@@ -60,6 +72,20 @@ const parseIri = (value: unknown, name: string): string => {
 };
 
 /**
+ * Check an order of the members.
+ *
+ * @param value The value.
+ * @param name The name of the option or parameter, for the error message.
+ * @returns The order.
+ */
+const parseOrder = (value: unknown, name: string): MembersOrder => {
+  if (value !== 'asc' && value !== 'desc') {
+    throw new Error(`${name} must be \`asc\` or \`desc\``);
+  }
+  return value;
+};
+
+/**
  * Validate the `collectionPaging` option.
  *
  * @param value The configured value.
@@ -87,25 +113,28 @@ export const parseCollectionPaging = (value: unknown): CollectionPagingConfig | 
     type: parseIri(options.type, 'type'),
     membershipPredicate: parseIri(options.membershipPredicate, 'membershipPredicate'),
     pageSize: pageSize as number,
+    order: parseOrder(options.order ?? 'asc', '`collectionPaging.order`'),
   };
 };
 
 /**
  * Read the page parameters of a request.
  *
- * @param query The query parameters of the request.
+ * @param searchParams The query parameters of the request.
  * @returns The member IRI the page starts after or ends before, if any.
  */
 export const readPageParameters = (
-  query: Record<string, unknown>,
-): { after?: string; before?: string } => {
+  searchParams: URLSearchParams,
+  defaultOrder: MembersOrder = 'asc',
+): { after?: string; before?: string; order: MembersOrder } => {
   const [after, before] = PAGE_PARAMETERS.map((name) => {
-    const value = query[name];
-    if (value === undefined) {
+    const values = searchParams.getAll(name);
+    if (values.length === 0) {
       return undefined;
     }
+    const [value] = values;
     // The value is put in a string literal of the query
-    if (typeof value !== 'string' || !value || !isSafeIri(value)) {
+    if (values.length > 1 || !value || !isSafeIri(value)) {
       throw new InvalidPageError(`Invalid \`${name}\` parameter`);
     }
     return value;
@@ -113,7 +142,20 @@ export const readPageParameters = (
   if (after !== undefined && before !== undefined) {
     throw new InvalidPageError('`membersAfter` and `membersBefore` cannot be used together');
   }
-  return { after, before };
+
+  const orders = searchParams.getAll(ORDER_PARAMETER);
+  if (orders.length > 1) {
+    throw new InvalidPageError(`Invalid \`${ORDER_PARAMETER}\` parameter`);
+  }
+  let order = defaultOrder;
+  if (orders[0] !== undefined) {
+    try {
+      order = parseOrder(orders[0], `\`${ORDER_PARAMETER}\``);
+    } catch (error) {
+      throw new InvalidPageError((error as Error).message);
+    }
+  }
+  return { after, before, order };
 };
 
 /**
@@ -130,28 +172,26 @@ const rewrite = (value: string, rewriteResponse: RewriteResponseOptions[]): stri
   );
 
 /**
- * Build the link to another page, keeping the other query parameters.
+ * Build a link to the same resource, keeping the other query parameters as
+ * they were sent, repeated ones included.
  *
- * @param query The query parameters of the request.
- * @param parameter The page parameter to set, if any.
- * @param value Its value.
+ * @param searchParams The query parameters of the request.
+ * @param parameters The parameters to set, replacing the page parameters.
  * @returns The relative link (`?membersAfter=…`).
  */
-const pageLink = (
-  query: Record<string, unknown>,
-  parameter?: (typeof PAGE_PARAMETERS)[number],
-  value?: string,
+const linkWith = (
+  searchParams: URLSearchParams,
+  parameters: Record<string, string> = {},
 ): string => {
-  const params = new URLSearchParams();
-  for (const [key, current] of Object.entries(query)) {
-    if (typeof current === 'string' && !(PAGE_PARAMETERS as readonly string[]).includes(key)) {
-      params.set(key, current);
-    }
+  const params = new URLSearchParams(searchParams);
+  for (const name of [...PAGE_PARAMETERS, ...Object.keys(parameters)]) {
+    params.delete(name);
   }
-  if (parameter && value !== undefined) {
-    params.set(parameter, value);
+  for (const [name, value] of Object.entries(parameters)) {
+    params.append(name, value);
   }
-  return `?${params}`;
+  const search = params.toString();
+  return search ? `?${search}` : '?';
 };
 
 /**
@@ -180,6 +220,8 @@ export interface PageLinks {
   next?: string;
   /** The whole description, with all the members, as N-Triples. */
   all: string;
+  /** The first page, with the members in the other order. */
+  reversed: string;
 }
 
 /**
@@ -189,18 +231,27 @@ export interface PageLinks {
  * @param links The links of the page.
  * @returns The HTML of the navigation.
  */
-export const renderPageNavigation = (count: number, links: PageLinks): string => {
-  const link = (href: string, text: string, rel?: string) =>
-    `<a href="${escapeHtml(href)}"${rel ? ` rel="${rel}"` : ''}>${text}</a>`;
+export const renderPageNavigation = (
+  count: number,
+  order: MembersOrder,
+  links: PageLinks,
+): string => {
+  // A page that does not exist is shown as a disabled button
+  const button = (href: string | undefined, text: string, rel?: string) =>
+    href === undefined
+      ? `<span class="entity-pagination-button" aria-disabled="true">${text}</span>`
+      : `<a class="entity-pagination-button" href="${escapeHtml(href)}"${rel ? ` rel="${rel}"` : ''}>${text}</a>`;
+  const hasPrevious = links.previous !== undefined;
   return [
-    '<nav class="entity-pagination" aria-label="Members of the collection">',
-    `<p>${count} ${count === 1 ? 'member' : 'members'} on this page, ordered by IRI.</p>`,
-    '<p>',
-    link(links.first, 'First page'),
-    links.previous ? link(links.previous, 'Previous page', 'prev') : '',
-    links.next ? link(links.next, 'Next page', 'next') : '',
-    link(links.all, 'All members (N-Triples)'),
-    '</p>',
+    '<nav class="entity-pagination" aria-label="Pages of the members of the collection">',
+    `<span class="entity-pagination-summary">${count} ${count === 1 ? 'member' : 'members'} on this page, ordered by IRI (${order === 'asc' ? 'ascending' : 'descending'})</span>`,
+    `<a class="entity-pagination-button" href="${escapeHtml(links.reversed)}">${order === 'asc' ? 'Sort descending' : 'Sort ascending'}</a>`,
+    '<span class="entity-pagination-buttons">',
+    button(hasPrevious ? links.first : undefined, '&laquo; First'),
+    button(links.previous, '&lsaquo; Previous', 'prev'),
+    button(links.next, 'Next &rsaquo;', 'next'),
+    '</span>',
+    `<a class="entity-pagination-download" href="${escapeHtml(links.all)}">Download all members (N-Triples)</a>`,
     '</nav>',
   ].join('\n');
 };
@@ -213,6 +264,8 @@ export interface CollectionPage {
   dataset: ReturnType<typeof rdf.dataset>;
   /** The number of members on the page. */
   count: number;
+  /** The order of the members on the page. */
+  order: MembersOrder;
   /** The links to the other pages. */
   links: PageLinks;
 }
@@ -227,8 +280,8 @@ export interface LoadCollectionPageOptions {
   config: CollectionPagingConfig;
   /** The IRI of the resource, as it appears in the data. */
   iri: string;
-  /** The query parameters of the request. */
-  requestQuery: Record<string, unknown>;
+  /** The query parameters of the request, as they were sent. */
+  searchParams: URLSearchParams;
   /** The rewriting of the query results. */
   rewriteResponse: RewriteResponseOptions[];
   /** The headers to send with the queries. */
@@ -252,13 +305,13 @@ export const loadCollectionPage = async ({
   query,
   config,
   iri,
-  requestQuery,
+  searchParams,
   rewriteResponse,
   headers,
   signal,
 }: LoadCollectionPageOptions): Promise<CollectionPage | undefined> => {
   const { type, membershipPredicate, pageSize } = config;
-  const { after, before } = readPageParameters(requestQuery);
+  const { after, before, order } = readPageParameters(searchParams, config.order);
 
   const isCollection = await query(`ASK { <${iri}> a <${type}> }`, {
     ask: true,
@@ -269,15 +322,18 @@ export const loadCollectionPage = async ({
     return undefined;
   }
 
-  // The members keep the IRIs of the data: they are the values of the page parameters
+  // The members keep the IRIs of the data: they are the values of the page parameters.
+  // The members before a page are read in the other order, then reversed.
   const cursor = after ?? before;
+  const forward = before === undefined;
+  const ascending = forward === (order === 'asc');
   const rows = await query(
     `SELECT ?member WHERE {
   <${iri}> <${membershipPredicate}> ?member .
   FILTER(isIRI(?member))
-  ${cursor === undefined ? '' : `FILTER(STR(?member) ${before === undefined ? '>' : '<'} "${cursor}")`}
+  ${cursor === undefined ? '' : `FILTER(STR(?member) ${ascending ? '>' : '<'} "${cursor}")`}
 }
-ORDER BY ${before === undefined ? 'ASC' : 'DESC'}(STR(?member))
+ORDER BY ${ascending ? 'ASC' : 'DESC'}(STR(?member))
 LIMIT ${pageSize + 1}`,
     { select: true, headers, signal },
   );
@@ -286,7 +342,7 @@ LIMIT ${pageSize + 1}`,
     .slice(0, pageSize)
     .map((row) => row.member?.value)
     .filter((member): member is string => typeof member === 'string');
-  if (before !== undefined) {
+  if (!forward) {
     members.reverse();
   }
 
@@ -319,19 +375,20 @@ LIMIT ${pageSize + 1}`,
   const last = members[members.length - 1];
   const hasPrevious = before === undefined ? after !== undefined : hasMore;
   const hasNext = before === undefined ? hasMore : true;
-  const allParams = new URLSearchParams({ format: 'nt' });
   return {
     dataset,
     count: members.length,
+    order,
     links: {
-      first: pageLink(requestQuery),
+      first: linkWith(searchParams),
       previous:
         hasPrevious && first !== undefined
-          ? pageLink(requestQuery, 'membersBefore', first)
+          ? linkWith(searchParams, { membersBefore: first })
           : undefined,
       next:
-        hasNext && last !== undefined ? pageLink(requestQuery, 'membersAfter', last) : undefined,
-      all: `?${allParams}`,
+        hasNext && last !== undefined ? linkWith(searchParams, { membersAfter: last }) : undefined,
+      all: linkWith(searchParams, { format: 'nt' }),
+      reversed: linkWith(searchParams, { [ORDER_PARAMETER]: order === 'asc' ? 'desc' : 'asc' }),
     },
   };
 };

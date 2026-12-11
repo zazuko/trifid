@@ -11,7 +11,8 @@ collectionPaging:
   type: https://cube.link/ObservationSet
   membershipPredicate: https://cube.link/observation
   pageSize: 100
+  order: asc # or desc
 ```
 
-The HTML page of a resource with the configured type shows one page of its members, ordered by IRI, the other properties of the collection, and links to the other pages and to the whole description.
+The HTML page of a resource with the configured type shows one page of its members, ordered by IRI (ascending or descending), the other properties of the collection, and links to the other pages, to the other order, and to the whole description.
 The other formats still return the whole description.

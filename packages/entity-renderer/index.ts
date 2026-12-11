@@ -275,7 +275,7 @@ const factory: TrifidPlugin = async (trifid) => {
                   query,
                   config: collectionPaging,
                   iri,
-                  requestQuery: q,
+                  searchParams: new URL(request.url, 'http://localhost').searchParams,
                   rewriteResponse,
                   headers: queryHeaders,
                   signal: getRequestSignal(request),
@@ -361,8 +361,12 @@ const factory: TrifidPlugin = async (trifid) => {
               ? iri.replace(datasetBaseUrl ?? '', iriOrigin!(iriUrlString))
               : iri,
           });
+          // The navigation is shown before and after the members of a collection
+          const pageNavigation = page
+            ? renderPageNavigation(page.count, page.order, page.links)
+            : '';
           const entityHtml = page
-            ? `${renderedEntityHtml}\n${renderPageNavigation(page.count, page.links)}`
+            ? `${pageNavigation}\n${renderedEntityHtml}\n${pageNavigation}`
             : renderedEntityHtml;
           const metadata = await metadataProvider(request, { dataset });
           const jsonldSerialized = await sparqlSerializeQuadStream(
