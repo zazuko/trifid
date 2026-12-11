@@ -12,6 +12,11 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 export const RENDERING_OPTIONS_COOKIE = 'entityRendererOptions';
 
 /**
+ * The query parameter that forgets the remembered rendering options.
+ */
+export const RESET_PARAMETER = 'resetRenderingOptions';
+
+/**
  * How long the rendering options are remembered, in seconds: a month, as the
  * language of the user.
  */
@@ -85,6 +90,18 @@ const addVary = (reply: FastifyReply, name: string) => {
 };
 
 /**
+ * Tell whether a request asks to forget the remembered rendering options:
+ * `?resetRenderingOptions`, or `?resetRenderingOptions=true`.
+ *
+ * @param query The query of the request.
+ * @returns Whether the remembered options are forgotten.
+ */
+const isReset = (query: Record<string, unknown>): boolean => {
+  const value = query[RESET_PARAMETER];
+  return value === '' || value === 'true';
+};
+
+/**
  * Remember the rendering options of a request, and apply the remembered ones.
  *
  * The valid rendering options given in the query string are stored in a
@@ -92,20 +109,27 @@ const addVary = (reply: FastifyReply, name: string) => {
  * the query of the request, unless the request gives them, so that the
  * rendering uses them as if they were given.
  *
+ * With `resetRenderingOptions`, the options stored earlier are forgotten: only
+ * the ones given in the same query string are applied, and stored.
+ *
  * @param request The request; its `query` is replaced.
  * @param reply The reply, to set the cookie.
  */
 export const persistRenderingOptions = (request: FastifyRequest, reply: FastifyReply): void => {
   const query = (request.query ?? {}) as Record<string, unknown>;
-  const stored = readStoredOptions(request);
+  const reset = isReset(query);
+  const stored = reset ? {} : readStoredOptions(request);
   const given = pickRenderingOptions(query);
+  const cookieOptions = { path: '/', httpOnly: true, sameSite: 'lax' } as const;
 
   if (Object.keys(given).length > 0) {
     reply.setCookie(
       RENDERING_OPTIONS_COOKIE,
       new URLSearchParams({ ...stored, ...given }).toString(),
-      { maxAge: MAX_AGE, path: '/', httpOnly: true, sameSite: 'lax' },
+      { ...cookieOptions, maxAge: MAX_AGE },
     );
+  } else if (reset && request.cookies[RENDERING_OPTIONS_COOKIE] !== undefined) {
+    reply.clearCookie(RENDERING_OPTIONS_COOKIE, cookieOptions);
   }
 
   request.query = { ...stored, ...query };

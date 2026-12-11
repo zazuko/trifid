@@ -225,6 +225,7 @@ The following query parameters change the rendering of a single request:
 - `membersAfter`, `membersBefore` and `membersOrder`: select a page of the members of a collection, and their order (`asc` or `desc`), see `collectionPaging` below
 - `disableSchemaUrlRedirect`: see `enableSchemaUrlRedirect` below
 - `endpoint`: see `allowEndpointSwitch` below
+- `resetRenderingOptions`: forget the remembered rendering options, see [Remembering the rendering options](#remembering-the-rendering-options)
 
 ### Remembering the rendering options
 
@@ -240,6 +241,9 @@ plugins:
 
 For example, after a visit to `/amy?technicalCues=false`, the technical cues are hidden on the other pages too, until a page is visited with `?technicalCues=true`.
 For each rendering option, a value given in the query string wins over the remembered one, which wins over the configured one.
+
+The `resetRenderingOptions` query parameter (`?resetRenderingOptions`, or `?resetRenderingOptions=true`) forgets the remembered options, and removes the cookie: the page is shown with the configured options again.
+The rendering options given with it are applied, and become the only remembered ones: `?resetRenderingOptions&technicalCues=false` only remembers `technicalCues`.
 
 Only the options listed above are remembered (`technicalCues`, `compactMode`, `simplifiedMode`, `embedBlankNodes`, `embedNamedNodes`, `embedLists`, `debug`, `showNamedGraphs` and `maxLevel`), and only with a valid value: `true` or `false`, or a number for `maxLevel`.
 They are stored in the `entityRendererOptions` cookie, which the scripts of the page cannot read.

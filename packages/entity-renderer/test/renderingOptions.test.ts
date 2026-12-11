@@ -213,6 +213,61 @@ describe('persistRenderingOptions', () => {
       strictEqual(storedOptions(res.setCookies), undefined);
     });
 
+    describe('resetRenderingOptions', () => {
+      /**
+       * Tell whether a response removes the cookie of the rendering options.
+       *
+       * @param setCookies The `Set-Cookie` headers of the response.
+       * @returns Whether the cookie is removed.
+       */
+      const clearsCookie = (setCookies: string[]) =>
+        setCookies.some(
+          (value) =>
+            value.startsWith(`${RENDERING_OPTIONS_COOKIE}=;`) &&
+            /Expires=Thu, 01 Jan 1970|Max-Age=0/i.test(value) &&
+            /Path=\//.test(value),
+        );
+
+      for (const query of ['?resetRenderingOptions', '?resetRenderingOptions=true']) {
+        it(`should forget the remembered options with \`${query}\``, async () => {
+          await using instance = await start(config);
+
+          const res = await instance.page(query, cookieWith({ debug: 'true' }));
+          strictEqual(hasDebugTable(res.body), false);
+          strictEqual(clearsCookie(res.setCookies), true);
+        });
+      }
+
+      it('should only remember the options given with it', async () => {
+        await using instance = await start(config);
+
+        const res = await instance.page(
+          '?resetRenderingOptions&technicalCues=false',
+          cookieWith({ debug: 'true', maxLevel: '1' }),
+        );
+        strictEqual(hasDebugTable(res.body), false);
+        deepStrictEqual(storedOptions(res.setCookies), { technicalCues: 'false' });
+      });
+
+      it('should not set a cookie when there is none to remove', async () => {
+        await using instance = await start(config);
+
+        const res = await instance.page('?resetRenderingOptions');
+        strictEqual(res.setCookies.length, 0);
+      });
+
+      it('should keep the remembered options with another value', async () => {
+        await using instance = await start(config);
+
+        const res = await instance.page(
+          '?resetRenderingOptions=false',
+          cookieWith({ debug: 'true' }),
+        );
+        strictEqual(hasDebugTable(res.body), true);
+        strictEqual(clearsCookie(res.setCookies), false);
+      });
+    });
+
     it('should tell caches that the pages depend on the cookie', async () => {
       await using instance = await start(config);
 
