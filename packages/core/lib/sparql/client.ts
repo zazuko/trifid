@@ -135,6 +135,16 @@ export const generateClient = (sparqlEndpoint: string, options: QueryOptions): S
     }
 
     const result = await simple.query.construct(query, { headers, operation });
+    if (!result.ok) {
+      // The body is an error message, not RDF: give its start in the error
+      const message = await result.text().then(
+        (text) => text.trim().slice(0, 500),
+        () => '',
+      );
+      throw new Error(
+        `The SPARQL endpoint answered with ${result.status} ${result.statusText}${message ? `: ${message}` : ''}`,
+      );
+    }
     const contentType = result.headers.get('Content-Type') || 'application/n-triples';
     const body = result.body as unknown as NodeJS.ReadableStream;
 

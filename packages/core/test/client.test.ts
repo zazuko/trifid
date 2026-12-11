@@ -122,6 +122,30 @@ describe('SPARQL client', () => {
   describe('CONSTRUCT queries', () => {
     const triples = '<http://example.org/a> <http://example.org/p> <http://example.org/b> .\n';
 
+    it('should reject when the endpoint answers with an error', async () => {
+      await using endpoint = await startFakeSparqlEndpoint(() => ({
+        status: 500,
+        contentType: 'text/plain',
+        body: ' Query evaluation failed \n',
+      }));
+      const { query } = generateClient(endpoint.url, {});
+
+      await assertRejection(
+        query('DESCRIBE <http://example.org/a>', { rewriteResponse }),
+        'The SPARQL endpoint answered with 500 Internal Server Error: Query evaluation failed',
+      );
+    });
+
+    it('should give the status alone when the error has no message', async () => {
+      await using endpoint = await startFakeSparqlEndpoint(() => ({ status: 503, body: '' }));
+      const { query } = generateClient(endpoint.url, {});
+
+      await assertRejection(
+        query('CONSTRUCT {} {}'),
+        'The SPARQL endpoint answered with 503 Service Unavailable',
+      );
+    });
+
     it('should stream the response with its content type', async () => {
       await using endpoint = await startFakeSparqlEndpoint(() => ({
         contentType: 'text/turtle',
