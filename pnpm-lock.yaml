@@ -477,8 +477,8 @@ importers:
         specifier: ^1.10.0
         version: 1.10.0
       oxigraph:
-        specifier: ^0.5.13
-        version: 0.5.13
+        specifier: ^0.5.14
+        version: 0.5.14
       trifid-core:
         specifier: workspace:^
         version: link:../core
@@ -3585,8 +3585,8 @@ packages:
       vite-plus:
         optional: true
 
-  oxigraph@0.5.13:
-    resolution: {integrity: sha512-nD9pc9lhwzVUeEIeEc3ds4MyYphOW8fXsOf8Zeu8uKcGNn5KNIVQBHPNNp0jHMNKFVvmZH8BKDGcjVLmTus9DA==}
+  oxigraph@0.5.14:
+    resolution: {integrity: sha512-otQI5vZ1yyK3NkDOGFjiQFdetclL13NIWkdXe0iWHoQBjk/BfyYmdfLJlZc1DbVEBwi5D6k310hUhJVFS1pzMg==}
 
   oxlint@1.97.0:
     resolution: {integrity: sha512-0BSyNQtxjPxmp1e+suEfyKdNtT6b8oaMyeQy1kf1dO4slkJq2JOgdKsLGXBTZRtTtjXKhC6rEkkd731+6u4law==}
@@ -7580,7 +7580,7 @@ snapshots:
       '@oxfmt/binding-win32-ia32-msvc': 0.82.0
       '@oxfmt/binding-win32-x64-msvc': 0.82.0
 
-  oxigraph@0.5.13: {}
+  oxigraph@0.5.14: {}
 
   oxlint@1.97.0:
     optionalDependencies:
