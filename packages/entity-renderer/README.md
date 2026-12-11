@@ -206,6 +206,7 @@ The following query parameters change the rendering of a single request:
 - `lang`: the language to show the labels in first; the configured `preferredLanguages` follow it
 - `highlightLanguage`: highlight the literals in this language (by default, the configured `highlightLanguage`, or the language of the current session)
 - `format`: the format of the response, see [Formats](#formats)
+- `membersAfter` and `membersBefore`: select a page of the members of a collection, see `collectionPaging` below
 - `disableSchemaUrlRedirect`: see `enableSchemaUrlRedirect` below
 - `endpoint`: see `allowEndpointSwitch` below
 
@@ -239,6 +240,26 @@ A request whose IRI contains a character that cannot appear in such a query (`<`
   If enabled, the user can still disable this behavior by either:
   - setting the `disableSchemaUrlRedirect` query parameter to `true`
   - setting the `x-disable-schema-url-redirect` header to `true`
+- `collectionPaging`: Show the members of large collections one page at a time in the HTML page, instead of all of them.
+  It is disabled by default, and supports the following options:
+  - `type`: The IRI of the type (`rdf:type`) of the collections, required.
+  - `membershipPredicate`: The IRI of the predicate that links a collection to its members, required.
+  - `pageSize`: The number of members on a page, from `1` to `10000`, `100` by default.
+
+  The HTML page of a resource with that type shows:
+  - the members of the current page, ordered by IRI: the members that are not IRIs (blank nodes or literals) are not shown;
+  - the other properties of the collection, with one level of blank nodes: the configured `resourceGraphQuery` is not used for these pages;
+  - links to the first, previous and next pages (with the `membersAfter` and `membersBefore` query parameters), and to the whole description as N-Triples.
+
+  The other formats (Turtle, N-Triples, JSON-LD, …) still return the whole description.
+
+  ```yaml
+  collectionPaging:
+    type: https://cube.link/ObservationSet
+    membershipPredicate: https://cube.link/observation
+    pageSize: 100
+  ```
+
 - `labelLoader`: Fetch the labels of the IRIs that the resource references but that have no label in its data, using additional queries.
   Labels are only fetched if this option is set; use `labelLoader: {}` to enable it with the default values.
   It supports the following options:
