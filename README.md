@@ -170,10 +170,36 @@ server:
 | `server.logLevel`      | `info`    | Log level, see [Debugging](#debugging)                                                           |
 | `server.logFormat`     | `pretty`  | `pretty` for human-readable logs, `json` for one JSON object per line                            |
 | `server.subpath`       | `/`       | Path under which the instance is served, see [Serving under a subpath](#serving-under-a-subpath) |
+| `server.cors`          | `true`    | Cross-Origin Resource Sharing, see [CORS](#cors)                                                 |
 | `server.options`       | `{}`      | Options passed to the [Fastify](https://fastify.dev/docs/latest/Reference/Server/) server        |
 
 Trifid creates the Fastify server with `trustProxy: true`, `logger: false`, and a `bodyLimit` of 25 MiB (`26214400` bytes), so that large SPARQL queries can be sent in a request body.
 Values set in `server.options` override them.
+
+#### CORS
+
+By default, the pages of any origin can read the responses of Trifid, without credentials: the responses have an `Access-Control-Allow-Origin: *` header, and the browsers send no cookies with these requests.
+
+Use `server.cors` to change this:
+
+```yaml
+server:
+  # Only these origins can read the responses, and the browsers send their cookies
+  cors:
+    origins:
+      - https://app.example.com
+      - http://localhost:3000
+    credentials: true
+```
+
+| Option                    | Default | Description                                                                                                                    |
+| ------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `server.cors`             | `true`  | `false` disables CORS: no CORS header is sent, so the pages of other origins cannot read the responses                         |
+| `server.cors.origins`     | `*`     | The origins (such as `https://example.com`) that can read the responses; a string can list several origins separated by commas |
+| `server.cors.credentials` | `false` | Send `Access-Control-Allow-Credentials: true`, so that the browsers send cookies and authorization with the requests           |
+
+`server.cors.credentials` needs a list of origins, without `*`: Trifid does not start otherwise.
+An origin is a scheme, a host and an optional port, without any path.
 
 ### Globals
 

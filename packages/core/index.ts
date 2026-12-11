@@ -23,6 +23,7 @@ import {
 } from './lib/config/default.ts';
 import { normalizeSubpath } from './lib/subpath.ts';
 import { trackRequestSignal } from './lib/request.ts';
+import { getCorsOptions } from './lib/cors.ts';
 import pluginsAssembler from './lib/plugins/assembler.ts';
 import applyPlugins from './lib/plugins/apply.ts';
 import templateEngine from './lib/templateEngine.ts';
@@ -79,6 +80,7 @@ export type {
   TemplateEngineInstance,
   TrifidConfig,
   TrifidConfigWithExtends,
+  TrifidCorsConfig,
   TrifidPlugin,
   TrifidPluginArgument,
   TrifidPluginConfig,
@@ -124,6 +126,9 @@ const trifid = async (
   const fullConfig = await handler(config ?? {});
 
   const serverOptions = fullConfig?.server?.options || {};
+
+  // Read the CORS configuration first, so that a wrong one stops the start
+  const corsOptions = getCorsOptions(fullConfig?.server?.cors);
 
   // Template configuration
   const template = fullConfig?.template || {};
@@ -194,11 +199,10 @@ const trifid = async (
   };
   server.addHook('onRequest', addSessionHandler);
 
-  // Add required plugins
-  server.register(fastifyCors, {
-    credentials: true,
-    origin: true,
-  });
+  // Add the CORS headers, unless CORS is disabled
+  if (corsOptions) {
+    server.register(fastifyCors, corsOptions);
+  }
 
   // Track each request, so that `getRequestSignal` can tell when its client goes away
   server.addHook('onRequest', async (request, reply) => {
