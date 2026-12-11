@@ -4,7 +4,7 @@
 
 Apply the `bodyLimit` server option to `application/sparql-query` request bodies, as to the other bodies.
 The whole body was read in memory, whatever its size; a larger body is now answered with a 413.
-The limit is 1 MiB by default, and can be changed with `server.options.bodyLimit`.
+The limit of all request bodies is now 25 MiB by default, instead of Fastify's 1 MiB, so that large SPARQL queries can be sent; it can be changed with `server.options.bodyLimit`.
 
 The body is also decoded as a whole, so that a character split between two chunks of the request is not broken.
 

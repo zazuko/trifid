@@ -22,10 +22,14 @@ const notFoundPlugin: TrifidPlugin = async ({ notFound }) => ({
 
 /**
  * A plugin that sends back the body of the request, and its type.
+ *
+ * The handler returns `reply`: an async handler that only calls `reply.send`
+ * sends an empty body once the response is compressed.
  */
 const echoPlugin: TrifidPlugin = async () => ({
   routeHandler: async () => async (request, reply) => {
     reply.send({ type: typeof request.body, body: request.body });
+    return reply;
   },
 });
 
@@ -194,6 +198,23 @@ describe('trifid instance', () => {
 
       const small = await send('ASK {}');
       deepStrictEqual(small.json(), { type: 'string', body: 'ASK {}' });
+    });
+
+    it('should accept bodies up to 25 MiB by default', async () => {
+      await using instance = await start();
+      const send = (size: number) =>
+        instance.fetch('/echo', {
+          method: 'POST',
+          headers: { 'content-type': 'application/sparql-query' },
+          body: `# ${'a'.repeat(size - 2)}`,
+        });
+
+      const accepted = await send(2 * 1024 * 1024);
+      strictEqual(accepted.status, 200);
+      strictEqual((accepted.json() as { body: string }).body.length, 2 * 1024 * 1024);
+
+      const tooLarge = await send(25 * 1024 * 1024 + 1);
+      strictEqual(tooLarge.status, 413);
     });
 
     it('should listen on a random port when the port is the string `0`', async () => {

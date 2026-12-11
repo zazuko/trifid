@@ -18,12 +18,11 @@ const handler = async (error: FastifyError, request: FastifyRequest, reply: Fast
   const status = error.statusCode;
   if (typeof status === 'number' && status >= 400 && status < 500) {
     request.log.info(error);
-    reply.status(status).send(STATUS_CODES[status] ?? 'Bad Request');
-    return;
+    return reply.status(status).send(STATUS_CODES[status] ?? 'Bad Request');
   }
 
   request.log.error(error);
-  reply.status(500).send('Internal Server Error');
+  return reply.status(500).send('Internal Server Error');
 };
 
 export default handler;

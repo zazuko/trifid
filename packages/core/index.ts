@@ -90,6 +90,12 @@ export type {
 } from './types/index.ts';
 
 /**
+ * The largest request body, in bytes, unless `server.options.bodyLimit` is
+ * set: 25 MiB, so that large SPARQL queries are accepted.
+ */
+const DEFAULT_BODY_LIMIT = 25 * 1024 * 1024;
+
+/**
  * Create a new Trifid instance.
  *
  * @param config Trifid configuration.
@@ -150,6 +156,7 @@ const trifid = async (
   const server = await fastify({
     logger: false,
     trustProxy: true,
+    bodyLimit: DEFAULT_BODY_LIMIT,
     ...serverOptions,
   });
 

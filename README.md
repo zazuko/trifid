@@ -171,7 +171,7 @@ server:
 | `server.subpath`       | `/`       | Path under which the instance is served, see [Serving under a subpath](#serving-under-a-subpath) |
 | `server.options`       | `{}`      | Options passed to the [Fastify](https://fastify.dev/docs/latest/Reference/Server/) server        |
 
-Trifid creates the Fastify server with `trustProxy: true` and `logger: false`.
+Trifid creates the Fastify server with `trustProxy: true`, `logger: false`, and a `bodyLimit` of 25 MiB (`26214400` bytes), so that large SPARQL queries can be sent in a request body.
 Values set in `server.options` override them.
 
 ### Globals
