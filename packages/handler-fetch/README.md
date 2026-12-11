@@ -55,7 +55,7 @@ A query that cannot be executed, for example because of a syntax error, gets a `
 
 The queries are run one at a time, in the order they came.
 If a query does not complete within `queryTimeout` milliseconds (30 seconds by default), the response is a `500` error.
-When the client goes away before the response is ready, the query is stopped.
+When the client goes away before the response is ready, a query that waits for its turn is dropped, and a running query is stopped once it has run for 1 second (or `queryTimeout`, if it is shorter): a shorter query is left to finish, and its result is dropped.
 
 Stopping a running query restarts the worker thread that holds the dataset, which loads the dataset again from the URL.
 The queries waiting for their turn at that moment, and the queries received while the dataset loads again, get a `503` response, with a `Retry-After` header.

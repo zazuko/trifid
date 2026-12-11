@@ -24,6 +24,13 @@ const loadTimeout = 30000;
 const defaultQueryTimeout = 30000;
 
 /**
+ * How long a query must have run before it is stopped when its client goes
+ * away, in milliseconds: stopping it restarts the worker, which loads the
+ * dataset again, so a shorter query is left to finish instead.
+ */
+const abandonedQueryGracePeriod = 1000;
+
+/**
  * Error raised when the store cannot execute a query (syntax error, unsupported feature…).
  */
 class QueryError extends Error {
@@ -79,6 +86,10 @@ interface PendingQuery {
   timer: ReturnType<typeof setTimeout>;
   signal: AbortSignal;
   onAbort: () => void;
+  /**
+   * When the worker started to run the query, from `performance.now()`.
+   */
+  startedAt?: number;
 }
 
 /**
@@ -116,6 +127,7 @@ export const factory: TrifidPlugin = async (trifid) => {
   const queryLogger = (msg: string) => logFn.call(logger, msg);
 
   const queryTimeout = parseQueryTimeout(config.queryTimeout);
+  const gracePeriod = Math.min(abandonedQueryGracePeriod, queryTimeout);
 
   // Reference the worker with the extension matching how this module runs:
   // `.ts` when executed from source (type-stripping), `.js` from the build.
@@ -188,6 +200,7 @@ export const factory: TrifidPlugin = async (trifid) => {
       return;
     }
     running = next;
+    next.startedAt = performance.now();
     worker.postMessage({
       type: 'query',
       data: {
@@ -385,6 +398,34 @@ export const factory: TrifidPlugin = async (trifid) => {
   };
 
   /**
+   * Handle a query whose client went away: a query that waits for its turn is
+   * dropped, and a running query is stopped once it has run for the grace
+   * period. Until then, it is left to finish, and its result is dropped.
+   *
+   * @param entry The query.
+   */
+  const abandonQuery = (entry: PendingQuery) => {
+    const error = entry.signal.reason;
+    if (running !== entry) {
+      stopQuery(entry, error, 'its client went away');
+      return;
+    }
+    const elapsed = performance.now() - (entry.startedAt ?? 0);
+    if (elapsed >= gracePeriod) {
+      stopQuery(entry, error, 'its client went away');
+      return;
+    }
+    // Nobody waits for the result anymore
+    entry.reject(error);
+    clearTimeout(entry.timer);
+    entry.timer = setTimeout(() => {
+      if (running === entry) {
+        stopQuery(entry, error, 'its client went away');
+      }
+    }, gracePeriod - elapsed);
+  };
+
+  /**
    * Send the query to the worker and wait for the response.
    *
    * @param query The SPARQL query
@@ -419,9 +460,7 @@ export const factory: TrifidPlugin = async (trifid) => {
             'it timed out',
           );
         }, queryTimeout),
-        onAbort: () => {
-          stopQuery(entry, signal.reason, 'its client went away');
-        },
+        onAbort: () => abandonQuery(entry),
       };
       signal.addEventListener('abort', entry.onAbort, { once: true });
       pending.set(entry.id, entry);

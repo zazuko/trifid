@@ -319,25 +319,52 @@ describe('trifid-handler-fetch worker restarts', () => {
     strictEqual((await waitForReload(instance)).status, 200);
   });
 
-  it('should stop a query when its client goes away', async () => {
+  for (const { delay, when } of [
+    { delay: 200, when: 'once it has run for 1 second' },
+    { delay: 1100, when: 'at once after it has run for 1 second' },
+  ]) {
+    it(`should stop a query when its client goes away, ${when}`, async () => {
+      const { instance, messages } = await startInstance(dataConfig);
+      await using _instance = instance;
+
+      const start = performance.now();
+      const controller = new AbortController();
+      const endless = instance.fetch(`/query?query=${endlessQuery}`, {
+        signal: controller.signal,
+      });
+      await new Promise((resolve) => setTimeout(resolve, delay));
+      controller.abort();
+      await rejects(endless, { name: 'AbortError' });
+
+      await waitFor(() => messages.warn.length > 0);
+      // A query is left to run for 1 second before it is stopped
+      ok(performance.now() - start >= 950, String(performance.now() - start));
+      deepStrictEqual(messages.warn, [
+        'Restarting the worker, to stop a query: its client went away',
+      ]);
+
+      // Without stopping the query, the next queries would time out after 30 seconds
+      const next = await waitForReload(instance);
+      strictEqual(next.status, 200);
+      deepStrictEqual(messages.error, []);
+    });
+  }
+
+  it('should let a short query whose client goes away finish, without restarting the worker', async () => {
     const { instance, messages } = await startInstance(dataConfig);
     await using _instance = instance;
 
     const controller = new AbortController();
-    const endless = instance.fetch(`/query?query=${endlessQuery}`, {
-      signal: controller.signal,
-    });
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    const slow = instance.fetch(`/query?query=${slowQuery}`, { signal: controller.signal });
+    await new Promise((resolve) => setTimeout(resolve, 50));
     controller.abort();
-    await rejects(endless, { name: 'AbortError' });
+    await rejects(slow, { name: 'AbortError' });
 
-    // Without stopping the query, the next queries would time out after 30 seconds
-    const next = await waitForReload(instance);
+    // This query waits for the abandoned one to finish
+    const next = await instance.fetch(`/query?query=${ask}`);
     strictEqual(next.status, 200);
-    await waitFor(() => messages.warn.length > 0);
-    deepStrictEqual(messages.warn, [
-      'Restarting the worker, to stop a query: its client went away',
-    ]);
+    strictEqual(next.json<{ boolean: boolean }>().boolean, true);
+    deepStrictEqual(messages.warn, []);
     deepStrictEqual(messages.error, []);
   });
 
