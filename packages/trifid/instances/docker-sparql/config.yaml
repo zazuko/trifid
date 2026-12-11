@@ -1,5 +1,5 @@
-server:
-  logLevel: debug
+# server:
+#   logLevel: debug
 
 globals:
   datasetBaseUrl: env:DATASET_BASE_URL
