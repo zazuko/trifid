@@ -22,9 +22,6 @@ import { fetchServiceDescription, sendServiceDescription } from './lib/serviceDe
 
 import type { ProxyQueryParameters } from './lib/query.ts';
 
-// TODO: remove this once QLever supports other formats (experimental flag that would be removed at any time)
-const engineMode = process.env.TRIFID_ENGINE_MODE || 'default';
-
 const oneMonthSeconds = 60 * 60 * 24 * 30; // `maxAge` of cookies is in seconds
 
 const meter = metrics.getMeter('sparql-proxy');
@@ -172,14 +169,6 @@ const factory: TrifidPlugin = async (trifid) => {
           let acceptHeader = request.headers.accept || 'application/sparql-results+json';
           if (queryParams.format) {
             acceptHeader = options.formats[queryParams.format] || acceptHeader;
-          }
-
-          // TODO: remove this tweak once QLever supports other formats
-          if (
-            engineMode === 'qlever' &&
-            !acceptHeader.startsWith('application/sparql-results+json')
-          ) {
-            acceptHeader = 'text/turtle';
           }
 
           const start = performance.now();
