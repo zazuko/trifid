@@ -45,8 +45,6 @@ const defaultConfig = {
   disableFooter: false,
 };
 
-const forceRefresh = false;
-
 /**
  * Add the URLs of a page to the URLs of every page, once each.
  *
@@ -97,7 +95,7 @@ const templateEngine = async (
 
   const resolveTemplate = async (path: string): Promise<Handlebars.TemplateDelegate> => {
     const cached = resolvedTemplates.get(path);
-    if (cached && !forceRefresh) {
+    if (cached) {
       return cached;
     }
     const template = await fs.readFile(path);

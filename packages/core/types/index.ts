@@ -250,9 +250,11 @@ export interface QueryOptions {
   /** Replace strings in the response. */
   rewriteResponse?: RewriteResponseOptions[];
   /**
-   * A signal to abort the query, such as `request.signal`, which is aborted
-   * when the client disconnects. The query then rejects with an `AbortError`,
-   * or its response stream fails with it.
+   * A signal to abort the query, such as `getRequestSignal(request)`, which is
+   * aborted when the client goes away before the response is complete. The
+   * query then rejects with an `AbortError`, or its response stream fails with
+   * it. Prefer it to `request.signal`, which Fastify aborts as soon as the body
+   * of a `POST` request has been read.
    */
   signal?: AbortSignal;
   /**
