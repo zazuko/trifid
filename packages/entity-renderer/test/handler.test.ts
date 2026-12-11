@@ -373,6 +373,53 @@ describe('@zazuko/trifid-entity-renderer endpoint switch', () => {
   });
 });
 
+describe('@zazuko/trifid-entity-renderer query parameters', () => {
+  it('should render the resource when its query parameters are repeated', async () => {
+    const { endpoint, instance } = await startWithFakeEndpoint(defaultAnswer, {
+      allowEndpointSwitch: true,
+    });
+    await using _endpoint = endpoint;
+    await using _instance = instance;
+
+    const parameters = [
+      'endpoint',
+      'lang',
+      'highlightLanguage',
+      'maxLevel',
+      'technicalCues',
+      'compactMode',
+      'showNamedGraphs',
+      'disableSchemaUrlRedirect',
+    ]
+      .map((name) => `${name}=a&${name}=b`)
+      .join('&');
+    const res = await instance.fetch(`/amy?${parameters}&format=html&format=ttl`, {
+      host: 'example.org',
+      headers: html,
+    });
+
+    strictEqual(res.status, 200);
+    strictEqual(res.headers.get('content-type')?.startsWith('text/html'), true);
+    // The first value of the endpoint is forwarded
+    const ask = endpoint.requests.find(({ query }) => query.startsWith('ASK'));
+    match(ask?.headers.cookie ?? '', /endpointName=a/);
+  });
+
+  it('should not read an inherited property as a format', async () => {
+    const { endpoint, instance } = await startWithFakeEndpoint();
+    await using _endpoint = endpoint;
+    await using _instance = instance;
+
+    const res = await instance.fetch('/amy?format=constructor', {
+      host: 'example.org',
+      headers: { accept: 'text/turtle' },
+    });
+
+    strictEqual(res.status, 200);
+    strictEqual(res.headers.get('content-type')?.startsWith('text/turtle'), true);
+  });
+});
+
 describe('@zazuko/trifid-entity-renderer dataset base URLs', () => {
   it('should use the first dataset base URL whose resource exists', async () => {
     const { endpoint, instance } = await startWithFakeEndpoint(

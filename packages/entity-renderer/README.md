@@ -218,7 +218,7 @@ The other formats are serialized once the whole description has been read.
 The following query parameters change the rendering of a single request:
 
 - `technicalCues`, `compactMode`, `simplifiedMode`, `embedBlankNodes`, `embedNamedNodes`, `embedLists`, `debug` and `showNamedGraphs`: override the [rendering option](#rendering-options) of the same name, with `true` or `false`; they can be remembered for the next pages, see [Remembering the rendering options](#remembering-the-rendering-options)
-- `maxLevel`: override the `maxLevel` rendering option, and can be remembered too
+- `maxLevel`: override the `maxLevel` rendering option with a number from 1 to 999 (another value is ignored), and can be remembered too
 - `lang`: select the language of the session, as on any page of Trifid (see [Language selection](https://github.com/zazuko/trifid#language-selection)); it is remembered in a cookie, and the labels are shown in it
 - `highlightLanguage`: show the labels in this language, and highlight the literals in it, for this request only; any language can be given
 - `format`: the format of the response, see [Formats](#formats)
@@ -226,6 +226,8 @@ The following query parameters change the rendering of a single request:
 - `disableSchemaUrlRedirect`: see `enableSchemaUrlRedirect` below
 - `endpoint`: see `allowEndpointSwitch` below
 - `resetRenderingOptions`: forget the remembered rendering options, see [Remembering the rendering options](#remembering-the-rendering-options)
+
+A parameter given more than once uses its first value.
 
 ### Remembering the rendering options
 

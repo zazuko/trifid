@@ -28,6 +28,7 @@ import {
 } from './lib/collection.ts';
 import { streamNTriples } from './lib/ntriples.ts';
 import { EndpointError, fromEndpoint } from './lib/endpoint.ts';
+import { getQueryParameter } from './lib/queryParameters.ts';
 import { persistRenderingOptions } from './lib/renderingOptions.ts';
 
 import { createEntityRenderer } from './renderer/entity.ts';
@@ -195,12 +196,11 @@ const factory: TrifidPlugin = async (trifid) => {
         if (rememberRenderingOptions) {
           persistRenderingOptions(request, reply);
         }
-        const q = request.query as Record<string, any>;
-
         // Get the endpoint name from the query parameter or from the cookie (if allowed)
         const savedEndpointName = request.cookies.endpointName || DEFAULT_ENDPOINT_NAME;
-        let endpointName = q.endpoint || savedEndpointName;
-        endpointName = endpointName.replace(/[^a-z0-9-]/gi, '');
+        const endpointName = (
+          getQueryParameter(request.query, 'endpoint') || savedEndpointName
+        ).replace(/[^a-z0-9-]/gi, '');
 
         const i18nValue = `${request.session.get('currentLanguage') || 'en'}`.replace(
           /[^a-z0-9-]/gi,
@@ -395,7 +395,7 @@ const factory: TrifidPlugin = async (trifid) => {
           if (mergedConfig.enableSchemaUrlRedirect && acceptHeader === 'text/html') {
             const disabledSchemaUrlRedirect =
               request.headers['x-disable-schema-url-redirect'] === 'true' ||
-              q.disableSchemaUrlRedirect === 'true';
+              getQueryParameter(request.query, 'disableSchemaUrlRedirect') === 'true';
 
             // Get all triples that have a schema:URL property with value of type xsd:anyURI
             const urls: string[] = [];

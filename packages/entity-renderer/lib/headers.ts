@@ -1,6 +1,8 @@
 import mimeparse from 'mimeparse';
 import { sparqlSupportedTypes } from 'trifid-core';
 
+import { getQueryParameter } from './queryParameters.ts';
+
 /**
  * Get the accept header from the request
  *
@@ -11,7 +13,7 @@ export const getAcceptHeader = (req: {
   query?: Record<string, unknown>;
   headers?: Record<string, unknown>;
 }): string => {
-  const queryStringValue = `${req.query?.format ?? ''}`;
+  const queryStringValue = getQueryParameter(req.query, 'format') ?? '';
 
   const supportedQueryStringValues: Record<string, string> = {
     ttl: 'text/turtle',
@@ -23,9 +25,9 @@ export const getAcceptHeader = (req: {
     html: 'text/html',
   };
 
-  const mapped = supportedQueryStringValues[queryStringValue];
-  if (mapped) {
-    return mapped;
+  // Only the listed values, and not the inherited properties (`constructor`)
+  if (Object.hasOwn(supportedQueryStringValues, queryStringValue)) {
+    return supportedQueryStringValues[queryStringValue] as string;
   }
 
   const acceptHeader = `${req.headers?.accept || 'text/html'}`.toLocaleLowerCase();
