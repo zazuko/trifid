@@ -217,14 +217,37 @@ The other formats are serialized once the whole description has been read.
 
 The following query parameters change the rendering of a single request:
 
-- `technicalCues`, `compactMode`, `simplifiedMode`, `embedBlankNodes`, `embedNamedNodes`, `embedLists`, `debug` and `showNamedGraphs`: override the [rendering option](#rendering-options) of the same name, with `true` or `false`
-- `maxLevel`: override the `maxLevel` rendering option
+- `technicalCues`, `compactMode`, `simplifiedMode`, `embedBlankNodes`, `embedNamedNodes`, `embedLists`, `debug` and `showNamedGraphs`: override the [rendering option](#rendering-options) of the same name, with `true` or `false`; they can be remembered for the next pages, see [Remembering the rendering options](#remembering-the-rendering-options)
+- `maxLevel`: override the `maxLevel` rendering option, and can be remembered too
 - `lang`: select the language of the session, as on any page of Trifid (see [Language selection](https://github.com/zazuko/trifid#language-selection)); it is remembered in a cookie, and the labels are shown in it
 - `highlightLanguage`: show the labels in this language, and highlight the literals in it, for this request only; any language can be given
 - `format`: the format of the response, see [Formats](#formats)
 - `membersAfter`, `membersBefore` and `membersOrder`: select a page of the members of a collection, and their order (`asc` or `desc`), see `collectionPaging` below
 - `disableSchemaUrlRedirect`: see `enableSchemaUrlRedirect` below
 - `endpoint`: see `allowEndpointSwitch` below
+- `resetRenderingOptions`: forget the remembered rendering options, see [Remembering the rendering options](#remembering-the-rendering-options)
+
+### Remembering the rendering options
+
+With `persistRenderingOptions: true` (`false` by default), the rendering options given in the query string are remembered in a cookie for a month, so that they also apply to the next resources the user browses:
+
+```yaml
+plugins:
+  entity-renderer:
+    module: "@zazuko/trifid-entity-renderer"
+    config:
+      persistRenderingOptions: true
+```
+
+For example, after a visit to `/amy?technicalCues=false`, the technical cues are hidden on the other pages too, until a page is visited with `?technicalCues=true`.
+For each rendering option, a value given in the query string wins over the remembered one, which wins over the configured one.
+
+The `resetRenderingOptions` query parameter (`?resetRenderingOptions`, or `?resetRenderingOptions=true`) forgets the remembered options, and removes the cookie: the page is shown with the configured options again.
+The rendering options given with it are applied, and become the only remembered ones: `?resetRenderingOptions&technicalCues=false` only remembers `technicalCues`.
+
+Only the options listed above are remembered (`technicalCues`, `compactMode`, `simplifiedMode`, `embedBlankNodes`, `embedNamedNodes`, `embedLists`, `debug`, `showNamedGraphs` and `maxLevel`), and only with a valid value: `true` or `false`, or a number for `maxLevel`.
+They are stored in the `entityRendererOptions` cookie, which the scripts of the page cannot read.
+As the pages then depend on this cookie, the responses of the entity renderer have a `Vary: Cookie` header, so that a cache does not give a page to users who chose other options.
 
 The queries of a request (the existence check, the redirect, the description and the labels) are aborted when the client goes away before the page is sent, so that the endpoint does not keep running them.
 
