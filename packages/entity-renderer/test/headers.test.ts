@@ -175,6 +175,23 @@ describe('lib/headers', () => {
       strictEqual(getAcceptHeader(req), 'text/turtle');
     });
 
+    it('should use the first value of a repeated `format` query parameter', () => {
+      strictEqual(
+        getAcceptHeader({ query: { format: ['ttl', 'nt'] }, headers: {} }),
+        'text/turtle',
+      );
+    });
+
+    it('should ignore a `format` query parameter that is not a supported value', () => {
+      for (const format of ['constructor', 'toString', '__proto__', 'unknown']) {
+        strictEqual(
+          getAcceptHeader({ query: { format }, headers: { accept: 'text/turtle' } }),
+          'text/turtle',
+          format,
+        );
+      }
+    });
+
     it('should return html by default', () => {
       const req = {
         query: {},

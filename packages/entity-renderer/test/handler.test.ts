@@ -263,6 +263,24 @@ describe('@zazuko/trifid-entity-renderer description query', () => {
     strictEqual(messages.error.length, 1);
   });
 
+  it('should answer with a 502 when the description cannot be read, in every RDF format', async () => {
+    const { endpoint, instance, messages } = await startWithFakeEndpoint((request) =>
+      request.query.startsWith('DESCRIBE')
+        ? { contentType: 'application/n-triples', body: '<http://example.org/amy> broken' }
+        : defaultAnswer(request),
+    );
+    await using _endpoint = endpoint;
+    await using _instance = instance;
+
+    for (const format of ['ttl', 'xml', 'trig', 'jsonld', 'csv', 'nt']) {
+      const res = await instance.fetch(`/amy?format=${format}`, { host: 'example.org' });
+
+      strictEqual(res.status, 502, format);
+      strictEqual(res.body, 'Bad Gateway', format);
+    }
+    strictEqual(messages.error.length, 6);
+  });
+
   it('should answer with a 502 when the existence query fails', async () => {
     const { endpoint, instance, messages } = await startWithFakeEndpoint(() => ({
       status: 503,
@@ -355,6 +373,53 @@ describe('@zazuko/trifid-entity-renderer endpoint switch', () => {
   });
 });
 
+describe('@zazuko/trifid-entity-renderer query parameters', () => {
+  it('should render the resource when its query parameters are repeated', async () => {
+    const { endpoint, instance } = await startWithFakeEndpoint(defaultAnswer, {
+      allowEndpointSwitch: true,
+    });
+    await using _endpoint = endpoint;
+    await using _instance = instance;
+
+    const parameters = [
+      'endpoint',
+      'lang',
+      'highlightLanguage',
+      'maxLevel',
+      'technicalCues',
+      'compactMode',
+      'showNamedGraphs',
+      'disableSchemaUrlRedirect',
+    ]
+      .map((name) => `${name}=a&${name}=b`)
+      .join('&');
+    const res = await instance.fetch(`/amy?${parameters}&format=html&format=ttl`, {
+      host: 'example.org',
+      headers: html,
+    });
+
+    strictEqual(res.status, 200);
+    strictEqual(res.headers.get('content-type')?.startsWith('text/html'), true);
+    // The first value of the endpoint is forwarded
+    const ask = endpoint.requests.find(({ query }) => query.startsWith('ASK'));
+    match(ask?.headers.cookie ?? '', /endpointName=a/);
+  });
+
+  it('should not read an inherited property as a format', async () => {
+    const { endpoint, instance } = await startWithFakeEndpoint();
+    await using _endpoint = endpoint;
+    await using _instance = instance;
+
+    const res = await instance.fetch('/amy?format=constructor', {
+      host: 'example.org',
+      headers: { accept: 'text/turtle' },
+    });
+
+    strictEqual(res.status, 200);
+    strictEqual(res.headers.get('content-type')?.startsWith('text/turtle'), true);
+  });
+});
+
 describe('@zazuko/trifid-entity-renderer dataset base URLs', () => {
   it('should use the first dataset base URL whose resource exists', async () => {
     const { endpoint, instance } = await startWithFakeEndpoint(
@@ -407,6 +472,34 @@ describe('@zazuko/trifid-entity-renderer dataset base URLs', () => {
 
     strictEqual(res.status, 404);
     strictEqual(endpoint.requests.length, 2);
+  });
+});
+
+describe('@zazuko/trifid-entity-renderer rewriting without a dataset base URL', () => {
+  it('should not rewrite anything in `auto` mode', async () => {
+    const { endpoint, instance } = await startWithFakeEndpoint(
+      (request) =>
+        request.query.includes('http2011')
+          ? selectResult([{ responseCode: '301', location: 'http://example.org/new-amy' }])
+          : defaultAnswer(request),
+      { rewrite: 'auto', followRedirects: true },
+    );
+    await using _endpoint = endpoint;
+    await using _instance = instance;
+
+    const res = await instance.fetch('/amy', { host: 'example.org', headers: html });
+
+    strictEqual(res.status, 301);
+    strictEqual(res.headers.get('location'), 'http://example.org/new-amy');
+  });
+
+  it('should reject rewriting enabled with `true` at startup', async () => {
+    for (const rewrite of [true, 'true']) {
+      await rejects(
+        entityRendererTrifidPlugin(createPluginArgument({ config: { rewrite } })),
+        /Rewriting is enabled but no datasetBaseUrl is configured/,
+      );
+    }
   });
 });
 

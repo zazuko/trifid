@@ -25,7 +25,7 @@ import {
  * @returns The request.
  */
 const createRequest = (
-  query: Record<string, string> = {},
+  query: Record<string, string | string[]> = {},
   currentLanguage = 'en',
   languageSource = 'default',
 ) => ({
@@ -80,6 +80,36 @@ describe('renderer options', () => {
       });
 
       strictEqual(config.highlightLanguage, 'it');
+    });
+  });
+
+  describe('query parameters', () => {
+    it('should use the first value of a repeated parameter', () => {
+      const config = getRendererConfig(
+        createRequest({
+          lang: ['it', 'fr'],
+          highlightLanguage: ['rm', 'fr'],
+          technicalCues: ['false', 'true'],
+          maxLevel: ['2', '5'],
+        }),
+        { preferredLanguages: ['de', 'it'] },
+      );
+
+      deepStrictEqual(config.preferredLanguages, ['it', 'de']);
+      strictEqual(config.highlightLanguage, 'rm');
+      strictEqual(config.technicalCues, false);
+      strictEqual(config.maxLevel, 2);
+    });
+
+    it('should ignore an invalid `maxLevel`', () => {
+      for (const maxLevel of ['abc', '', '0', '-1', '1.5', '1000', '2abc']) {
+        strictEqual(getRendererConfig(createRequest({ maxLevel })).maxLevel, 3, maxLevel);
+        strictEqual(
+          getRendererConfig(createRequest({ maxLevel }), { maxLevel: 5 }).maxLevel,
+          5,
+          maxLevel,
+        );
+      }
     });
   });
 
@@ -451,7 +481,8 @@ describe('renderer query parameters', () => {
   it('should read the `maxLevel` query parameter as a number', () => {
     strictEqual(getRendererConfig(createRequest()).maxLevel, 3);
     strictEqual(getRendererConfig(createRequest({ maxLevel: '5' })).maxLevel, 5);
-    strictEqual(getRendererConfig(createRequest({ maxLevel: 'deep' })).maxLevel, NaN);
+    // An invalid value is ignored, and does not remove the limit
+    strictEqual(getRendererConfig(createRequest({ maxLevel: 'deep' })).maxLevel, 3);
   });
 
   it('should accept label properties given as a single IRI or as terms', () => {
