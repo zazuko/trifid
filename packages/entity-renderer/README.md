@@ -216,6 +216,9 @@ The following query parameters change the rendering of a single request:
 
 The queries of a request (the existence check, the redirect, the description and the labels) are aborted when the client goes away before the page is sent, so that the endpoint does not keep running them.
 
+When the endpoint fails (the existence check, the redirect or the description query is rejected, or the description cannot be read), the error is logged and the request gets a `502 Bad Gateway`, and not a `404 Not Found` that a cache could keep for a resource that exists.
+Other errors, such as a template that cannot be rendered, get a `500 Internal Server Error`.
+
 ## Other configuration options
 
 The custom queries below can use the `{{iri}}` placeholder, which is replaced by the IRI of the requested resource, as it appears in the data (after rewriting).
