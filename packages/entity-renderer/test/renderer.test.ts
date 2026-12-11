@@ -1,4 +1,5 @@
 import { deepStrictEqual, ok, strictEqual, throws } from 'node:assert';
+import { Readable } from 'node:stream';
 import { describe, it } from 'node:test';
 
 import rdf from '@zazuko/env';
@@ -337,5 +338,143 @@ describe('renderer options', () => {
       const html = await renderDescription(value, { renderXml: true });
       ok(html.includes('<strong>XML</strong>'), html);
     });
+  });
+});
+
+describe('renderer query parameters', () => {
+  it('should let the request override the boolean options', () => {
+    const options = {
+      technicalCues: true,
+      embedNamedNodes: false,
+      embedBlankNodes: true,
+      embedLists: true,
+      compactMode: true,
+      simplifiedMode: true,
+    };
+
+    const config = getRendererConfig(
+      createRequest({
+        technicalCues: 'false',
+        embedNamedNodes: 'true',
+        embedBlankNodes: 'false',
+        embedLists: 'false',
+        compactMode: 'false',
+        simplifiedMode: 'false',
+      }),
+      options,
+    );
+
+    strictEqual(config.technicalCues, false);
+    strictEqual(config.embedNamedNodes, true);
+    strictEqual(config.embedBlankNodes, false);
+    strictEqual(config.embedLists, false);
+    strictEqual(config.compactMode, false);
+    strictEqual(config.simplifiedMode, false);
+    strictEqual(config.ignoreProperties, undefined);
+  });
+
+  it('should group the values in compact mode only', () => {
+    const compact = getRendererConfig(createRequest());
+    strictEqual(compact.groupValuesByProperty, true);
+    strictEqual(compact.groupPropertiesByValue, true);
+
+    const expanded = getRendererConfig(createRequest({ compactMode: 'false' }));
+    strictEqual(expanded.groupValuesByProperty, false);
+    strictEqual(expanded.groupPropertiesByValue, false);
+  });
+
+  it('should ignore the boolean values that are not `true` or `false`', () => {
+    const config = getRendererConfig(createRequest({ technicalCues: 'yes', compactMode: '1' }));
+
+    strictEqual(config.technicalCues, undefined);
+    strictEqual(config.compactMode, undefined);
+    // Without a compact mode, the values are not grouped
+    strictEqual(config.groupValuesByProperty, undefined);
+  });
+
+  it('should read the `maxLevel` query parameter as a number', () => {
+    strictEqual(getRendererConfig(createRequest()).maxLevel, 3);
+    strictEqual(getRendererConfig(createRequest({ maxLevel: '5' })).maxLevel, 5);
+    strictEqual(getRendererConfig(createRequest({ maxLevel: 'deep' })).maxLevel, NaN);
+  });
+
+  it('should accept label properties given as a single IRI or as terms', () => {
+    const single = getRendererConfig(createRequest(), {
+      labelProperties: 'http://example.org/title',
+    });
+    deepStrictEqual(
+      single.labelProperties.map((term: { value: string }) => term.value),
+      ['http://example.org/title'],
+    );
+
+    const term = rdf.namedNode('http://example.org/name');
+    const terms = getRendererConfig(createRequest(), { labelProperties: [term] });
+    strictEqual(terms.labelProperties[0], term);
+
+    throws(
+      () => getRendererConfig(createRequest(), { labelProperties: [rdf.literal('x')] }),
+      /must be a non-empty list of IRIs/,
+    );
+  });
+});
+
+describe('createEntityRenderer', () => {
+  const iri = 'http://example.org/amy';
+  const dataset = rdf.dataset([
+    rdf.quad(rdf.namedNode(iri), rdf.ns.schema.name, rdf.literal('Amy')),
+    rdf.quad(rdf.namedNode(iri), rdf.ns.schema.knows, rdf.namedNode('http://example.org/bob')),
+  ]);
+
+  it('should not give a label nor a URL when the entity is not in the dataset', async () => {
+    const render = createEntityRenderer({});
+
+    const result = await render(createRequest(), {
+      dataset,
+      entityRoot: 'http://example.org/someone-else',
+    });
+
+    strictEqual(result.entityLabel, '');
+    strictEqual(result.entityUrl, undefined);
+  });
+
+  it('should give the label and the URL of the entity', async () => {
+    const render = createEntityRenderer({});
+
+    const result = await render(createRequest(), { dataset, entityRoot: iri });
+
+    strictEqual(result.entityLabel, 'Amy');
+    strictEqual(result.entityUrl, iri);
+  });
+
+  it('should show the labels fetched by the configured label loader', async () => {
+    const calls: Array<{ query: string; options: any }> = [];
+    const query = async (sparql: string, options: any) => {
+      calls.push({ query: sparql, options });
+      return {
+        contentType: 'application/n-triples; charset=utf-8',
+        response: Readable.from([
+          '<http://example.org/bob> <http://schema.org/name> "Bob, from the label loader" .\n',
+        ]),
+      };
+    };
+    const signal = new AbortController().signal;
+    const render = createEntityRenderer({
+      options: { labelLoader: { labelNamespace: 'http://example.org/' } },
+      query,
+    });
+
+    const { entityHtml } = await render(createRequest(), {
+      dataset,
+      entityRoot: iri,
+      replaceIri: (value: string) => value,
+      headers: { cookie: 'i18n=en' },
+      signal,
+    });
+
+    ok(entityHtml.includes('Bob, from the label loader'), entityHtml);
+    // Only Bob, in the namespace of the loader, has no label
+    strictEqual(calls.length, 1);
+    ok(calls[0]?.query.includes('VALUES ?uri { <http://example.org/bob> }'), calls[0]?.query);
+    deepStrictEqual(calls[0]?.options.headers, { cookie: 'i18n=en' });
   });
 });
