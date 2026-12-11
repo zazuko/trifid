@@ -127,7 +127,7 @@ extends:
 ```
 
 `extends` is a list, so a file can extend several files.
-Relative paths are resolved from the directory of the configuration file.
+Relative paths are resolved from the directory of the configuration file, or from the current working directory for a configuration given as an object to `trifid-core`.
 Values set in the file itself override the values from the files it extends.
 When several files are listed, a later file overrides an earlier one.
 
@@ -323,7 +323,7 @@ String values in `server`, `globals`, `plugins` and `template` can start with on
 
 - `env:NAME`: the value of the `NAME` environment variable.
   If the variable is not set, the value is an empty string and Trifid prints a warning.
-- `file:PATH`: `PATH` resolved from the directory of the configuration file.
+- `file:PATH`: `PATH` resolved from the directory of the configuration file, or from the current working directory for a configuration given as an object to `trifid-core`.
 - `cwd:PATH`: `PATH` resolved from the current working directory.
 
 Absolute paths are kept as they are.

@@ -33,12 +33,12 @@ const resolveConfig = async (
     );
   }
 
-  const currentPath = fileFullPath ?? process.cwd();
-
   const config = parser(rawConfig);
   addDefaultFields(config);
 
-  const context = dirname(currentPath);
+  // `file:` values are resolved from the directory of the configuration file,
+  // or from the current working directory for a configuration object
+  const context = fileFullPath ? dirname(fileFullPath) : process.cwd();
 
   // fetch all configuration files from which this one is extending
   let configs: TrifidConfig[] = [];

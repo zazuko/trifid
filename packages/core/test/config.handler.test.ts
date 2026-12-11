@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import { deepEqual, doesNotReject, equal, ok, doesNotThrow } from 'node:assert';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import handler from '../lib/config/handler.ts';
@@ -157,6 +157,12 @@ describe('config handler', () => {
     });
 
     deepEqual(config.globals?.languages, { default: 'en', supported: ['en', 'de'] });
+  });
+
+  it('should resolve the paths of a configuration object from the current working directory', async () => {
+    const config = await handler({ globals: { path: 'file:static' } });
+
+    equal(config.globals?.path, join(process.cwd(), 'static'));
   });
 
   it('should throw in case of infinite loop', () => {
