@@ -165,9 +165,12 @@ const trifid = async (
     ...serverOptions,
   });
 
-  // Register fastifyCompress and add custom compressible mime-types (in addition to mime-db)
+  // Register fastifyCompress and add custom compressible mime-types (in addition to mime-db).
+  // Only the responses are compressed: the request bodies are not decompressed, as a small
+  // compressed body could inflate to a large one, bypassing the body limit.
   await server.register(fastifyCompress, {
     customTypes: /(turtle|n-triples|n-quads|trig|json)(;.+)?$/,
+    globalDecompression: false,
   });
 
   // Add support for `application/sparql-query` content type. Fastify reads the

@@ -3,6 +3,7 @@ import { request } from 'node:http';
 import type { IncomingMessage } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { describe, it } from 'node:test';
 import { deepStrictEqual, match, notStrictEqual, ok, strictEqual } from 'node:assert';
 
@@ -232,6 +233,58 @@ describe('trifid instance', () => {
       response.resume();
       strictEqual(response.statusCode, 413);
       tooLarge.destroy();
+    });
+
+    it('should not decompress the request bodies', async () => {
+      await using instance = await start();
+      const query = `# ${'a'.repeat(1024 * 1024)}`;
+      const compressed = gzipSync(query);
+
+      // The body is read as it was sent: the compressed bytes, not the query
+      const sparql = await instance.fetch('/echo', {
+        method: 'POST',
+        headers: { 'content-type': 'application/sparql-query', 'content-encoding': 'gzip' },
+        body: compressed,
+      });
+      strictEqual(sparql.status, 200);
+      const { body } = sparql.json() as { body: string };
+      strictEqual(body, compressed.toString('utf8'));
+      ok(body.length < query.length / 100);
+
+      // A compressed JSON body cannot be parsed
+      const json = await instance.fetch('/echo', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'content-encoding': 'gzip' },
+        body: gzipSync(JSON.stringify({ a: 'b' })),
+      });
+      strictEqual(json.status, 400);
+      strictEqual(json.body, 'Bad Request');
+    });
+
+    it('should compress the responses', async () => {
+      await using instance = await start();
+      const query = `# ${'a'.repeat(4096)}`;
+      const response = await new Promise<IncomingMessage>((resolve, reject) => {
+        const req = request(new URL('/echo', instance.url), {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/sparql-query',
+            'accept-encoding': 'gzip',
+          },
+        });
+        req.on('response', resolve);
+        req.on('error', reject);
+        req.end(query);
+      });
+      strictEqual(response.headers['content-encoding'], 'gzip');
+      const chunks: Buffer[] = [];
+      for await (const chunk of response) {
+        chunks.push(chunk as Buffer);
+      }
+      deepStrictEqual(JSON.parse(gunzipSync(Buffer.concat(chunks)).toString('utf8')), {
+        type: 'string',
+        body: query,
+      });
     });
 
     it('should listen on a random port when the port is the string `0`', async () => {

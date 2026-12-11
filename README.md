@@ -176,6 +176,8 @@ server:
 Trifid creates the Fastify server with `trustProxy: true`, `logger: false`, and a `bodyLimit` of 25 MiB (`26214400` bytes), so that large SPARQL queries can be sent in a request body.
 Values set in `server.options` override them.
 
+Trifid compresses its responses, with an encoding that the client accepts (such as gzip or Brotli), but does not decompress the request bodies: a body sent with a `Content-Encoding` header is read as it is, so a small compressed body cannot inflate to a large one.
+
 #### CORS
 
 By default, the pages of any origin can read the responses of Trifid, without credentials: the responses have an `Access-Control-Allow-Origin: *` header, and the browsers send no cookies with these requests.
