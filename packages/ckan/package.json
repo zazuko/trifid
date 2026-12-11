@@ -42,7 +42,7 @@
     "is-graph-pointer": "^2.2.0",
     "sparql-http-client": "^3.1.0",
     "trifid-core": "workspace:^",
-    "xmlbuilder2": "^5.0.0"
+    "xmlbuilder2": "^5.1.1"
   },
   "devDependencies": {
     "@rdfjs/types": "^2.0.1",
