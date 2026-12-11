@@ -87,7 +87,10 @@ The plugin always sends the query to the endpoint as a `POST` request with a for
 It forwards the `Accept` header of the request, or sends `Accept: application/sparql-results+json` if the request has none.
 A `format` query parameter that is configured in `formats` replaces it.
 
-The response of the endpoint is sent back with its status and its `Content-Type`.
+The response of the endpoint is passed on with its status and its body.
+Its `Content-Type` is kept for SPARQL results (`application/sparql-results+json`, `application/sparql-results+xml`, `application/json`, `text/csv`, `text/tab-separated-values`), RDF (`text/turtle`, `application/n-triples`, `application/n-quads`, `application/trig`, `application/ld+json`, `application/rdf+xml`, `text/n3`) and `text/plain`, with its `charset` parameter.
+Any other type, such as the `text/html` of an error page, is sent as `text/plain`, and the responses have an `X-Content-Type-Options: nosniff` header, so that a browser never runs a page of the endpoint from the origin of the instance.
+
 The other errors are answered by the plugin:
 
 - an unknown endpoint name in the `endpoint` query parameter gets a `404` (see [Selecting an endpoint](#selecting-an-endpoint));

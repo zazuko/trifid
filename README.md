@@ -193,10 +193,38 @@ server:
 | `server.logLevel`      | `info`    | Log level, see [Debugging](#debugging)                                                           |
 | `server.logFormat`     | `pretty`  | `pretty` for human-readable logs, `json` for one JSON object per line                            |
 | `server.subpath`       | `/`       | Path under which the instance is served, see [Serving under a subpath](#serving-under-a-subpath) |
+| `server.cors`          | `true`    | Cross-Origin Resource Sharing, see [CORS](#cors)                                                 |
 | `server.options`       | `{}`      | Options passed to the [Fastify](https://fastify.dev/docs/latest/Reference/Server/) server        |
 
-Trifid creates the Fastify server with `trustProxy: true`, `logger: false`, and a `bodyLimit` of 25 MiB (`26214400` bytes), so that large SPARQL queries can be sent in a request body.
+Trifid creates the Fastify server with `trustProxy: true`, `logger: false` (Trifid logs with its own logger, see [Debugging](#debugging)), and a `bodyLimit` of 25 MiB (`26214400` bytes), so that large SPARQL queries can be sent in a request body.
 Values set in `server.options` override them.
+
+Trifid compresses its responses, with an encoding that the client accepts (such as gzip or Brotli), but does not decompress the request bodies: a body sent with a `Content-Encoding` header is read as it is, so a small compressed body cannot inflate to a large one.
+
+#### CORS
+
+By default, the pages of any origin can read the responses of Trifid, without credentials: the responses have an `Access-Control-Allow-Origin: *` header, and the browsers send no cookies with these requests.
+
+Use `server.cors` to change this:
+
+```yaml
+server:
+  # Only these origins can read the responses, and the browsers send their cookies
+  cors:
+    origins:
+      - https://app.example.com
+      - http://localhost:3000
+    credentials: true
+```
+
+| Option                    | Default | Description                                                                                                                    |
+| ------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `server.cors`             | `true`  | `false` disables CORS: no CORS header is sent, so the pages of other origins cannot read the responses                         |
+| `server.cors.origins`     | `*`     | The origins (such as `https://example.com`) that can read the responses; a string can list several origins separated by commas |
+| `server.cors.credentials` | `false` | Send `Access-Control-Allow-Credentials: true`, so that the browsers send cookies and authorization with the requests           |
+
+`server.cors.credentials` needs a list of origins, without `*`: Trifid does not start otherwise.
+An origin is a scheme, a host and an optional port, without any path.
 
 ### Globals
 
@@ -695,12 +723,18 @@ Use it for the health checks of your container orchestrator or load balancer.
 If you run Trifid behind a reverse proxy, the proxy must set the `X-Forwarded-Host` and `X-Forwarded-Proto` header fields.
 Trifid builds the URLs of the requested resources from them, so without `X-Forwarded-Proto` an instance served over HTTPS sees its URLs as `http://` ones.
 
+As any client can send these header fields, Trifid checks them: the protocol must be `http` or `https`, and the host a DNS name, an IPv4 address or an IPv6 address in brackets, with an optional port.
+Otherwise, Trifid uses the protocol of the connection, and the `Host` header if it is valid, or else the address and the port the request came in on.
+
 If the proxy serves Trifid under a subpath rather than at the root of the domain, configure that subpath with [`server.subpath`](#serving-under-a-subpath) and forward the requests with the prefix intact.
 
 ## Debugging
 
 The log level can be configured by using the `server.logLevel` property (default: `info`).
 Supported log levels are: `fatal`, `error`, `warn`, `info`, `debug`, `trace` and `silent`.
+
+A request that fails with a server error (answered with a `500`) is logged at the `error` level, with the method, the URL and the error.
+A request that fails with a client error, such as a body that is too large or that cannot be parsed, is logged at the `debug` level.
 
 ### OpenTelemetry
 
