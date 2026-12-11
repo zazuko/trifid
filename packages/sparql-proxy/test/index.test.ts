@@ -54,6 +54,26 @@ describe('sparql-proxy', () => {
     equal(endpoint.requests[1]?.headers.authorization, undefined);
   });
 
+  it('should send the Accept header of the client to the endpoint as it is', async () => {
+    await using endpoint = await startFakeSparqlEndpoint();
+    await using proxy = await startTestInstance({
+      sparqlProxy: {
+        module: sparqlProxy,
+        config: { ...defaultTestConfig, endpointUrl: endpoint.url },
+      },
+    });
+
+    const query = encodeURIComponent('CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }');
+    for (const accept of ['application/n-quads', 'application/n-triples, text/turtle;q=0.9']) {
+      await proxy.fetch(`/query?query=${query}`, { headers: { accept } });
+    }
+
+    deepEqual(
+      endpoint.requests.map((request) => request.headers.accept),
+      ['application/n-quads', 'application/n-triples, text/turtle;q=0.9'],
+    );
+  });
+
   describe('query cancellation', () => {
     /**
      * Wait until the endpoint has received a request.
