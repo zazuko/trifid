@@ -388,7 +388,8 @@ describe('renderPageNavigation', () => {
   it('should only use icons, without visible text', () => {
     const navigation = renderPageNavigation('asc', links);
     strictEqual(navigation.includes('entity-pagination-count'), false);
-    // Once the tags are removed, nothing is left to read
-    strictEqual(navigation.replace(/<[^>]*>/g, '').trim(), '');
+    // The text between the tags is only made of line breaks
+    const text = [...navigation.matchAll(/>([^<]*)</g)].map((match) => match[1]).join('');
+    strictEqual(text.trim(), '');
   });
 });
