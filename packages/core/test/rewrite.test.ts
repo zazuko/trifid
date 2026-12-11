@@ -126,9 +126,7 @@ describe('getRewriteConfiguration', () => {
       );
     });
 
-    // `iriOrigin` keeps the fragment, so the origin it computes for an IRI with
-    // a fragment is not a prefix of that IRI, which is then left as it is
-    it('should replace the origin of an IRI with a fragment', { todo: true }, () => {
+    it('should replace the origin of an IRI with a fragment', () => {
       const { replaceIri } = getRewriteConfiguration(true, 'http://example.org/');
 
       strictEqual(

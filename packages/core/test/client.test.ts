@@ -69,10 +69,7 @@ describe('SPARQL client', () => {
       strictEqual(rows[0]?.empty?.value, '');
     });
 
-    // The values are rewritten with `String.prototype.replace` and a string,
-    // which only replaces the first occurrence, while the CONSTRUCT responses
-    // are rewritten everywhere
-    it('should rewrite every occurrence in a value', { todo: true }, async () => {
+    it('should rewrite every occurrence in a value', async () => {
       await using endpoint = await startFakeSparqlEndpoint(() => ({
         contentType: 'application/sparql-results+json',
         body: selectResults([
@@ -154,10 +151,7 @@ describe('SPARQL client', () => {
       );
     });
 
-    // `QueryResult.response` is typed as a `NodeJS.ReadableStream`, which is
-    // async iterable, but the rewritten response is a `string-replace-stream`
-    // (through2 v2) stream, which is not
-    it('should give an async iterable rewritten response', { todo: true }, async () => {
+    it('should give an async iterable rewritten response', async () => {
       await using endpoint = await startFakeSparqlEndpoint(() => ({
         contentType: 'application/n-triples',
         body: triples,
@@ -166,13 +160,8 @@ describe('SPARQL client', () => {
 
       const { response } = (await query('CONSTRUCT {} {}', { rewriteResponse })) as QueryResult;
       let content = '';
-      try {
-        for await (const chunk of response) {
-          content += chunk.toString();
-        }
-      } finally {
-        // Read what is left, so that the connection is closed
-        await readAll(response).catch(() => {});
+      for await (const chunk of response) {
+        content += String(chunk);
       }
 
       strictEqual(
