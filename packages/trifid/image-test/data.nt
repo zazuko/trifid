@@ -1,0 +1,5 @@
+<http://example.org/person/amy> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://schema.org/Person> .
+<http://example.org/person/amy> <http://schema.org/name> "Amy Farrah Fowler" .
+<http://example.org/person/amy> <http://schema.org/knows> <http://example.org/person/sheldon> .
+<http://example.org/person/sheldon> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://schema.org/Person> .
+<http://example.org/person/sheldon> <http://schema.org/name> "Sheldon Cooper" .

@@ -13,3 +13,4 @@ Dockerfile
 .vscode
 .idea
 **/.DS_Store
+.claude
