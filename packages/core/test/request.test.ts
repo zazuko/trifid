@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import { strictEqual } from 'node:assert';
 
-import { getRequestUrl } from '../index.ts';
+import { getRequestSignal, getRequestUrl } from '../index.ts';
 import { startTestInstance } from '../lib/testing/index.ts';
 
 import type { TrifidPlugin } from '../types/index.ts';
@@ -61,5 +61,33 @@ describe('getRequestUrl', () => {
       ),
       'https://example.com/path?a=1&b=2',
     );
+  });
+});
+
+describe('getRequestSignal', () => {
+  it('should not abort the signal of a request that was answered', async () => {
+    const signals: AbortSignal[] = [];
+    const plugin: TrifidPlugin = async () => ({
+      routeHandler: async () => async (request, reply) => {
+        signals.push(getRequestSignal(request));
+        reply.send('ok');
+      },
+    });
+    await using instance = await startTestInstance({
+      signal: { module: plugin, paths: ['/signal'], methods: ['GET', 'POST'] },
+    });
+
+    await instance.fetch('/signal');
+    await instance.fetch('/signal', { method: 'POST', body: new URLSearchParams({ a: 'b' }) });
+    strictEqual(signals.length, 2);
+    strictEqual(
+      signals.some((signal) => signal.aborted),
+      false,
+    );
+  });
+
+  it('should give a signal that never aborts for a request that is not tracked', () => {
+    const signal = getRequestSignal({} as Parameters<typeof getRequestSignal>[0]);
+    strictEqual(signal.aborted, false);
   });
 });

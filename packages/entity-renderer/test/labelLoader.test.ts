@@ -1,4 +1,5 @@
-import { strictEqual, ok, throws } from 'node:assert';
+import { deepStrictEqual, strictEqual, ok, throws } from 'node:assert';
+import { once } from 'node:events';
 import { describe, it } from 'node:test';
 import { Readable } from 'node:stream';
 
@@ -38,6 +39,26 @@ const createLoader = (options: Record<string, unknown> = {}) => {
 };
 
 const iris = [{ value: 'http://example.org/a' }, { value: 'http://example.org/b' }];
+
+/**
+ * Build a pointer over the given number of unlabelled IRIs.
+ *
+ * @param count The number of terms to create.
+ * @returns The pointer.
+ */
+const pointerWithTerms = (count: number) => {
+  const dataset = rdf.dataset();
+  for (let i = 0; i < count; i += 1) {
+    dataset.add(
+      rdf.quad(
+        rdf.namedNode(`http://example.org/s/${i}`),
+        rdf.namedNode('http://example.org/p'),
+        rdf.namedNode(`http://example.org/o/${i}`),
+      ),
+    );
+  }
+  return rdf.clownface({ dataset });
+};
 
 describe('labelLoader', () => {
   it('should use the default query when none is configured', async () => {
@@ -219,26 +240,6 @@ describe('labelLoader', () => {
 
   describe('maxTerms', () => {
     /**
-     * Build a pointer over the given number of unlabelled IRIs.
-     *
-     * @param count The number of terms to create.
-     * @returns The pointer.
-     */
-    const pointerWithTerms = (count: number) => {
-      const dataset = rdf.dataset();
-      for (let i = 0; i < count; i += 1) {
-        dataset.add(
-          rdf.quad(
-            rdf.namedNode(`http://example.org/s/${i}`),
-            rdf.namedNode('http://example.org/p'),
-            rdf.namedNode(`http://example.org/o/${i}`),
-          ),
-        );
-      }
-      return rdf.clownface({ dataset });
-    };
-
-    /**
      * Count the chunks a loader sends for the given pointer.
      *
      * @param options Label loader options.
@@ -314,6 +315,116 @@ describe('labelLoader', () => {
       ok(Array.isArray(datasets));
       // The failing chunk stops the ones that had not started yet
       ok(sent < 80);
+    });
+  });
+
+  describe('cancellation', () => {
+    /**
+     * A query that never answers: it waits until its signal aborts, and records
+     * the signals it gets.
+     *
+     * @param signals The recorded signals.
+     * @returns The query function.
+     */
+    const waitForAbort =
+      (signals: Array<AbortSignal | undefined>) =>
+      async (_query: string, options: { signal?: AbortSignal } = {}) => {
+        signals.push(options.signal);
+        if (!options.signal) {
+          throw new Error('no signal');
+        }
+        if (!options.signal.aborted) {
+          await once(options.signal, 'abort');
+        }
+        throw options.signal.reason;
+      };
+
+    it('should abort the running chunks when one fails, and keep the successful ones', async () => {
+      const signals: Array<AbortSignal | undefined> = [];
+      const neverAnswer = waitForAbort(signals);
+      let sent = 0;
+      const loader = new LabelLoader({
+        chunkSize: 10,
+        concurrency: 3,
+        timeout: 5000,
+        replaceIri: (value: string) => value,
+        query: async (query: string, options: { signal?: AbortSignal }) => {
+          sent += 1;
+          if (sent === 1) {
+            return {
+              contentType: 'application/n-triples',
+              response: Readable.from(
+                '<http://example.org/s/0> <http://schema.org/name> "zero" .\n',
+              ),
+            };
+          }
+          if (sent === 2) {
+            return neverAnswer(query, options);
+          }
+          // Let the second chunk start before this one fails
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          throw new Error('endpoint is not keeping up');
+        },
+      });
+
+      const datasets = await loader.tryFetchAll(pointerWithTerms(40));
+
+      // 81 terms make 9 chunks: the failure stops the ones that had not started yet
+      ok(sent < 9);
+      // The chunk still running is aborted
+      strictEqual(signals[0]?.aborted, true);
+      strictEqual(datasets.length, 1);
+      strictEqual(datasets[0].size, 1);
+    });
+
+    it('should abort a chunk that times out', async () => {
+      const signals: Array<AbortSignal | undefined> = [];
+      const loader = new LabelLoader({
+        chunkSize: 100,
+        timeout: 50,
+        replaceIri: (value: string) => value,
+        query: waitForAbort(signals),
+      });
+
+      deepStrictEqual(await loader.tryFetchAll(pointerWithTerms(10)), []);
+      strictEqual(signals.length, 1);
+      strictEqual(signals[0]?.aborted, true);
+    });
+
+    it('should abort all the chunks with its signal', async () => {
+      const signals: Array<AbortSignal | undefined> = [];
+      const controller = new AbortController();
+      const loader = new LabelLoader({
+        chunkSize: 10,
+        concurrency: 2,
+        timeout: 5000,
+        replaceIri: (value: string) => value,
+        query: waitForAbort(signals),
+        signal: controller.signal,
+      });
+
+      const result = loader.tryFetchAll(pointerWithTerms(40));
+      while (signals.length < 2) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      controller.abort();
+
+      deepStrictEqual(await result, []);
+      // The running chunks are aborted, and the waiting ones are never sent
+      strictEqual(signals.length, 2);
+      ok(signals.every((signal) => signal?.aborted));
+    });
+
+    it('should not send anything when its signal is already aborted', async () => {
+      const signals: Array<AbortSignal | undefined> = [];
+      const loader = new LabelLoader({
+        replaceIri: (value: string) => value,
+        query: waitForAbort(signals),
+        signal: AbortSignal.abort(),
+      });
+
+      deepStrictEqual(await loader.tryFetchAll(pointerWithTerms(10)), []);
+      strictEqual(signals.length, 0);
     });
   });
 });

@@ -237,6 +237,12 @@ export interface QueryOptions {
   headers?: Record<string, string>;
   /** Replace strings in the response. */
   rewriteResponse?: RewriteResponseOptions[];
+  /**
+   * A signal to abort the query, such as `request.signal`, which is aborted
+   * when the client disconnects. The query then rejects with an `AbortError`,
+   * or its response stream fails with it.
+   */
+  signal?: AbortSignal;
 }
 
 /**

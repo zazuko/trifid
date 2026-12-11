@@ -1,11 +1,12 @@
+import { once } from 'node:events';
 import { describe, it, beforeEach, afterEach } from 'node:test';
-import { equal, deepEqual, ok } from 'node:assert';
+import { equal, deepEqual, ok, rejects } from 'node:assert';
 import rdf from '@zazuko/env-node';
-import { startFakeSparqlEndpoint, startTestInstance } from 'trifid-core/test';
+import { createFakeLogger, startFakeSparqlEndpoint, startTestInstance } from 'trifid-core/test';
 import sparqlProxy from '../index.ts';
 
 import type { ConfigRecord } from 'trifid-core';
-import type { TestInstance } from 'trifid-core/test';
+import type { FakeSparqlRequest, TestInstance } from 'trifid-core/test';
 
 describe('sparql-proxy', () => {
   let instance: TestInstance | undefined;
@@ -51,6 +52,77 @@ describe('sparql-proxy', () => {
 
     ok(endpoint.requests[0]?.headers.authorization);
     equal(endpoint.requests[1]?.headers.authorization, undefined);
+  });
+
+  describe('query cancellation', () => {
+    /**
+     * Wait until the endpoint has received a request.
+     *
+     * @param requests The requests received by the endpoint.
+     * @returns The first request.
+     */
+    const firstRequest = async (requests: FakeSparqlRequest[]) => {
+      while (requests.length === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      return requests[0] as FakeSparqlRequest;
+    };
+
+    it('should abort the query when the client goes away before the endpoint answers', async () => {
+      await using endpoint = await startFakeSparqlEndpoint(async (request) => {
+        await once(request.signal, 'abort');
+        return {};
+      });
+      const { logger, messages } = createFakeLogger();
+      await using proxy = await startTestInstance({
+        sparqlProxy: {
+          module: async (trifid) => sparqlProxy({ ...trifid, logger }),
+          config: { ...defaultTestConfig, endpointUrl: endpoint.url },
+        },
+      });
+
+      const controller = new AbortController();
+      const response = proxy.fetch('/query?query=ASK%20%7B%7D', { signal: controller.signal });
+      const request = await firstRequest(endpoint.requests);
+      controller.abort();
+
+      await rejects(response, { name: 'AbortError' });
+      if (!request.signal.aborted) {
+        await once(request.signal, 'abort');
+      }
+      deepEqual(messages.error, []);
+    });
+
+    it('should stop streaming the results when the client goes away', async () => {
+      await using endpoint = await startFakeSparqlEndpoint(() => ({
+        contentType: 'application/n-triples',
+        body: Array.from(
+          { length: 1000 },
+          () => '<http://example.com/s> <http://example.com/p> "o" .\n',
+        ),
+      }));
+      await using proxy = await startTestInstance({
+        sparqlProxy: {
+          module: sparqlProxy,
+          config: { ...defaultTestConfig, endpointUrl: endpoint.url },
+        },
+      });
+
+      const controller = new AbortController();
+      const response = await fetch(`${proxy.url}/query?query=CONSTRUCT%20%7B%7D%20WHERE%20%7B%7D`, {
+        // Without compression, which would hold back the first results
+        headers: { 'accept-encoding': 'identity' },
+        signal: controller.signal,
+      });
+      const reader = response.body!.getReader();
+      await reader.read();
+      controller.abort();
+
+      const request = await firstRequest(endpoint.requests);
+      if (!request.signal.aborted) {
+        await once(request.signal, 'abort');
+      }
+    });
   });
 
   describe('requesting service description', () => {

@@ -5,6 +5,7 @@ import { metrics } from '@opentelemetry/api';
 import { parsers } from '@rdfjs/formats-common';
 import rdf from '@zazuko/env';
 import {
+  getRequestSignal,
   getRequestUrl,
   joinSubpath,
   sparqlGetRewriteConfiguration,
@@ -197,6 +198,7 @@ const factory: TrifidPlugin = async (trifid) => {
           const exists = await query(replaceIriInQuery(askQuery, tmpIri), {
             ask: true,
             headers: queryHeaders,
+            signal: getRequestSignal(request),
           });
           if (exists) {
             iriOrigin = value.iriOrigin;
@@ -237,6 +239,7 @@ const factory: TrifidPlugin = async (trifid) => {
               select: true, // Force the parsing of the response
               rewriteResponse,
               headers: queryHeaders,
+              signal: getRequestSignal(request),
             });
             const entityRedirect = redirect[0];
             if (entityRedirect) {
@@ -272,6 +275,7 @@ const factory: TrifidPlugin = async (trifid) => {
               ...queryHeaders,
               accept: describeQueryAcceptHeader || 'application/n-quads',
             },
+            signal: getRequestSignal(request),
           });
           const entityContentType = entity.contentType || 'application/n-triples';
           const entityStream = entity.response;
@@ -322,6 +326,7 @@ const factory: TrifidPlugin = async (trifid) => {
             rewriteResponse,
             replaceIri,
             headers: queryHeaders,
+            signal: getRequestSignal(request),
             entityRoot: rewriteValue
               ? iri.replace(datasetBaseUrl ?? '', iriOrigin!(iriUrlString))
               : iri,
@@ -344,6 +349,11 @@ const factory: TrifidPlugin = async (trifid) => {
             }),
           );
         } catch (e) {
+          if (getRequestSignal(request).aborted) {
+            // The client went away, which aborted the queries: there is no one to answer
+            logger.debug('The client went away before the entity was rendered');
+            return reply;
+          }
           logger.error(e);
           await notFound(request, reply);
           return;

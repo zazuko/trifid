@@ -209,6 +209,8 @@ The following query parameters change the rendering of a single request:
 - `disableSchemaUrlRedirect`: see `enableSchemaUrlRedirect` below
 - `endpoint`: see `allowEndpointSwitch` below
 
+The queries of a request (the existence check, the redirect, the description and the labels) are aborted when the client goes away before the page is sent, so that the endpoint does not keep running them.
+
 ## Other configuration options
 
 The custom queries below can use the `{{iri}}` placeholder, which is replaced by the IRI of the requested resource, as it appears in the data (after rewriting).
@@ -243,7 +245,7 @@ A request whose IRI contains a character that cannot appear in such a query (`<`
   - `chunkSize`: The number of IRIs labels are fetched for in each query, `30` by default.
   - `concurrency`: The number of queries running at the same time, `2` by default.
   - `timeout`: The timeout of each query, in milliseconds, `1000` by default.
-    When a query fails or times out, the queries that have not started yet are dropped, and the page is rendered with the labels fetched so far.
+    When a query fails or times out, the other queries are aborted (the running ones) or dropped (the ones that have not started yet), and the page is rendered with the labels fetched so far.
   - `labelNamespaces`: Only fetch labels for the IRIs starting with one of these values, as a list.
     `labelNamespace` accepts a single value.
     By default, labels are fetched for all IRIs.

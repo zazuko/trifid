@@ -215,7 +215,10 @@ const createEntityRenderer = ({
   parseLabelProperties(options.labelProperties);
   parseWebComponentOptions(options);
 
-  return async (req: any, { dataset, rewriteResponse, replaceIri, entityRoot, headers }: any) => {
+  return async (
+    req: any,
+    { dataset, rewriteResponse, replaceIri, entityRoot, headers, signal }: any,
+  ) => {
     const rendererConfig = getRendererConfig(req, options);
 
     // rendererConfig.showImages = true
@@ -239,6 +242,7 @@ const createEntityRenderer = ({
         replaceIri,
         rewriteResponse,
         logger,
+        signal,
       });
       const quadChunks = await labelLoader.tryFetchAll(cf);
 
