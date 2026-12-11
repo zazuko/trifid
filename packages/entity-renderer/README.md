@@ -212,14 +212,16 @@ The following query parameters change the rendering of a single request:
 ## Other configuration options
 
 The custom queries below can use the `{{iri}}` placeholder, which is replaced by the IRI of the requested resource, as it appears in the data (after rewriting).
+Put the placeholder inside `<…>` (`<{{iri}}>`) or inside a double-quoted string (`"{{iri}}"`), and not in a regular expression: the IRI is built from the request, including its host.
+A request whose IRI contains a character that cannot appear in such a query (`<`, `>`, `"`, `{`, `}`, `|`, `^`, `` ` ``, `\`, a space or a control character) gets a `404 Not Found`, without any query.
 
 - `resourceExistsQuery`: The `ASK` query to check whether the resources exists or not (default value is `ASK { <{{iri}}> ?p ?o }`).
 - `resourceGraphQuery`: The query to fetch the actual triples of the resource (default value is `DESCRIBE <{{iri}}>`).
 - `resourceGraphQueryAcceptHeader`: The value to set in the `Accept` header when performing the resource graph query (default value is `application/n-quads`).
 - `containerExistsQuery`: The `ASK` query to check whether the container exists or not.
-  By default, a container exists if the IRI of some subject starts with the IRI of the container.
+  By default, a container exists if the IRI of some subject starts with the IRI of the container (`ASK { ?s a ?o. FILTER STRSTARTS(STR(?s), "{{iri}}") }`).
 - `containerGraphQuery`: The query to fetch the actual triples of the container.
-  By default, it returns the types of the subjects whose IRI starts with the IRI of the container.
+  By default, it returns the types of the subjects whose IRI starts with the IRI of the container (`CONSTRUCT { ?s a ?o. } WHERE { ?s a ?o. FILTER STRSTARTS(STR(?s), "{{iri}}") }`).
 - `containerGraphQueryAcceptHeader`: The value to set in the `Accept` header when performing the container graph query (default value is `application/n-quads`).
 - `resourceNoSlash`: If set to `true`, an IRI ending with a `/` is handled as a container, using `containerExistsQuery` and `containerGraphQuery` instead of the resource queries.
   If set to `false`, it is handled as any other resource, and the container logic never runs.

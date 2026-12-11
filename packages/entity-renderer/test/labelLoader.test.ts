@@ -101,6 +101,17 @@ describe('labelLoader', () => {
     strictEqual(sentQuery(), 'VALUES ?uri { <http://example.org/a> }');
   });
 
+  it('should leave out the IRIs that cannot be put in a query', async () => {
+    const { loader, sentQuery } = createLoader({ labelQuery: 'VALUES ?uri { {{iris}} }' });
+
+    await loader.fetchLabels([
+      { value: 'http://example.org/a' },
+      { value: 'http://example.org/b> } DROP ALL #' },
+    ]);
+
+    strictEqual(sentQuery(), 'VALUES ?uri { <http://example.org/a> }');
+  });
+
   it('should expose the default query', () => {
     ok(DEFAULT_LABEL_QUERY.includes('{{iris}}'));
   });
