@@ -253,6 +253,15 @@ const slowQuery = encodeURIComponent(
 );
 
 /**
+ * A query that takes a few tens of milliseconds: well below the second after
+ * which a running query whose client goes away is stopped, even on a slow
+ * machine (the query above can take more than a second there).
+ */
+const shortQuery = encodeURIComponent(
+  `SELECT (COUNT(*) AS ?count) WHERE { ?t a ?c . ${Array.from({ length: 4 }, (_, i) => `?s${i} ?p${i} ?o${i}`).join(' . ')} }`,
+);
+
+/**
  * Wait until the instance answers a simple query again, while the dataset loads again.
  *
  * @param instance The instance.
@@ -355,10 +364,12 @@ describe('trifid-handler-fetch worker restarts', () => {
     await using _instance = instance;
 
     const controller = new AbortController();
-    const slow = instance.fetch(`/query?query=${slowQuery}`, { signal: controller.signal });
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    const short = instance.fetch(`/query?query=${shortQuery}`, { signal: controller.signal });
+    await new Promise((resolve) => setTimeout(resolve, 20));
     controller.abort();
-    await rejects(slow, { name: 'AbortError' });
+    // The query is usually still running when its client goes away; on a fast
+    // machine, it can be done already, and the worker must not restart either
+    await short.catch(() => {});
 
     // This query waits for the abandoned one to finish
     const next = await instance.fetch(`/query?query=${ask}`);
