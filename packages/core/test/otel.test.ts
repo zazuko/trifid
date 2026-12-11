@@ -35,11 +35,13 @@ setInterval(() => {}, 1000);
  * Run the script in a new Node process, stop it with `SIGTERM` once it is
  * ready, and wait until it exits.
  *
+ * @param signal The signal of the test: the process is killed when it ends.
  * @param env The OpenTelemetry environment variables of the process; the
  *   other `OTEL_*` variables are removed.
  * @returns The exit code and signal of the process.
  */
 const runUntilStopped = (
+  signal: AbortSignal,
   env: Record<string, string>,
 ): Promise<{ code: number | null; signal: NodeJS.Signals | null }> => {
   const baseEnv = Object.fromEntries(
@@ -51,36 +53,49 @@ const runUntilStopped = (
     // Only detect the resource from the environment: no cloud metadata requests
     env: { ...baseEnv, OTEL_NODE_RESOURCE_DETECTORS: 'env', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
+    signal,
+    killSignal: 'SIGKILL',
   });
+  // Killed by the signal, once the test is over: nothing to report
+  child.on('error', () => {});
 
   return new Promise((resolve) => {
     let output = '';
+    let stopping = false;
     child.stdout.on('data', (chunk: Buffer) => {
       output += chunk.toString();
-      if (output.includes('ready')) {
+      if (output.includes('ready') && !stopping) {
+        stopping = true;
         child.kill('SIGTERM');
+        // Never wait forever for the shutdown. Only the shutdown is timed: the
+        // start can be slow when the machine is busy, as when all the tests run
+        setTimeout(() => child.kill('SIGKILL'), 15000).unref();
       }
     });
     child.stderr.resume();
     child.on('exit', (code, signal) => resolve({ code, signal }));
-    // Never wait forever
-    setTimeout(() => child.kill('SIGKILL'), 15000).unref();
   });
 };
 
+/**
+ * Each test starts a Node process, which loads the OpenTelemetry SDK and its
+ * instrumentations: this can take a while when the machine is busy.
+ */
+const timeout = 60000;
+
 describe('OpenTelemetry', () => {
-  it('should exit cleanly on SIGTERM when no endpoint is configured', async () => {
+  it('should exit cleanly on SIGTERM when no endpoint is configured', { timeout }, async (t) => {
     await using collector = await startFakeSparqlEndpoint();
 
-    deepStrictEqual(await runUntilStopped({}), { code: 0, signal: null });
+    deepStrictEqual(await runUntilStopped(t.signal, {}), { code: 0, signal: null });
     strictEqual(collector.requests.length, 0);
   });
 
-  it('should not export anything when the SDK is disabled', async () => {
+  it('should not export anything when the SDK is disabled', { timeout }, async (t) => {
     await using collector = await startFakeSparqlEndpoint();
 
     deepStrictEqual(
-      await runUntilStopped({
+      await runUntilStopped(t.signal, {
         OTEL_EXPORTER_OTLP_ENDPOINT: new URL(collector.url).origin,
         OTEL_SDK_DISABLED: 'true',
       }),
@@ -89,11 +104,11 @@ describe('OpenTelemetry', () => {
     strictEqual(collector.requests.length, 0);
   });
 
-  it('should export the spans on SIGTERM, and then exit cleanly', async () => {
+  it('should export the spans on SIGTERM, and then exit cleanly', { timeout }, async (t) => {
     await using collector = await startFakeSparqlEndpoint();
 
     deepStrictEqual(
-      await runUntilStopped({
+      await runUntilStopped(t.signal, {
         OTEL_EXPORTER_OTLP_ENDPOINT: new URL(collector.url).origin,
         OTEL_EXPORTER_OTLP_PROTOCOL: 'http/json',
         OTEL_METRIC_EXPORT_INTERVAL: '60000',
