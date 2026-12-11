@@ -242,6 +242,24 @@ describe('collection paging', () => {
     strictEqual(shownPosition(res.body), undefined);
   });
 
+  it('should link to the whole description in the configured format', async () => {
+    await using instance = await startInstance({
+      collectionPaging: {
+        type: 'http://example.org/Collection',
+        membershipPredicate: 'http://example.org/member',
+        pageSize: 10,
+        downloadFormat: 'ttl',
+      },
+    });
+    const res = await instance.fetch('/collection', { host: 'example.org', headers: html });
+
+    const download = res.body.match(/href="([^"]*)" aria-label="All members, as Turtle"/)?.[1];
+    strictEqual(download, '?format=ttl');
+    const turtle = await instance.fetch(`/collection${download}`, { host: 'example.org' });
+    strictEqual(turtle.headers.get('content-type')?.startsWith('text/turtle'), true);
+    deepStrictEqual(shownMembers(turtle.body), items(1, 25));
+  });
+
   it('should not show the navigation when all the members are on one page', async () => {
     await using instance = await startInstance({
       collectionPaging: {
@@ -339,6 +357,7 @@ describe('parseCollectionPaging', () => {
       pageSize: 100,
       order: 'asc',
       showCount: true,
+      downloadFormat: 'nt',
     });
   });
 
@@ -354,6 +373,8 @@ describe('parseCollectionPaging', () => {
     throws(() => parseCollectionPaging({ ...valid, pageSize: '10' }), /pageSize/);
     throws(() => parseCollectionPaging({ ...valid, order: 'random' }), /order/);
     throws(() => parseCollectionPaging({ ...valid, showCount: 'no' }), /showCount/);
+    throws(() => parseCollectionPaging({ ...valid, downloadFormat: 'html' }), /downloadFormat/);
+    throws(() => parseCollectionPaging({ ...valid, downloadFormat: 'toString' }), /downloadFormat/);
   });
 });
 

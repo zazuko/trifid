@@ -25,12 +25,31 @@ export interface CollectionPagingConfig {
   order: MembersOrder;
   /** Whether to count the members, to show the position of the page. */
   showCount: boolean;
+  /** The format of the download button, as a value of the `format` query parameter. */
+  downloadFormat: DownloadFormat;
 }
 
 /**
  * The order of the members, by IRI.
  */
 export type MembersOrder = 'asc' | 'desc';
+
+/**
+ * The formats the whole description can be downloaded in: values of the
+ * `format` query parameter, with their names for assistive technologies.
+ */
+export const DOWNLOAD_FORMATS = {
+  nt: 'N-Triples',
+  ttl: 'Turtle',
+  jsonld: 'JSON-LD',
+  xml: 'RDF/XML',
+  trig: 'TriG',
+} as const;
+
+/**
+ * A format the whole description can be downloaded in.
+ */
+export type DownloadFormat = keyof typeof DOWNLOAD_FORMATS;
 
 /**
  * The query parameter that changes the order of the members.
@@ -88,6 +107,23 @@ const parseOrder = (value: unknown, name: string): MembersOrder => {
 };
 
 /**
+ * Check the format of the download button.
+ *
+ * @param value The configured value.
+ * @returns The format.
+ */
+const parseDownloadFormat = (value: unknown): DownloadFormat => {
+  if (typeof value !== 'string' || !Object.hasOwn(DOWNLOAD_FORMATS, value)) {
+    throw new Error(
+      `\`collectionPaging.downloadFormat\` must be one of ${Object.keys(DOWNLOAD_FORMATS)
+        .map((format) => `\`${format}\``)
+        .join(', ')}`,
+    );
+  }
+  return value as DownloadFormat;
+};
+
+/**
  * Check a boolean option.
  *
  * @param value The configured value.
@@ -131,6 +167,7 @@ export const parseCollectionPaging = (value: unknown): CollectionPagingConfig | 
     pageSize: pageSize as number,
     order: parseOrder(options.order ?? 'asc', '`collectionPaging.order`'),
     showCount: parseBoolean(options.showCount ?? true, 'showCount'),
+    downloadFormat: parseDownloadFormat(options.downloadFormat ?? 'nt'),
   };
 };
 
@@ -235,7 +272,7 @@ export interface PageLinks {
   previous?: string;
   /** The next page, if any. */
   next?: string;
-  /** The whole description, with all the members, as N-Triples. */
+  /** The whole description, with all the members, in the download format. */
   all: string;
   /** The first page, with the members in the other order. */
   reversed: string;
@@ -293,12 +330,14 @@ export interface PagePosition {
  * @param order The order of the members on the page.
  * @param links The links of the page.
  * @param position The position of the page, if the members were counted.
+ * @param downloadFormat The format of the `all` link.
  * @returns The HTML of the navigation, or an empty string when all the members are on this page.
  */
 export const renderPageNavigation = (
   order: MembersOrder,
   links: PageLinks,
   position?: PagePosition,
+  downloadFormat: DownloadFormat = 'nt',
 ): string => {
   if (links.previous === undefined && links.next === undefined) {
     return '';
@@ -338,7 +377,7 @@ export const renderPageNavigation = (
         ? 'Ordered by IRI, ascending: sort descending'
         : 'Ordered by IRI, descending: sort ascending',
     ),
-    button(links.all, icon('download'), 'All members, as N-Triples'),
+    button(links.all, icon('download'), `All members, as ${DOWNLOAD_FORMATS[downloadFormat]}`),
     '</span>',
     '</nav>',
   ].join('\n');
@@ -358,6 +397,8 @@ export interface CollectionPage {
   links: PageLinks;
   /** The position of the page, if the members were counted. */
   position?: PagePosition;
+  /** The format of the `all` link. */
+  downloadFormat: DownloadFormat;
 }
 
 /**
@@ -504,6 +545,7 @@ LIMIT ${pageSize + 1}`,
     count: members.length,
     order,
     position,
+    downloadFormat: config.downloadFormat,
     links: {
       first: linkWith(searchParams),
       previous:
@@ -512,7 +554,7 @@ LIMIT ${pageSize + 1}`,
           : undefined,
       next:
         hasNext && last !== undefined ? linkWith(searchParams, { membersAfter: last }) : undefined,
-      all: linkWith(searchParams, { format: 'nt' }),
+      all: linkWith(searchParams, { format: config.downloadFormat }),
       reversed: linkWith(searchParams, { [ORDER_PARAMETER]: order === 'asc' ? 'desc' : 'asc' }),
     },
   };

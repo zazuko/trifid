@@ -364,7 +364,7 @@ const factory: TrifidPlugin = async (trifid) => {
           });
           // The navigation is shown before and after the members of a collection with several pages
           const pageNavigation = page
-            ? renderPageNavigation(page.order, page.links, page.position)
+            ? renderPageNavigation(page.order, page.links, page.position, page.downloadFormat)
             : '';
           const entityHtml = pageNavigation
             ? `${pageNavigation}\n${renderedEntityHtml}\n${pageNavigation}`
