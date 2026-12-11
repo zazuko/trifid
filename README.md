@@ -317,6 +317,9 @@ template:
 
 Other values of the `template` block are available as variables in the templates of the layout.
 
+A page can set its own layout options, such as the `options` of the `trifid-core/plugins/view.js` plugin, or the last argument of the `render` function given to the plugins.
+They override the values of the `template` block, except `styles` and `scripts`: the URLs of the page are added after the ones of every page, once each.
+
 ### Configuration values
 
 String values in `server`, `globals`, `plugins` and `template` can start with one of the following prefixes:
