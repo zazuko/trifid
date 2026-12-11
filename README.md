@@ -276,6 +276,13 @@ It also accepts an `operation` option, with the same values, to send one query d
 const response = await query(constructQuery, { operation: 'postUrlencoded' });
 ```
 
+A plugin that queries an endpoint of its own should resolve a relative URL against `getInstanceUrl()`, given to plugins, as `query` does.
+It gives the URL of the instance, with its subpath (such as `http://0.0.0.0:8080/`), from the listener configuration and the port the instance listens on.
+The URL of the request is not suitable: its host comes from the `Host` or `X-Forwarded-Host` header, which the client controls, so the query (and its credentials) could be sent to any server.
+
+An IRI that comes from a request should go through `isSafeIri`, exported by `trifid-core`, before it is put in a query.
+It tells whether a value is an absolute IRI without any of the characters that could end it and change the query (`<`, `>`, `"`, `{`, `}`, `|`, `^`, `` ` ``, `\`, a space or a control character).
+
 `globals.languages` configures the languages of the instance, see [Language selection](#language-selection).
 
 ### Plugins
@@ -568,6 +575,7 @@ Trifid calls it once, when it starts, with an object that has the following fiel
 | `registerTemplateHelper` | `registerTemplateHelper(name, fn)` adds a Handlebars helper                                                                               |
 | `trifidEvents`           | An event emitter, that emits `ready`, `listen` and `close` when the server is ready, listens, and closes                                  |
 | `subpath`                | The [subpath](#serving-under-a-subpath) of the instance, which always starts and ends with `/`                                            |
+| `getInstanceUrl`         | `getInstanceUrl()` gives the URL of the instance, with its subpath, from the listener configuration: resolve relative endpoint URLs against it |
 | `paths`                  | The `paths` of the plugin entry, as a list (empty if not configured)                                                                      |
 | `methods`                | The `methods` of the plugin entry, as a list (empty if not configured)                                                                    |
 | `hosts`                  | The `hosts` of the plugin entry, as a list (empty if not configured)                                                                      |

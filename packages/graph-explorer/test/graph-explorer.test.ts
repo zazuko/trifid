@@ -1,4 +1,4 @@
-import { ok, strictEqual } from 'node:assert';
+import { deepStrictEqual, ok, strictEqual } from 'node:assert';
 import { describe, it } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
@@ -53,6 +53,14 @@ describe('trifid-plugin-graph-explorer', () => {
     strictEqual(res.redirected, true); // Check the redirection
   });
 
+  it('should keep the query string when it adds the trailing slash', async () => {
+    await using instance = await startInstance();
+    const resources = 'resources=http%3A%2F%2Fexample.org%2Falice;http%3A%2F%2Fexample.org%2Fbob';
+    const res = await instance.fetch(`/graph-explorer?${resources}`, { redirect: 'manual' });
+    strictEqual(res.status, 302);
+    strictEqual(res.headers.get('location'), `/graph-explorer/?${resources}`);
+  });
+
   it('can serve static CSS style', async () => {
     await using instance = await startInstance();
     const res = await instance.fetch('/graph-explorer/static/style.css');
@@ -87,6 +95,41 @@ describe('trifid-plugin-graph-explorer configuration', () => {
     strictEqual(res.body.includes('</script><script>alert(1)'), false);
     const { config } = readConfig(res.body, 'https://example.org/graph-explorer/');
     strictEqual(JSON.stringify(config.languages), JSON.stringify(languages));
+  });
+
+  it('should not use `globals.languages` as its list of languages', async () => {
+    await using instance = await startTestInstance(
+      { graphExplorer: { module: trifidPluginFactory } },
+      { config: { globals: { languages: { default: 'fr', supported: ['fr', 'de'] } } } },
+    );
+    const res = await instance.fetch('/graph-explorer/');
+    const { config } = readConfig(res.body, 'https://example.org/graph-explorer/');
+    deepStrictEqual(
+      (config.languages as { code: string }[]).map(({ code }) => code),
+      ['en', 'de', 'fr', 'it'],
+    );
+  });
+
+  it('should select the language of the request by default', async () => {
+    await using instance = await startInstance();
+    const select = async (url: string) => {
+      const res = await instance.fetch(url);
+      return readConfig(res.body, 'https://example.org/graph-explorer/').config.language;
+    };
+    strictEqual(await select('/graph-explorer/'), 'en');
+    strictEqual(await select('/graph-explorer/?lang=de'), 'de');
+  });
+
+  it('should select `en` when the language of the request is not in the list', async () => {
+    await using instance = await startInstance({ languages: [{ code: 'en', label: 'English' }] });
+    const res = await instance.fetch('/graph-explorer/?lang=de');
+    strictEqual(readConfig(res.body, 'https://example.org/').config.language, 'en');
+  });
+
+  it('should select the configured language', async () => {
+    await using instance = await startInstance({ language: 'it' });
+    const res = await instance.fetch('/graph-explorer/?lang=de');
+    strictEqual(readConfig(res.body, 'https://example.org/').config.language, 'it');
   });
 });
 

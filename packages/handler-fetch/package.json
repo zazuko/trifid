@@ -28,7 +28,7 @@
     "CHANGELOG.md"
   ],
   "scripts": {
-    "test": "c8 --all --exclude='**/*.d.ts' --exclude='**/types/**' --exclude='test/**' --exclude=dist --exclude=coverage --reporter lcovonly --reporter text node --conditions=source --test --test-timeout=20000 **/*.test.ts",
+    "test": "c8 --all --exclude='**/*.d.ts' --exclude='**/types/**' --exclude='test/**' --exclude=dist --exclude=coverage --reporter lcovonly --reporter text node --conditions=source --test --test-timeout=20000 '**/*.test.ts'",
     "typecheck": "tsc -p tsconfig.test.json",
     "clean": "rimraf *.tgz dist/ coverage/",
     "build": "tsc"
@@ -45,6 +45,7 @@
   "dependencies": {
     "@opentelemetry/api": "^1.10.0",
     "oxigraph": "^0.5.13",
+    "trifid-core": "workspace:^",
     "uuid": "^14.0.3"
   },
   "devDependencies": {
@@ -52,7 +53,6 @@
     "c8": "^12.0.0",
     "fastify": "^5.12.8",
     "rimraf": "^6.1.4",
-    "trifid-core": "workspace:^",
     "typescript": "^7.0.2"
   },
   "publishConfig": {

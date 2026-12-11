@@ -7,7 +7,7 @@
   "types": "./dist/index.d.ts",
   "scripts": {
     "example-instance": "node ./examples/run-instance.js",
-    "test": "c8 --all --exclude='**/*.d.ts' --exclude='**/types/**' --exclude='test/**' --exclude=dist --exclude=scripts --exclude=examples --exclude=coverage --reporter lcovonly --reporter text node --conditions=source --test --test-timeout=20000 **/*.test.ts",
+    "test": "c8 --all --exclude='**/*.d.ts' --exclude='**/types/**' --exclude='test/**' --exclude=dist --exclude=scripts --exclude=examples --exclude=coverage --reporter lcovonly --reporter text node --conditions=source --test --test-timeout=20000 '**/*.test.ts'",
     "typecheck": "tsc -p tsconfig.test.json",
     "clean": "rimraf *.tgz dist/ coverage/",
     "build": "tsc && node scripts/copy-assets.ts"
@@ -38,7 +38,7 @@
     "@rdfjs/to-ntriples": "^3.0.1",
     "@zazuko/env": "^3.0.6",
     "@zazuko/prefixes": "^3.0.1",
-    "@zazuko/rdf-entity-webcomponent": "^0.8.1",
+    "@zazuko/rdf-entity-webcomponent": "^0.8.2",
     "lit": "^3.3.3",
     "mimeparse": "^0.1.4",
     "p-queue": "^10.0.0",
@@ -51,7 +51,6 @@
     "fastify": "^5.12.8",
     "rimraf": "^6.1.4",
     "trifid-handler-fetch": "workspace:^",
-    "trifid-plugin-yasgui": "workspace:^",
     "typescript": "^7.0.2"
   },
   "files": [

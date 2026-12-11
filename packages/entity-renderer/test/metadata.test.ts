@@ -77,11 +77,54 @@ describe('loadNamedGraphs', () => {
     deepStrictEqual(
       await loadNamedGraphs({ query, namedGraphsQuery: '', iri: 'http://example.org/amy' }),
       [
-        { namedGraph: 'http://schema.org/', namedGraphLabel: 'schema:', quadsCount: 3 },
+        {
+          namedGraph: 'http://schema.org/',
+          namedGraphLabel: 'schema:',
+          namedGraphLink: 'http://schema.org/',
+          quadsCount: 3,
+        },
         {
           namedGraph: 'http://example.org/people',
           namedGraphLabel: 'http://example.org/people',
+          namedGraphLink: 'http://example.org/people',
           quadsCount: 2,
+        },
+      ],
+    );
+  });
+
+  it('should only give a link for the graphs with a safe scheme', async () => {
+    const { query } = createQuery([
+      row(rdf.namedNode('javascript:alert(1)'), '1'),
+      row(rdf.namedNode('JavaScript:alert(2)'), '2'),
+      row(rdf.namedNode('mailto:amy@example.org'), '3'),
+      row(rdf.namedNode('https://example.org/people'), '4'),
+    ]);
+
+    deepStrictEqual(
+      await loadNamedGraphs({ query, namedGraphsQuery: '', iri: 'http://example.org/amy' }),
+      [
+        {
+          namedGraph: 'javascript:alert(1)',
+          namedGraphLabel: 'javascript:alert(1)',
+          quadsCount: 1,
+        },
+        {
+          namedGraph: 'JavaScript:alert(2)',
+          namedGraphLabel: 'JavaScript:alert(2)',
+          quadsCount: 2,
+        },
+        {
+          namedGraph: 'mailto:amy@example.org',
+          namedGraphLabel: 'mailto:amy@example.org',
+          namedGraphLink: 'mailto:amy@example.org',
+          quadsCount: 3,
+        },
+        {
+          namedGraph: 'https://example.org/people',
+          namedGraphLabel: 'https://example.org/people',
+          namedGraphLink: 'https://example.org/people',
+          quadsCount: 4,
         },
       ],
     );
@@ -104,6 +147,7 @@ describe('loadNamedGraphs', () => {
         {
           namedGraph: 'http://example.org/people',
           namedGraphLabel: 'http://example.org/people',
+          namedGraphLink: 'http://example.org/people',
           quadsCount: 7,
         },
       ],
@@ -118,6 +162,7 @@ describe('createMetadataProvider', () => {
     {
       namedGraph: 'http://example.org/people',
       namedGraphLabel: 'http://example.org/people',
+      namedGraphLink: 'http://example.org/people',
       quadsCount: 2,
     },
   ];

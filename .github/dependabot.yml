@@ -6,6 +6,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 1
 
   # Maintain dependencies for GitHub Actions
   - package-ecosystem: "github-actions"
@@ -13,12 +15,21 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    cooldown:
+      default-days: 1
 
   # Maintain dependencies for pnpm
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
       interval: "weekly"
+    # Same delay as `minimumReleaseAge` (1440 minutes) in pnpm-workspace.yaml, so that pnpm
+    # accepts the proposed versions, with the same exclusions
+    cooldown:
+      default-days: 1
+      exclude:
+        - "graph-explorer"
+        - "@zazuko/*"
     groups:
       oxc:
         patterns:

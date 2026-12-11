@@ -108,6 +108,43 @@ describe('serializeQuadStream', () => {
     }
   });
 
+  it('should reject malformed data in every supported media type', async () => {
+    for (const mimeType of supportedTypes) {
+      await assertRejection(serialize('<http://example.org/s> garbage', mimeType));
+    }
+  });
+
+  it('should reject a quad stream that fails midway in every supported media type', async () => {
+    const [quad] = await (async () => {
+      const quads: Quad[] = [];
+      for await (const quad of toQuadStream(description) as unknown as AsyncIterable<Quad>) {
+        quads.push(quad);
+      }
+      return quads;
+    })();
+
+    for (const mimeType of supportedTypes) {
+      // The stream gives a quad, then fails, as a response that is aborted
+      let sent = false;
+      const quadStream = new Readable({
+        objectMode: true,
+        read() {
+          if (sent) {
+            this.destroy(new Error('The response was aborted'));
+            return;
+          }
+          sent = true;
+          this.push(quad);
+        },
+      });
+
+      await assertRejection(
+        serializeQuadStream(quadStream as unknown as Stream<Quad>, mimeType),
+        'The response was aborted',
+      );
+    }
+  });
+
   it('should keep every triple in N-Triples', async () => {
     const serialized = await serialize(description, 'application/n-triples');
 

@@ -36,7 +36,7 @@ describe('streamNTriples', () => {
       ].join('\n'),
     );
 
-    const output = await text(streamNTriples(quads, source));
+    const output = await text(await streamNTriples(quads, source));
 
     const lines = output.split('\n');
     strictEqual(lines.length, 4);
@@ -57,7 +57,7 @@ describe('streamNTriples', () => {
 
   it('should write nothing for an empty description', async () => {
     const { source, quads } = parse('');
-    strictEqual(await text(streamNTriples(quads, source)), '');
+    strictEqual(await text(await streamNTriples(quads, source)), '');
   });
 
   it('should gather the lines of large descriptions in chunks', async () => {
@@ -68,7 +68,7 @@ describe('streamNTriples', () => {
     const { source, quads } = parse(lines.join(''));
 
     const chunks: string[] = [];
-    for await (const chunk of streamNTriples(quads, source)) {
+    for await (const chunk of await streamNTriples(quads, source)) {
       chunks.push(String(chunk));
     }
 
@@ -87,7 +87,7 @@ describe('streamNTriples', () => {
     source.push('<http://example.org/s> <http://example.org/p> "first" .\n');
     const quads = parsers.import('application/n-quads', source);
 
-    const output = streamNTriples(quads, source);
+    const output = await streamNTriples(quads, source);
     const [first] = await once(output, 'data');
     strictEqual(String(first), '<http://example.org/s> <http://example.org/p> "first" .\n');
 

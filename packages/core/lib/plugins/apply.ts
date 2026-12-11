@@ -129,6 +129,7 @@ const apply = async (context: ApplyContext, plugins: Array<[string, Standardized
       registerTemplateHelper: registerHelper,
       trifidEvents,
       subpath,
+      getInstanceUrl,
     });
 
     // The routing in the configuration wins over the default one of the plugin

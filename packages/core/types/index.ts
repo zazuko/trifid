@@ -188,6 +188,16 @@ export interface TrifidPluginArgument {
    * starts and ends with a slash (`/` by default).
    */
   subpath: string;
+  /**
+   * Get the URL of the instance, including its subpath (such as
+   * `http://0.0.0.0:8080/SUBPATH/`), built from the listener configuration and
+   * the port the instance listens on; call it once the instance has started.
+   *
+   * Resolve relative endpoint URLs against it rather than against the URL of
+   * the request, whose host comes from the `Host` or `X-Forwarded-Host`
+   * header, which the client controls.
+   */
+  getInstanceUrl: () => string;
   /** The render function. */
   render: RenderFunction;
   /** The SPARQL query function. */

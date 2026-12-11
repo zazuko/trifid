@@ -1,3 +1,4 @@
+import { getQueryParameter } from '../lib/queryParameters.ts';
 import { loadNamedGraphs } from './metadata/namedGraphs.ts';
 
 import type { RewriteResponseOptions, TrifidQuery } from 'trifid-core';
@@ -57,8 +58,9 @@ function createMetadataProvider({
   return async (req: any, context: MetadataContext): Promise<Metadata> => {
     const metadataConfig: Record<string, any> = { ...DEFAULTS, ...options };
 
-    if (req.query.showNamedGraphs !== undefined) {
-      metadataConfig.showNamedGraphs = toBoolean(req.query.showNamedGraphs);
+    const showNamedGraphs = getQueryParameter(req.query, 'showNamedGraphs');
+    if (showNamedGraphs !== undefined) {
+      metadataConfig.showNamedGraphs = toBoolean(showNamedGraphs);
     }
 
     const metadata: Metadata = {};
