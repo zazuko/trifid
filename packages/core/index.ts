@@ -49,6 +49,9 @@ export { normalizeSubpath, joinSubpath } from './lib/subpath.ts';
 // Export the request helpers, to get the URL the client requested
 export { getRequestUrl } from './lib/request.ts';
 
+// Export the helper to put values in an inline script of a template
+export { serializeForScript } from './lib/script.ts';
+
 // Kept for backward compatibility: the test helpers are available from `trifid-core/test`
 export { assertRejection } from './lib/testing/assert.ts';
 export { getListenerURL } from './lib/testing/listener.ts';

@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { resolve } from 'import-meta-resolve';
 import fastifyStatic from '@fastify/static';
-import { getRequestUrl, joinSubpath } from 'trifid-core';
+import { getRequestUrl, joinSubpath, serializeForScript } from 'trifid-core';
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { ConfigRecord, RenderFunction, TrifidPlugin } from 'trifid-core';
@@ -67,6 +67,13 @@ const createPlugin = async (
     root: distPath.replace(/^file:\/\//, ''),
     prefix: joinSubpath(subpath, '/spex/static/'),
     decorateReply: false,
+    // The bundle is a `.cjs` file, which would be served as `application/node`:
+    // browsers refuse to run it as a script with `X-Content-Type-Options: nosniff`
+    setHeaders: (reply, path) => {
+      if (path.endsWith('.cjs')) {
+        reply.header('content-type', 'text/javascript; charset=utf-8');
+      }
+    },
   });
 
   /**
@@ -86,21 +93,20 @@ const createPlugin = async (
       return reply;
     }
 
-    // Create an absolute URL if a relative URL is provided.
-    // It depends on the request, so it is computed for each request, without changing the shared options.
     // A root-relative path (such as `/query`) points at this instance, so it is resolved under the subpath.
+    // A relative endpoint is resolved by the browser, against the URL of the page: resolving it here would
+    // use the `Host` header, which the client controls.
     const configuredEndpoint = spexOptions.sparqlEndpoint || '/query';
-    const endpointPath =
+    const sparqlEndpoint =
       configuredEndpoint.startsWith('/') && !configuredEndpoint.startsWith('//')
         ? joinSubpath(subpath, configuredEndpoint)
         : configuredEndpoint;
-    const sparqlEndpoint = new URL(endpointPath, fullUrl).toString();
 
     const content = await render(
       request,
       template,
       {
-        options: JSON.stringify({ ...spexOptions, sparqlEndpoint }),
+        options: serializeForScript({ ...spexOptions, sparqlEndpoint }),
       },
       { title: 'SPEX' },
     );

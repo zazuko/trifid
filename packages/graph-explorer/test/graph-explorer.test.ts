@@ -1,5 +1,6 @@
-import { strictEqual } from 'node:assert';
+import { ok, strictEqual } from 'node:assert';
 import { describe, it } from 'node:test';
+import { runInNewContext } from 'node:vm';
 
 import { assertRejection, startTestInstance } from 'trifid-core/test';
 
@@ -16,6 +17,27 @@ import type { ConfigRecord } from 'trifid-core';
  */
 const startInstance = (config: ConfigRecord = {}, subpath?: string) =>
   startTestInstance({ graphExplorer: { module: trifidPluginFactory, config } }, { subpath });
+
+/**
+ * Run the inline script of the page that sets the Graph Explorer configuration,
+ * as a browser on the given page would.
+ *
+ * @param body The HTML of the page.
+ * @param pageUrl The URL of the page in the browser.
+ * @returns The configuration, and the global variables of the script.
+ */
+const readConfig = (body: string, pageUrl: string) => {
+  const script = body.match(
+    /const graphExplorerConfig = .*;\n.*graphExplorerConfig\.endpointUrl = .*;\n/,
+  )?.[0];
+  ok(script, 'the page should set the configuration');
+  const context: Record<string, unknown> = { URL, window: { location: { href: pageUrl } } };
+  const config = runInNewContext(
+    `${script}; JSON.stringify(graphExplorerConfig)`,
+    context,
+  ) as string;
+  return { config: JSON.parse(config) as Record<string, unknown>, context };
+};
 
 describe('trifid-plugin-graph-explorer', () => {
   it('can serve Graph Explorer', async () => {
@@ -41,6 +63,30 @@ describe('trifid-plugin-graph-explorer', () => {
     await using instance = await startInstance();
     const res = await instance.fetch('/graph-explorer/static/app.js');
     strictEqual(res.status, 200);
+  });
+});
+
+describe('trifid-plugin-graph-explorer configuration', () => {
+  it('should resolve the default endpoint against the URL of the page', async () => {
+    await using instance = await startInstance();
+    const res = await instance.fetch('/graph-explorer/');
+    const { config } = readConfig(res.body, 'https://example.org/graph-explorer/');
+    strictEqual(config.endpointUrl, 'https://example.org/query');
+  });
+
+  it('should not use the Host header for the endpoint', async () => {
+    await using instance = await startInstance();
+    const res = await instance.fetch('/graph-explorer/', { host: 'attacker.example' });
+    strictEqual(res.body.includes('attacker.example'), false);
+  });
+
+  it('should keep the configured values as they are', async () => {
+    const languages = [{ code: 'en', label: "it's </script><script>alert(1)</script>" }];
+    await using instance = await startInstance({ languages });
+    const res = await instance.fetch('/graph-explorer/');
+    strictEqual(res.body.includes('</script><script>alert(1)'), false);
+    const { config } = readConfig(res.body, 'https://example.org/graph-explorer/');
+    strictEqual(JSON.stringify(config.languages), JSON.stringify(languages));
   });
 });
 
@@ -96,6 +142,7 @@ describe('trifid-plugin-graph-explorer served under a subpath', () => {
   it('should resolve the default endpoint under the subpath', async () => {
     await using instance = await startUnderSubpath();
     const res = await instance.fetch('/SUBPATH/graph-explorer/');
-    strictEqual(res.body.includes(`"endpointUrl":"${instance.url}/SUBPATH/query"`), true);
+    const { config } = readConfig(res.body, 'https://example.org/SUBPATH/graph-explorer/');
+    strictEqual(config.endpointUrl, 'https://example.org/SUBPATH/query');
   });
 });

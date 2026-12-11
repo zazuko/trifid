@@ -61,7 +61,8 @@
     shadowContainer.appendChild(mountPoint);
 
     // render the app with the expected options
-    const options = JSON.parse('{{{ options }}}');
+    const options = {{{ options }}};
+    options.sparqlEndpoint = new URL(options.sparqlEndpoint, window.location.href).toString();
     window.spex.render(mountPoint, options);
     const spexApp = shadowContainer.querySelector('div');
 

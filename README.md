@@ -375,6 +375,25 @@ const factory = async (trifid) => {
 };
 ```
 
+Values given to an inline script of a template should go through the `serializeForScript` helper exported by `trifid-core`, and be inserted with triple braces.
+It serializes a value as JSON, and escapes the characters that could end the script or a string (`<`, `>`, `&`, `'`):
+
+```js
+import { serializeForScript } from 'trifid-core';
+
+const content = await render(request, template, {
+  options: serializeForScript({ endpointUrl: joinSubpath(subpath, '/query') }),
+});
+```
+
+```handlebars
+<script>
+  const options = {{{ options }}};
+  // Resolve URLs in the browser: on the server, the host comes from the `Host` header, which the client controls
+  options.endpointUrl = new URL(options.endpointUrl, window.location.href).href;
+</script>
+```
+
 ## Language selection
 
 Trifid keeps track of the language chosen by the user.
