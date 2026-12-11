@@ -1,0 +1,11 @@
+@prefix ex: <http://example.org/> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+
+# A collection with 25 members, other properties, and a blank node
+ex:collection a ex:Collection ;
+  rdfs:label "The collection" ;
+  ex:creator [ rdfs:label "The creator" ] ;
+  ex:member ex:item-01, ex:item-02, ex:item-03, ex:item-04, ex:item-05, ex:item-06, ex:item-07, ex:item-08, ex:item-09, ex:item-10, ex:item-11, ex:item-12, ex:item-13, ex:item-14, ex:item-15, ex:item-16, ex:item-17, ex:item-18, ex:item-19, ex:item-20, ex:item-21, ex:item-22, ex:item-23, ex:item-24, ex:item-25 .
+
+# The same members, for a resource that is not a collection
+ex:list ex:member ex:item-01, ex:item-02, ex:item-03, ex:item-04, ex:item-05, ex:item-06, ex:item-07, ex:item-08, ex:item-09, ex:item-10, ex:item-11, ex:item-12, ex:item-13, ex:item-14, ex:item-15, ex:item-16, ex:item-17, ex:item-18, ex:item-19, ex:item-20, ex:item-21, ex:item-22, ex:item-23, ex:item-24, ex:item-25 .

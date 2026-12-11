@@ -20,6 +20,12 @@ import { defaultConfiguration } from './lib/config.ts';
 import { getAcceptHeader } from './lib/headers.ts';
 import { checkDatasetBaseUrl } from './lib/base.ts';
 import { isSafeIri } from './lib/iri.ts';
+import {
+  InvalidPageError,
+  loadCollectionPage,
+  parseCollectionPaging,
+  renderPageNavigation,
+} from './lib/collection.ts';
 
 import { createEntityRenderer } from './renderer/entity.ts';
 import { createMetadataProvider } from './renderer/metadata.ts';
@@ -62,6 +68,7 @@ const factory: TrifidPlugin = async (trifid) => {
   } = config;
   const allowEndpointSwitch = `${allowEndpointSwitchConfigValue}` === 'true';
   const entityTemplatePath = path || `${currentDir}/views/render.hbs`;
+  const collectionPaging = parseCollectionPaging(config.collectionPaging);
   const datasetBaseUrls = checkDatasetBaseUrl(logger, datasetBaseUrlValue);
 
   // Map of dataset base URLs with their rewrite configuration.
@@ -261,41 +268,61 @@ const factory: TrifidPlugin = async (trifid) => {
             }
           }
 
-          // Get the entity from the dataset
-          const describeQuery = isContainer
-            ? mergedConfig.containerGraphQuery
-            : mergedConfig.resourceGraphQuery;
-          const describeQueryAcceptHeader = isContainer
-            ? mergedConfig.containerGraphQueryAcceptHeader
-            : mergedConfig.resourceGraphQueryAcceptHeader;
-          const entity = await query(replaceIriInQuery(describeQuery, iri), {
-            ask: false,
-            rewriteResponse,
-            headers: {
-              ...queryHeaders,
-              accept: describeQueryAcceptHeader || 'application/n-quads',
-            },
-            signal: getRequestSignal(request),
-          });
-          const entityContentType = entity.contentType || 'application/n-triples';
-          const entityStream = entity.response;
-          if (!entityStream) {
-            await notFound(request, reply);
-            return;
+          // The HTML page of a collection shows one page of its members
+          const page =
+            collectionPaging && !isContainer && !sparqlSupportedTypes.includes(acceptHeader)
+              ? await loadCollectionPage({
+                  query,
+                  config: collectionPaging,
+                  iri,
+                  searchParams: new URL(request.url, 'http://localhost').searchParams,
+                  rewriteResponse,
+                  headers: queryHeaders,
+                  signal: getRequestSignal(request),
+                  logger,
+                })
+              : undefined;
+
+          let dataset;
+          if (page) {
+            dataset = page.dataset;
+          } else {
+            // Get the entity from the dataset
+            const describeQuery = isContainer
+              ? mergedConfig.containerGraphQuery
+              : mergedConfig.resourceGraphQuery;
+            const describeQueryAcceptHeader = isContainer
+              ? mergedConfig.containerGraphQueryAcceptHeader
+              : mergedConfig.resourceGraphQueryAcceptHeader;
+            const entity = await query(replaceIriInQuery(describeQuery, iri), {
+              ask: false,
+              rewriteResponse,
+              headers: {
+                ...queryHeaders,
+                accept: describeQueryAcceptHeader || 'application/n-quads',
+              },
+              signal: getRequestSignal(request),
+            });
+            const entityContentType = entity.contentType || 'application/n-triples';
+            const entityStream = entity.response;
+            if (!entityStream) {
+              await notFound(request, reply);
+              return;
+            }
+
+            // Make sure the Content-Type is lower case and without parameters (e.g. charset)
+            const fixedContentType = fixContentTypeHeader(entityContentType);
+            const quadStream = parsers.import(fixedContentType, entityStream);
+
+            if (sparqlSupportedTypes.includes(acceptHeader)) {
+              dereferencedCounter.add(1, { format: acceptHeader, endpoint_name: endpointName });
+              const serialized = await sparqlSerializeQuadStream(quadStream as never, acceptHeader);
+              reply.type(acceptHeader).send(serialized);
+              return reply;
+            }
+
+            dataset = await rdf.dataset().import(quadStream as never);
           }
-
-          // Make sure the Content-Type is lower case and without parameters (e.g. charset)
-          const fixedContentType = fixContentTypeHeader(entityContentType);
-          const quadStream = parsers.import(fixedContentType, entityStream);
-
-          if (sparqlSupportedTypes.includes(acceptHeader)) {
-            dereferencedCounter.add(1, { format: acceptHeader, endpoint_name: endpointName });
-            const serialized = await sparqlSerializeQuadStream(quadStream as never, acceptHeader);
-            reply.type(acceptHeader).send(serialized);
-            return reply;
-          }
-
-          const dataset = await rdf.dataset().import(quadStream as never);
           if (mergedConfig.enableSchemaUrlRedirect && acceptHeader === 'text/html') {
             const disabledSchemaUrlRedirect =
               request.headers['x-disable-schema-url-redirect'] === 'true' ||
@@ -321,7 +348,11 @@ const factory: TrifidPlugin = async (trifid) => {
             }
           }
 
-          const { entityHtml, entityLabel, entityUrl } = await entityRenderer(request, {
+          const {
+            entityHtml: renderedEntityHtml,
+            entityLabel,
+            entityUrl,
+          } = await entityRenderer(request, {
             dataset,
             rewriteResponse,
             replaceIri,
@@ -331,6 +362,13 @@ const factory: TrifidPlugin = async (trifid) => {
               ? iri.replace(datasetBaseUrl ?? '', iriOrigin!(iriUrlString))
               : iri,
           });
+          // The navigation is shown before and after the members of a collection with several pages
+          const pageNavigation = page
+            ? renderPageNavigation(page.order, page.links, page.position, page.downloadFormat)
+            : '';
+          const entityHtml = pageNavigation
+            ? `${pageNavigation}\n${renderedEntityHtml}\n${pageNavigation}`
+            : renderedEntityHtml;
           const metadata = await metadataProvider(request, { dataset });
           const jsonldSerialized = await sparqlSerializeQuadStream(
             dataset.toStream() as never,
@@ -349,6 +387,10 @@ const factory: TrifidPlugin = async (trifid) => {
             }),
           );
         } catch (e) {
+          if (e instanceof InvalidPageError) {
+            reply.code(400).type('text/plain').send(e.message);
+            return reply;
+          }
           if (getRequestSignal(request).aborted) {
             // The client went away, which aborted the queries: there is no one to answer
             logger.debug('The client went away before the entity was rendered');

@@ -206,6 +206,7 @@ The following query parameters change the rendering of a single request:
 - `lang`: the language to show the labels in first; the configured `preferredLanguages` follow it
 - `highlightLanguage`: highlight the literals in this language (by default, the configured `highlightLanguage`, or the language of the current session)
 - `format`: the format of the response, see [Formats](#formats)
+- `membersAfter`, `membersBefore` and `membersOrder`: select a page of the members of a collection, and their order (`asc` or `desc`), see `collectionPaging` below
 - `disableSchemaUrlRedirect`: see `enableSchemaUrlRedirect` below
 - `endpoint`: see `allowEndpointSwitch` below
 
@@ -239,6 +240,36 @@ A request whose IRI contains a character that cannot appear in such a query (`<`
   If enabled, the user can still disable this behavior by either:
   - setting the `disableSchemaUrlRedirect` query parameter to `true`
   - setting the `x-disable-schema-url-redirect` header to `true`
+- `collectionPaging`: Show the members of large collections one page at a time in the HTML page, instead of all of them.
+  It is disabled by default, and supports the following options:
+  - `type`: The IRI of the type (`rdf:type`) of the collections, required.
+  - `membershipPredicate`: The IRI of the predicate that links a collection to its members, required.
+  - `pageSize`: The number of members on a page, from `1` to `10000`, `100` by default.
+  - `order`: The order of the members, by IRI: `asc` (ascending, by default) or `desc` (descending).
+    A visitor can change it with the `membersOrder` query parameter.
+  - `showCount`: Whether to count the members, to show the position of the page (`26–50 / 250`), `true` by default.
+    Counting takes one more query on each page: set it to `false` if it is too slow on the endpoint.
+    If the count fails, the page is shown without it.
+  - `downloadFormat`: The format of the download button, as a value of the `format` query parameter: `nt` (N-Triples, by default), `ttl`, `jsonld`, `xml` or `trig`.
+
+  The HTML page of a resource with that type shows:
+  - the members of the current page, ordered by IRI in the configured order: the members that are not IRIs (blank nodes or literals) are not shown;
+  - the other properties of the collection, with one level of blank nodes: the configured `resourceGraphQuery` is not used for these pages;
+  - when the members do not fit on one page, a navigation bar before and after them, without any word, so that it reads the same in all languages:
+    the position of the page and the number of members (`26–50 / 250`), and buttons with inline SVG icons for the first, previous and next pages (with the `membersAfter` and `membersBefore` query parameters), to reverse the order, and to download the whole description in the `downloadFormat`.
+    Its links keep the other query parameters of the request, and have labels for assistive technologies.
+
+  The other formats (Turtle, N-Triples, JSON-LD, …) still return the whole description.
+
+  ```yaml
+  collectionPaging:
+    type: https://cube.link/ObservationSet
+    membershipPredicate: https://cube.link/observation
+    pageSize: 100
+    order: desc
+    downloadFormat: ttl
+  ```
+
 - `labelLoader`: Fetch the labels of the IRIs that the resource references but that have no label in its data, using additional queries.
   Labels are only fetched if this option is set; use `labelLoader: {}` to enable it with the default values.
   It supports the following options:
