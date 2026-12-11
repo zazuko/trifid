@@ -394,6 +394,7 @@ server:
 With that configuration, a resource whose IRI is `http://example.org/path/resource` is served as `https://example.com/SUBPATH/path/resource` instead of `https://example.com/path/resource`.
 
 The subpath applies to everything the instance exposes: plugin routes, static assets, the templates, and the IRI rewriting.
+A `GET` request to the subpath without its trailing slash, such as `/SUBPATH`, is redirected to `/SUBPATH/`, keeping its query string.
 Endpoint URLs that are configured as root-relative paths (such as `url: /query`) keep pointing at the instance, so they resolve under the subpath as well and do not need to be changed.
 
 The default value is `/`, which keeps the historical behaviour, so existing configurations are unaffected.

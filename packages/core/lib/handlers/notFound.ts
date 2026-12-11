@@ -21,7 +21,17 @@ export const isResponseDone = (reply: FastifyReply): boolean =>
  * Using the factory pattern to create the handler,
  * so that it can have access to the `render` function.
  */
-const factory = async ({ render }: { render: RenderFunction }) => {
+const factory = async ({ render, subpath = '/' }: { render: RenderFunction; subpath?: string }) => {
+  // The subpath without its trailing slash (`/SUBPATH`), redirected to the
+  // subpath itself (`/SUBPATH/`); nothing to redirect without a subpath
+  const subpathWithoutSlash = subpath === '/' ? undefined : encodeURI(subpath.slice(0, -1));
+  // A relative reference to the subpath, so that the redirect works behind a
+  // proxy that adds a prefix; `./` keeps a segment with a `:` from being read
+  // as a scheme
+  const subpathLocation = subpathWithoutSlash
+    ? `./${subpathWithoutSlash.split('/').pop()}/`
+    : undefined;
+
   /**
    * Not found handler.
    *
@@ -51,6 +61,18 @@ const factory = async ({ render }: { render: RenderFunction }) => {
       reply.raw.once('close', onDone);
 
       (async () => {
+        const queryStart = request.url.indexOf('?');
+        const path = queryStart === -1 ? request.url : request.url.slice(0, queryStart);
+        if (
+          subpathLocation &&
+          path === subpathWithoutSlash &&
+          (request.method === 'GET' || request.method === 'HEAD')
+        ) {
+          const query = queryStart === -1 ? '' : request.url.slice(queryStart);
+          reply.redirect(`${subpathLocation}${query}`, 302);
+          return;
+        }
+
         request.log.debug(`path '${request.url}' returned a 404 error (Not Found)`);
 
         const accept = request.accepts();

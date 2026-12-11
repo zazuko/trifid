@@ -137,6 +137,26 @@ describe('subpath', () => {
       }
     });
 
+    it('should redirect the subpath without its trailing slash to the subpath', async () => {
+      await using instance = await startInstance('/a/SUBPATH');
+
+      const response = await instance.fetch('/a/SUBPATH?x=1&y=2', { redirect: 'manual' });
+      strictEqual(response.status, 302);
+      strictEqual(response.headers.get('location'), './SUBPATH/?x=1&y=2');
+      strictEqual(
+        new URL(response.headers.get('location') ?? '', `${instance.url}/a/SUBPATH?x=1&y=2`).href,
+        `${instance.url}/a/SUBPATH/?x=1&y=2`,
+      );
+
+      const head = await instance.fetch('/a/SUBPATH', { method: 'HEAD', redirect: 'manual' });
+      strictEqual(head.status, 302);
+      strictEqual(head.headers.get('location'), './SUBPATH/');
+
+      const post = await instance.fetch('/a/SUBPATH', { method: 'POST', redirect: 'manual' });
+      strictEqual(post.status, 404);
+      strictEqual((await instance.fetch('/a/SUBPATHX', { redirect: 'manual' })).status, 404);
+    });
+
     it('should accept a subpath configured without slashes', async () => {
       await using instance = await startInstance('SUBPATH');
       const response = await instance.fetch('/SUBPATH/healthz');

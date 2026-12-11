@@ -230,7 +230,7 @@ const trifid = async (
 
   // Add error and not found handlers (requires template engine to be ready)
   server.setErrorHandler(errorsHandler);
-  const notFoundHandlerFn = await notFoundHandler({ render });
+  const notFoundHandlerFn = await notFoundHandler({ render, subpath });
   server.setNotFoundHandler(notFoundHandlerFn);
 
   // Wrapper exposed to plugins: uses reply.callNotFound() (which switches the
