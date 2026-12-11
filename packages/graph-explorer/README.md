@@ -38,8 +38,11 @@ The following options are supported:
 - `settingsPreset`: SPARQL dialect preset to use (default: `OWLStatsSettings`)
 - `dataLabelProperty`: SPARQL property path used to read the labels of resources and links (default: `rdfs:label`)
 - `schemaLabelProperty`: SPARQL property path used to read the labels of classes, link types and properties (default: `rdfs:label`)
-- `language`: Language selected by default to display the labels (default: `en`)
+- `language`: Language selected by default to display the labels (default: the language that Trifid selected for the request, when it is in `languages`, or else `en`)
 - `languages`: Languages users can choose from to display the labels, as a list of `code` and `label` pairs (default: English, German, French and Italian, as in the example below)
+
+The globals of Trifid are merged into the configuration of every plugin.
+`globals.languages`, which configures the languages of the whole instance with `default` and `supported`, is not a list of languages for Graph Explorer: it is ignored, and the default list is used, unless `languages` is set in the configuration of the plugin.
 
 ### Settings presets
 
