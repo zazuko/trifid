@@ -48,6 +48,29 @@ const toQuadStream = (ntriples: string): Stream<Quad> => {
 const serialize = (ntriples: string, mimeType: string): Promise<string> =>
   serializeQuadStream(toQuadStream(ntriples), mimeType);
 
+/**
+ * Parse a serialization back, and describe its triples, to compare them.
+ *
+ * @param serialized The serialized triples.
+ * @param mimeType Their media type.
+ * @returns A sorted description of each triple.
+ */
+const triplesOf = async (serialized: string, mimeType: string): Promise<string[]> => {
+  const quads = formats.parsers.import(mimeType, Readable.from([serialized]));
+  if (quads === null) {
+    throw new Error(`No parser for ${mimeType}`);
+  }
+  const triples: string[] = [];
+  for await (const quad of quads as unknown as AsyncIterable<Quad>) {
+    triples.push(
+      [quad.subject, quad.predicate, quad.object]
+        .map((term) => `${term.termType}:${term.value}`)
+        .join(' '),
+    );
+  }
+  return triples.sort();
+};
+
 describe('serializeFormattedStream', () => {
   it('should concatenate the chunks of the stream', async () => {
     strictEqual(
@@ -74,10 +97,14 @@ describe('serializeQuadStream', () => {
     await assertRejection(serialize(description, 'text/html'), 'No quad stream available');
   });
 
-  it('should serialize to every supported media type', async () => {
-    for (const mimeType of supportedTypes) {
+  it('should keep every triple in every supported RDF media type', async () => {
+    const expected = await triplesOf(description, 'application/n-triples');
+    strictEqual(expected.length, 4);
+
+    // CSV cannot be read back: its output is checked below
+    for (const mimeType of supportedTypes.filter((type) => type !== 'text/csv')) {
       const serialized = await serialize(description, mimeType);
-      ok(serialized.includes('http://example.org/s'), `${mimeType}: ${serialized}`);
+      deepStrictEqual(await triplesOf(serialized, mimeType), expected, mimeType);
     }
   });
 

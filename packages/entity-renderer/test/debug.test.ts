@@ -9,22 +9,20 @@ import { Debug } from '../renderer/web-component/Debug.ts';
 import { renderTerm } from '../renderer/web-component/N3Term.ts';
 
 /**
- * Remove the markers that Lit adds to the rendered HTML: HTML comments, until
- * there is none left, since removing one could join the text around it into a
- * new one, and the `<?>` that follows some parts.
+ * Remove the markers that Lit adds to the rendered HTML: its comments, and the
+ * `<?>` that follows some parts.
+ *
+ * This is not a sanitizer: the HTML is the output of the tested templates, and
+ * the markers are removed only to compare it with the expected HTML.
  *
  * @param html The rendered HTML.
  * @returns The HTML, without the markers.
  */
-const stripMarkers = (html: string): string => {
-  let result = html;
-  let previous;
-  do {
-    previous = result;
-    result = result.replace(/<!--.*?-->/gs, '').replaceAll('<?>', '');
-  } while (result !== previous);
-  return result;
-};
+const stripMarkers = (html: string): string =>
+  html
+    .split(/<!--.*?-->/s)
+    .join('')
+    .replaceAll('<?>', '');
 
 /**
  * Render a Lit template to HTML, without the markers that Lit adds.

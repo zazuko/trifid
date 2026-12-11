@@ -175,7 +175,10 @@ describe('SPARQL client', () => {
         await readAll(response).catch(() => {});
       }
 
-      strictEqual(content.includes('https://trifid.test/a'), true);
+      strictEqual(
+        content,
+        '<https://trifid.test/a> <https://trifid.test/p> <https://trifid.test/b> .\n',
+      );
     });
 
     it('should send the headers of the query', async () => {

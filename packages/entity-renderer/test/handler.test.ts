@@ -168,8 +168,8 @@ describe('@zazuko/trifid-entity-renderer containers', () => {
     const res = await instance.fetch('/things/', { host: 'example.org', headers: html });
 
     strictEqual(res.status, 200);
-    strictEqual(res.body.includes('http://example.org/things/a'), true);
-    strictEqual(res.body.includes('http://example.org/things/b'), true);
+    strictEqual(res.body.includes('<div id="http://example.org/things/a"'), true);
+    strictEqual(res.body.includes('<div id="http://example.org/things/b"'), true);
     const [ask] = queriesWith(endpoint.requests, 'ASK');
     strictEqual(ask, 'ASK { ?s a ?o. FILTER STRSTARTS(STR(?s), "http://example.org/things/") }');
     strictEqual(queriesWith(endpoint.requests, 'CONSTRUCT').length, 1);
@@ -311,7 +311,7 @@ describe('@zazuko/trifid-entity-renderer dataset base URLs', () => {
     const { endpoint, instance } = await startWithFakeEndpoint(
       (request) =>
         request.query.startsWith('ASK')
-          ? askResult(request.query.includes('http://second.example/'))
+          ? askResult(request.query === 'ASK { <http://second.example/amy> ?p ?o }')
           : defaultAnswer(request, '<http://second.example/amy> <http://schema.org/name> "Amy" .'),
       { datasetBaseUrl: ['http://first.example/', 'http://second.example/'] },
     );
