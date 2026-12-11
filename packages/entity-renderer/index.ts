@@ -58,7 +58,11 @@ const factory: TrifidPlugin = async (trifid) => {
   const config = trifid.config as Record<string, any>;
   const mergedConfig: Record<string, any> = { ...defaultConfiguration, ...config };
   const entityRenderer = createEntityRenderer({ options: config, logger, query });
-  const metadataProvider = createMetadataProvider({ options: config });
+  const metadataProvider = createMetadataProvider({
+    options: mergedConfig,
+    query,
+    logger,
+  });
 
   const {
     path,
@@ -377,7 +381,13 @@ const factory: TrifidPlugin = async (trifid) => {
           const entityHtml = pageNavigation
             ? `${pageNavigation}\n${renderedEntityHtml}\n${pageNavigation}`
             : renderedEntityHtml;
-          const metadata = await metadataProvider(request, { dataset });
+          const metadata = await metadataProvider(request, {
+            iri,
+            isContainer: Boolean(isContainer),
+            rewriteResponse,
+            headers: queryHeaders,
+            signal: getRequestSignal(request),
+          });
           const jsonldSerialized = await sparqlSerializeQuadStream(
             dataset.toStream() as never,
             'application/ld+json',

@@ -1,0 +1,10 @@
+<http://example.org/amy> <http://schema.org/name> "Amy, in the default graph" .
+
+<http://example.org/people> {
+  <http://example.org/amy> <http://schema.org/name> "Amy" .
+  <http://example.org/amy> <http://schema.org/knows> <http://example.org/bob> .
+}
+
+<http://example.org/ages> {
+  <http://example.org/amy> <http://schema.org/age> "42" .
+}
