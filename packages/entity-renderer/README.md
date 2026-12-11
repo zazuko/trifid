@@ -37,6 +37,18 @@ plugins:
       path: file:./some-path/your-template.hbs
 ```
 
+The template is rendered inside the page layout of Trifid, with these variables:
+
+- `dataset`: the HTML of the rendered resource; insert it with triple braces (`{{{ dataset }}}`), so that it is not escaped;
+- `entityLabel`: the label of the resource;
+- `entityUrl`: the IRI of the resource, as it is served by the instance;
+- `metadata.namedGraphs`: the named graphs of the resource, when `showNamedGraphs` is enabled, each with `namedGraph` (the IRI of the graph), `namedGraphLabel` (the IRI, shortened with known prefixes) and `quadsCount` (the number of triples of the resource in the graph);
+- `jsonld`: the description of the resource, serialized as JSON-LD;
+- `config`: the configuration of the plugin.
+
+The variables of all templates (`subpath`, `session` and `locals`, see [Templates](https://github.com/zazuko/trifid#variables-and-helpers-of-the-templates)) are available too.
+The default template, [`views/render.hbs`](./views/render.hbs), is a good starting point.
+
 ## Rendering options
 
 Under the hood, this plugin uses [rdf-entity-webcomponent](https://github.com/zazuko/rdf-entity-webcomponent), that accepts the same configuration options.
@@ -190,11 +202,30 @@ The `{{iri}}` placeholder of `redirectQuery` is replaced by the IRI of the reque
 Only the first row is used: `?location` is the target of the redirect, and `?responseCode` the HTTP status code of the redirect, as a number like `301` or `302`.
 
 The default redirect query supports `http://www.w3.org/2011/http#` and `http://www.w3.org/2006/http#` prefixes.
+It reads the redirects from named graphs only (`GRAPH ?g`), and takes the status code from the end of the IRI of `http:responseCode`, after its `#`: the IRI has to end with the status code, such as `#301`.
+For example, in TriG:
+
+```turtle
+@prefix http: <http://www.w3.org/2011/http#> .
+
+<http://example.org/redirects> {
+  [] a http:GetRequest ;
+    http:requestURI <http://example.org/old> ;
+    http:response [
+      a http:Response ;
+      http:location <http://example.org/new> ;
+      http:responseCode <http://www.w3.org/2011/http-statusCodes#301>
+    ] .
+}
+```
+
+A request for `http://example.org/old` is then redirected to `http://example.org/new`, with a `301` status.
+The redirect is only looked for once the resource is found with `resourceExistsQuery`: with the default query, `http://example.org/old` needs some triples of its own, as subject, in the default graph of the endpoint.
+A response code given as a literal (`301`) is not read, and the resource is rendered without any redirect; an IRI that does not end with a number (such as `http-statusCodes#MovedPermanently`) makes the request fail.
 
 ## Formats
 
-The plugin renders an HTML page by default.
-It can also return the triples of the resource in other formats, using the `format` query parameter, for example `/path/resource?format=ttl`:
+The plugin renders an HTML page, or returns the triples of the resource in other formats, using the `format` query parameter, for example `/path/resource?format=ttl`:
 
 | `format` | Media type              |
 | -------- | ----------------------- |
@@ -206,8 +237,10 @@ It can also return the triples of the resource in other formats, using the `form
 | `trig`   | `application/trig`      |
 | `csv`    | `text/csv`              |
 
+The `format` values are case-sensitive: `?format=TTL` is not a known value.
 Without a known `format` value, the format is negotiated using the `Accept` header of the request, among the media types above.
-If none of them is acceptable, the HTML page is returned.
+The HTML page is returned when the request has no `Accept` header, or when none of these media types is acceptable.
+A wildcard accepts them all, and then gives Turtle: `Accept: */*`, which tools like `curl` and `fetch` send by default, returns Turtle, while browsers ask for HTML.
 
 The CSV output has a row for each value: a `key` (the predicate, or `@id` and `@type`) and a `value` column.
 When the description has several subjects, such as the resource and the nodes it links to, a `subject` column comes first, with the subject of each row.
@@ -220,9 +253,11 @@ The other formats are serialized once the whole description has been read.
 
 The following query parameters change the rendering of a single request:
 
-- `technicalCues`, `compactMode`, `simplifiedMode`, `embedBlankNodes`, `embedNamedNodes`, `embedLists`, `debug` and `showNamedGraphs`: override the [rendering option](#rendering-options) of the same name, with `true` or `false`; they can be remembered for the next pages, see [Remembering the rendering options](#remembering-the-rendering-options)
+- `technicalCues`, `compactMode`, `simplifiedMode`, `embedBlankNodes`, `embedNamedNodes`, `embedLists`, `debug` and `showNamedGraphs`: override the [rendering option](#rendering-options) of the same name, with `true` or `false`; they can be remembered for the next pages, see [Remembering the rendering options](#remembering-the-rendering-options).
+  Any other value, an empty one included (`?debug`), turns the option off, except for `compactMode`, which it turns on.
 - `maxLevel`: override the `maxLevel` rendering option with a number from 1 to 999 (another value is ignored), and can be remembered too
-- `lang`: select the language of the session, as on any page of Trifid (see [Language selection](https://github.com/zazuko/trifid#language-selection)); it is remembered in a cookie, and the labels are shown in it
+- `lang`: select the language of the session, as on any page of Trifid (see [Language selection](https://github.com/zazuko/trifid#language-selection)); it is remembered in a cookie, and the labels are shown in it.
+  Only a language of `globals.languages.supported` is selected and remembered: another language is only put first in `preferredLanguages`, for this request.
 - `highlightLanguage`: show the labels in this language, and highlight the literals in it, for this request only; any language can be given
 - `format`: the format of the response, see [Formats](#formats)
 - `membersAfter`, `membersBefore` and `membersOrder`: select a page of the members of a collection, and their order (`asc` or `desc`), see `collectionPaging` below
@@ -254,9 +289,16 @@ Only the options listed above are remembered (`technicalCues`, `compactMode`, `s
 They are stored in the `entityRendererOptions` cookie, which the scripts of the page cannot read.
 As the pages then depend on this cookie, the responses of the entity renderer have a `Vary: Cookie` header, so that a cache does not give a page to users who chose other options.
 
-The queries of a request (the existence check, the redirect, the description and the labels) are aborted when the client goes away before the page is sent, so that the endpoint does not keep running them.
+## Queries and errors
 
-When the endpoint fails (the existence check, the redirect or the description query is rejected, or the description cannot be read), the error is logged and the request gets a `502 Bad Gateway`, and not a `404 Not Found` that a cache could keep for a resource that exists.
+Every query to the endpoint sends the language of the request in a `Cookie: i18n=<language>` header.
+With `allowEndpointSwitch`, the header also has the `endpointName` cookie, when another endpoint than `default` is selected.
+
+The queries of a request (the existence check, the redirect, the description, the queries of a collection page, the named graphs and the labels) are aborted when the client goes away before the page is sent, so that the endpoint does not keep running them.
+
+When the endpoint fails (the existence check, the redirect, the description or the queries of a [collection page](#other-configuration-options) are rejected, or the description cannot be read), the error is logged and the request gets a `502 Bad Gateway`, and not a `404 Not Found` that a cache could keep for a resource that exists.
+The failures of the other queries (the labels, the named graphs, and the count of the members of a collection) are only logged: the page is shown without what they give.
+Invalid paging parameters (`membersAfter`, `membersBefore` and `membersOrder`) get a `400 Bad Request`.
 Other errors, such as a template that cannot be rendered, get a `500 Internal Server Error`.
 
 ## Other configuration options
@@ -337,6 +379,11 @@ A request whose IRI contains a character that cannot appear in such a query (`<`
     downloadFormat: ttl
   ```
 
+  As the other properties are read with one level of blank nodes only, RDF lists and nested blank nodes are not supported in them: the deeper blank nodes are shown without their properties, and an RDF list makes the page fail with a `500` status.
+
+  Invalid paging parameters get a `400 Bad Request`: a `membersAfter` or `membersBefore` parameter that is empty, repeated, or that has a character that cannot appear in an IRI, both of them in the same request, or a `membersOrder` other than `asc` or `desc`.
+  They are checked for the HTML page of any resource, before checking whether it is a collection.
+
 - `labelLoader`: Fetch the labels of the IRIs that the resource references but that have no label in its data, using additional queries.
   Labels are only fetched if this option is set; use `labelLoader: {}` to enable it with the default values.
   It supports the following options:
@@ -398,8 +445,16 @@ A request whose IRI contains a character that cannot appear in such a query (`<`
 
 ## Run an example instance
 
+Build the packages first, with `pnpm build` at the root of the repository, then run, in the `packages/entity-renderer` directory:
+
 ```sh
-npm run example-instance
+pnpm run example-instance
+```
+
+Or run it from the sources, without building:
+
+```sh
+node --conditions=source examples/run-instance.js
 ```
 
 And go to http://localhost:3000/ to see the result.

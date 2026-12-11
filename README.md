@@ -1,6 +1,6 @@
 # Trifid
 
-<img src="https://cdn.rawgit.com/zazuko/trifid/main/logo.svg" width="140px" height="140px" align="right" alt="Trifid-ld Logo"/>
+<img src="https://cdn.jsdelivr.net/gh/zazuko/trifid@main/logo.svg" width="140px" height="140px" align="right" alt="Trifid-ld Logo"/>
 
 ## What is Trifid?
 
@@ -41,7 +41,6 @@ We, or people that dive deeper into the code, maintain and develop instances wit
 
 Example resources using Trifid:
 
-- Default view: http://lod.opentransportdata.swiss/didok/8500011
 - Customized for one gov entity in Switzerland: https://ld.geo.admin.ch/boundaries/municipality/296
 
 ## Trifid objectives
@@ -56,8 +55,9 @@ The main [trifid](https://github.com/zazuko/trifid) package provides some defaul
 ## Documentation
 
 - See the [Configuration](#configuration) section below for the options of the configuration file.
-- See the [configuration](https://github.com/zazuko/trifid/wiki/Configuration) wiki page for more details on the configuration system.
-- See the [customize-the-templates](https://github.com/zazuko/trifid/wiki/Customize-the-templates) wiki page for more details on the template system.
+- See the [Template](#template) section for the page layout, and the variables and helpers of the templates.
+- See [Writing a plugin](#writing-a-plugin) to extend Trifid with your own plugins.
+- Each plugin is documented in the README of its package, see the [list of packages](#monorepo).
 
 ## Trifid Core
 
@@ -116,6 +116,29 @@ A configuration file can contain the following top-level properties, all optiona
 - `globals`: values shared by all plugins
 - `plugins`: the plugins to load
 - `template`: the page layout
+
+Trifid checks each configuration file when it starts, and does not start if one is invalid:
+
+- any other top-level property is rejected, as well as unknown keys in `server`, `server.listener` and the plugin entries;
+- the values must have the right type, for example a plugin `order` must be a number, `0` or more.
+
+A top-level `$schema` property is accepted too, so that editors can validate the file.
+The JSON schema of the configuration is published with `trifid-core`, as `lib/config/schema.json`.
+In a JSON file:
+
+```json
+{
+  "$schema": "https://cdn.jsdelivr.net/npm/trifid-core/lib/config/schema.json"
+}
+```
+
+In a YAML file, editors that use the YAML language server read it from a comment:
+
+```yaml
+# yaml-language-server: $schema=https://cdn.jsdelivr.net/npm/trifid-core/lib/config/schema.json
+```
+
+A local path works as well, such as `./node_modules/trifid-core/lib/config/schema.json`.
 
 ### Extending other configuration files
 
@@ -216,16 +239,23 @@ globals:
       url: /query
 ```
 
+`globals.datasetBaseUrl` is the base of the IRIs of the data, when it differs from the URL the instance is served from.
+For example, with `datasetBaseUrl: https://example.com/`, the instance can serve `https://example.com/path/resource` from `http://localhost:8080/path/resource`.
+The entity renderer then rewrites the IRIs automatically, while the SPARQL proxy only rewrites them when its `rewrite` option enables it; see the README of each plugin.
+
 `globals.endpoints` configures the SPARQL endpoints that plugins, such as the entity renderer, query.
 Each endpoint has a name and a `url`.
 Plugins query the `default` endpoint unless they select another one by name.
 A root-relative URL, such as `/query`, points at a route of the instance itself (for example the SPARQL proxy or the fetch handler), under `server.subpath`.
+An endpoint without a `url` stops the instance from starting.
 
 An endpoint can also set how the queries are sent to it, with `operation`, as in the SPARQL protocol:
 
 - `get` (by default): in the query string of a `GET` request;
 - `postUrlencoded`: in a `POST` request, as an `application/x-www-form-urlencoded` form;
 - `postDirect`: in a `POST` request, as an `application/sparql-query` body.
+
+Any other value stops the instance from starting.
 
 ```yaml
 globals:
@@ -236,7 +266,25 @@ globals:
 ```
 
 `POST` requests keep long queries out of the URL, which servers and proxies limit in length, but HTTP caches usually only cache `GET` requests.
-Any other value stops the instance from starting.
+
+The other options of an endpoint are given to the [`sparql-http-client`](https://github.com/rdf-ext/sparql-http-client) client that sends the queries:
+
+- `user` and `password`: the credentials, sent with HTTP basic authentication (both are required);
+- `headers`: headers sent with every query, by name;
+- `parameters`: parameters sent with every query, next to the `query` parameter, by name.
+
+```yaml
+globals:
+  endpoints:
+    default:
+      url: https://example.com/query
+      user: env:SPARQL_ENDPOINT_USERNAME
+      password: env:SPARQL_ENDPOINT_PASSWORD
+      headers:
+        X-Custom-Header: CustomValue
+```
+
+The headers given to a single query, such as the `Accept` header of the entity renderer, win over the configured ones.
 
 The `query` function given to plugins accepts a `signal` option to abort a query.
 Give it the signal of `getRequestSignal`, exported by `trifid-core`, which aborts when the client goes away before the response is complete, so that the endpoint stops running a query whose result nobody will read:
@@ -310,7 +358,7 @@ Trifid Core provides some generic plugins:
 | --------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `trifid-core/plugins/view.js`     | Renders a Handlebars template inside the page layout                          | `path` (required): the template file; `context`: variables given to the template; `options`: options of the page layout, such as `title` (see [Template](#template)) |
 | `trifid-core/plugins/static.js`   | Serves the files of a directory; without `paths`, they are served at the root | `directory` (required): the directory to serve; `dotfiles`: how to handle files and directories whose name starts with a dot, `allow`, `deny` or `ignore` (default)  |
-| `trifid-core/plugins/redirect.js` | Redirects the requests                                                        | `target` (required): the URL to redirect to                                                                                                                          |
+| `trifid-core/plugins/redirect.js` | Redirects the requests                                                        | `target` (required): the URL to redirect to, used as given: a path must include `server.subpath`                                                                     |
 | `trifid-core/plugins/throw.js`    | Answers every request with an error, to test the error handling               | `message`: the error message                                                                                                                                         |
 
 For example:
@@ -359,8 +407,31 @@ template:
 
 Other values of the `template` block are available as variables in the templates of the layout.
 
+The URLs of `styles` and `scripts` are written in the pages as given.
+With a [subpath](#serving-under-a-subpath), a path must include it, such as `/SUBPATH/static-assets/style.css`.
+
 A page can set its own layout options, such as the `options` of the `trifid-core/plugins/view.js` plugin, or the last argument of the `render` function given to the plugins.
 They override the values of the `template` block, except `styles` and `scripts`: the URLs of the page are added after the ones of every page, once each.
+
+#### Variables and helpers of the templates
+
+Besides the variables given by the plugin that renders the page, every template gets:
+
+- `subpath`: the subpath of the instance, see [Using the subpath in templates](#using-the-subpath-in-templates);
+- `session`: the values of the current request, such as `session.currentLanguage` (see [Language selection](#language-selection));
+- `locals`: the values that plugins share with `server.locals` (see [Writing a plugin](#writing-a-plugin)).
+
+On top of the built-in helpers of Handlebars, Trifid adds `ifEquals`, which renders its block when its two arguments are equal (`===`), and its `{{else}}` block otherwise:
+
+```handlebars
+{{#ifEquals session.currentLanguage "fr"}}
+  Bonjour
+{{else}}
+  Hello
+{{/ifEquals}}
+```
+
+Plugins can add their own helpers with `registerTemplateHelper`.
 
 ### Configuration values
 
@@ -429,6 +500,8 @@ server:
 With that configuration, a resource whose IRI is `http://example.org/path/resource` is served as `https://example.com/SUBPATH/path/resource` instead of `https://example.com/path/resource`.
 
 The subpath applies to everything the instance exposes: plugin routes, static assets, the templates, and the IRI rewriting.
+The URLs that the configuration gives to the browser are used as given, and must include the subpath: the `styles` and `scripts` of the [`template`](#template) block, and the `target` of the redirect plugin.
+
 A `GET` request to the subpath without its trailing slash, such as `/SUBPATH`, is redirected to `/SUBPATH/`, keeping its query string.
 Endpoint URLs that are configured as root-relative paths (such as `url: /query`) keep pointing at the instance, so they resolve under the subpath as well and do not need to be changed.
 
@@ -460,11 +533,12 @@ const factory = async (trifid) => {
 ```
 
 Values given to an inline script of a template should go through the `serializeForScript` helper exported by `trifid-core`, and be inserted with triple braces.
-It serializes a value as JSON, and escapes the characters that could end the script or a string (`<`, `>`, `&`, `'`):
+It serializes a value as JSON, and escapes the characters that could end the script or a string (`<`, `>`, `&`, `'`, and the U+2028 and U+2029 line separators):
 
 ```js
-import { serializeForScript } from 'trifid-core';
+import { joinSubpath, serializeForScript } from 'trifid-core';
 
+// In the route handler of a plugin, with `render` and `subpath` from the plugin argument
 const content = await render(request, template, {
   options: serializeForScript({ endpointUrl: joinSubpath(subpath, '/query') }),
 });
@@ -482,7 +556,7 @@ const content = await render(request, template, {
 
 Trifid selects a language for each request, among the languages of the instance:
 
-1. the `lang` query parameter, added to any URL (for example `?lang=fr`); the choice is stored in an `i18n` cookie for 30 days;
+1. the `lang` query parameter, added to any URL (for example `?lang=fr`); the choice is stored in an `i18n` cookie for 30 days, with `Path=/`, even under a subpath;
 2. otherwise, the language stored in the `i18n` cookie;
 3. otherwise, the language of the browser: the best supported language of the `Accept-Language` header, where `fr-CH` matches `fr`;
 4. otherwise, the default language.
@@ -506,11 +580,101 @@ globals:
 | `default`   | the first of `supported` | The language of the requests that ask for none of the supported languages |
 
 The languages are matched whatever their case.
+An invalid `globals.languages`, such as an empty `supported` list or a `default` that is not in it, stops the instance from starting.
 As the pages can depend on the `Accept-Language` header, the HTML responses have a `Vary: Accept-Language` header, so that a cache keeps a page for each language.
 
 Plugins such as the entity renderer and the i18n plugin use the selected language.
 Templates can read it as `session.currentLanguage`, and plugins with `request.session.get('currentLanguage')`.
 The session also gives `defaultLanguage`, `supportedLanguages`, and `languageSource`, which says where the language comes from: `query`, `cookie`, `header` or `default`.
+
+## Errors
+
+Unless a plugin answers them itself, the errors of the requests are answered as follows:
+
+- A client error (a `4xx` status) keeps its status, with its standard reason phrase as a `text/plain` body.
+  For example, a request body that cannot be parsed gets `400 Bad Request`, and a body larger than the `bodyLimit` (see [Server](#server)) gets `413 Payload Too Large`.
+- Any other error gets `500 Internal Server Error`.
+  Its details are only logged, and not sent to the client.
+- A path that no plugin answers gets a `404`, in the format negotiated with the `Accept` header of the request:
+  plain text (`Not Found`), JSON (`{"success":false,"message":"Not found","status":404}`), or an HTML page.
+  Plain text is preferred, so `Accept: */*` gets plain text.
+
+## Writing a plugin
+
+A plugin is a module whose default export is an `async` function, the factory of the plugin.
+Trifid calls it once, when it starts, with an object that has the following fields (the `TrifidPluginArgument` type of `trifid-core`):
+
+| Field                    | Description                                                                                                                               |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `config`                 | The `config` of the plugin entry, with the [`globals`](#globals) merged into it                                                           |
+| `logger`                 | A [pino](https://getpino.io/) logger, named after the plugin                                                                              |
+| `server`                 | The [Fastify](https://fastify.dev/) server, to add hooks, routes or Fastify plugins                                                       |
+| `render`                 | `render(request, templatePath, context, options)` renders a Handlebars template inside the page layout, and resolves to the HTML          |
+| `query`                  | `query(query, options)` runs a SPARQL query on an endpoint of [`globals.endpoints`](#globals), the `default` one unless `endpoint` is set |
+| `notFound`               | `notFound(request, reply)` answers with the `404` of Trifid (see [Errors](#errors))                                                       |
+| `registerTemplateHelper` | `registerTemplateHelper(name, fn)` adds a Handlebars helper                                                                               |
+| `trifidEvents`           | An event emitter, that emits `ready`, `listen` and `close` when the server is ready, listens, and closes                                  |
+| `subpath`                | The [subpath](#serving-under-a-subpath) of the instance, which always starts and ends with `/`                                            |
+| `getInstanceUrl`         | `getInstanceUrl()` gives the URL of the instance, with its subpath, from the listener configuration: resolve relative endpoint URLs against it |
+| `paths`                  | The `paths` of the plugin entry, as a list (empty if not configured)                                                                      |
+| `methods`                | The `methods` of the plugin entry, as a list (empty if not configured)                                                                    |
+| `hosts`                  | The `hosts` of the plugin entry, as a list (empty if not configured)                                                                      |
+
+The factory can return an object with these functions:
+
+- `defaultConfiguration`: an `async` function that returns the default `paths`, `methods` and `hosts` of the plugin.
+  The ones of the plugin entry win over them.
+- `routeHandler`: an `async` function that returns the Fastify route handler of the plugin.
+  Trifid mounts it on each path, under the subpath, for the methods and hosts of the plugin.
+
+A route is only mounted with at least one path and one method: a plugin without `methods`, neither in its entry nor in its `defaultConfiguration`, answers nothing.
+The factory can also return nothing, and only use `server`, for example to add hooks.
+
+For example, this plugin answers `/hello` with a message and the language of the request:
+
+```js
+// hello.js
+const factory = async (trifid) => {
+  const { config, logger, server } = trifid;
+  const message = typeof config.message === 'string' ? config.message : 'Hello';
+
+  // Shared with the other plugins, and with the templates as `locals.greeting`
+  server.locals.set('greeting', message);
+
+  return {
+    defaultConfiguration: async () => ({
+      paths: ['/hello'],
+      methods: ['GET'],
+    }),
+    routeHandler: async () => async (request, reply) => {
+      logger.debug(`answering ${request.url}`);
+      const language = request.session.get('currentLanguage');
+      reply.type('text/plain').send(`${message} (${language})\n`);
+      return reply;
+    },
+  };
+};
+
+export default factory;
+```
+
+```yaml
+plugins:
+  hello:
+    module: file:hello.js
+    config:
+      message: Bonjour
+```
+
+With this configuration, `/hello?lang=fr` answers `Bonjour (fr)`.
+
+- `server.locals` is a `Map` shared by all the plugins; its entries are available in the templates as `locals`.
+- `request.session` is a `Map` for each request; its entries are available in the templates as `session`.
+- In TypeScript, type the factory with `import type { TrifidPlugin } from 'trifid-core'`.
+- `trifid-core/test` gives helpers to test a plugin, see [Testing plugins](./packages/core/README.md#testing-plugins).
+
+Trifid Core loads some plugins of its own, with these names: `health` (the [health check](#health-check)), `templateStaticFiles`, `robotoFont` and `playfairDisplayFont` (the files of the page layout), and `locals` (the [language selection](#language-selection)).
+A configured plugin with one of these names replaces the built-in one, so give your plugins other names.
 
 ## Production Best Practices
 
@@ -547,9 +711,23 @@ If you want to use a file that contains your triples instead of a SPARQL endpoin
 - `FETCH_HANDLER_FILE_TYPE`: the type of the file to use to fetch the data (default value: `application/n-triples`)
 - `DATASET_BASE_URL`: the base URL of the dataset; when it is set, the entity renderer rewrites the IRIs automatically
 
+#### Using your own configuration file
+
+To use your own configuration file, mount it in the container, and give its path in `TRIFID_CONFIG`:
+
+```sh
+docker run --rm -it -p 8080:8080 \
+  -v "$(pwd)/config.yaml:/config/config.yaml:ro" \
+  -e TRIFID_CONFIG=/config/config.yaml \
+  ghcr.io/zazuko/trifid
+```
+
+The `file:` paths of the configuration are resolved from the directory of the file, so mount the directory instead if the configuration uses other files, such as templates.
+The plugins that come with Trifid can be used by their name, like `@zazuko/trifid-entity-renderer`.
+
 ### Health check
 
-Trifid answers `GET /healthz` (under `server.subpath`) with `200` and the body `OK`.
+Trifid answers `GET /healthz` (under `server.subpath`) with `200` and the body `OK`, followed by a line break (`OK\n`, as `text/plain`).
 Use it for the health checks of your container orchestrator or load balancer.
 
 ### Stopping the server
@@ -604,12 +782,13 @@ The following environment variables are also read:
 
 - `OTEL_SDK_DISABLED`: set it to `true` to disable telemetry, even if an endpoint is set
 - `OTEL_METRIC_EXPORT_INTERVAL`: the interval between two exports of the metrics, in milliseconds (default: `30000`)
+- `OTEL_SERVICE_NAME`: the name of the service in the traces and metrics (default: `trifid`)
 
 The other standard `OTEL_EXPORTER_OTLP_*` variables, such as `OTEL_EXPORTER_OTLP_HEADERS`, are read by the OpenTelemetry exporters.
 
 ## Monorepo
 
-To improve the maintenability of the whole project, we decided to use a monorepo architecture.
+To improve the maintainability of the whole project, we decided to use a monorepo architecture.
 
 Here is the list of all packages that are maintained here:
 
@@ -622,6 +801,7 @@ Here is the list of all packages that are maintained here:
 | [`@zazuko/trifid-plugin-ckan`](./packages/ckan)                  | [![](https://badge.fury.io/js/@zazuko%2Ftrifid-plugin-ckan.svg)](https://npm.im/@zazuko/trifid-plugin-ckan)                 | CKAN harvester endpoint           |
 | [`trifid-handler-fetch`](./packages/handler-fetch)               | [![](https://badge.fury.io/js/trifid-handler-fetch.svg)](https://npm.im/trifid-handler-fetch)                               | Fetch handler for Trifid          |
 | [`trifid-plugin-i18n`](./packages/i18n)                          | [![](https://badge.fury.io/js/trifid-plugin-i18n.svg)](https://npm.im/trifid-plugin-i18n)                                   | i18n support for Trifid           |
+| [`@zazuko/trifid-plugin-iiif`](./packages/iiif)                  | [![](https://badge.fury.io/js/@zazuko%2Ftrifid-plugin-iiif.svg)](https://npm.im/@zazuko/trifid-plugin-iiif)                 | IIIF manifests                    |
 | [`@zazuko/trifid-markdown-content`](./packages/markdown-content) | [![](https://badge.fury.io/js/@zazuko%2Ftrifid-markdown-content.svg)](https://npm.im/@zazuko/trifid-markdown-content)       | Create pages from Markdown files  |
 | [`@zazuko/trifid-plugin-sparql-proxy`](./packages/sparql-proxy)  | [![](https://badge.fury.io/js/@zazuko%2Ftrifid-plugin-sparql-proxy.svg)](https://npm.im/@zazuko/trifid-plugin-sparql-proxy) | Trifid plugin for SPARQL proxy    |
 | [`trifid-plugin-spex`](./packages/spex)                          | [![](https://badge.fury.io/js/trifid-plugin-spex.svg)](https://npm.im/trifid-plugin-spex)                                   | SPEX plugin for Trifid            |
