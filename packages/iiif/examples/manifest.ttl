@@ -1,0 +1,93 @@
+# A dummy IIIF manifest, as RDF, to try the plugin: see the README of this directory.
+# The images and the video do not exist: only their descriptions do.
+
+PREFIX as: <http://www.w3.org/ns/activitystreams#>
+PREFIX dc: <http://purl.org/dc/elements/1.1/>
+PREFIX dcterms: <http://purl.org/dc/terms/>
+PREFIX dctypes: <http://purl.org/dc/dcmitype/>
+PREFIX ebu: <http://www.ebu.ch/metadata/ontologies/ebucore/ebucore#>
+PREFIX exif: <http://www.w3.org/2003/12/exif/ns#>
+PREFIX iiif: <http://iiif.io/api/presentation/3#>
+PREFIX iiif_image: <http://iiif.io/api/image/3#>
+PREFIX oa: <http://www.w3.org/ns/oa#>
+PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+PREFIX schema: <https://schema.org/>
+PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
+
+# The manifest, with its canvases in order
+<https://example.org/iiif/walk> a iiif:Manifest ;
+  rdfs:label "A walk in the park"@en, "Une promenade au parc"@fr ;
+  as:summary "Two photos and a short video of a walk in the park."@en ;
+  as:items ( <https://example.org/iiif/walk/canvas/1> <https://example.org/iiif/walk/canvas/2> <https://example.org/iiif/walk/canvas/3> ) .
+
+# Each canvas has a page of annotations, which paint the content on it
+
+<https://example.org/iiif/walk/canvas/1> a iiif:Canvas ;
+  rdfs:label "The entrance"@en ;
+  exif:height "3000"^^xsd:integer ;
+  exif:width "4000"^^xsd:integer ;
+  as:items ( <https://example.org/iiif/walk/page/1> ) .
+
+<https://example.org/iiif/walk/page/1> a as:OrderedCollectionPage ;
+  as:items ( <https://example.org/iiif/walk/annotation/1> ) .
+
+<https://example.org/iiif/walk/annotation/1> a oa:Annotation ;
+  oa:motivatedBy iiif:painting ;
+  oa:hasTarget <https://example.org/iiif/walk/canvas/1> ;
+  oa:hasBody <https://example.org/images/entrance/full/max/0/default.jpg> .
+
+<https://example.org/images/entrance/full/max/0/default.jpg> a dctypes:StillImage ;
+  dc:format "image/jpeg" ;
+  exif:height "3000"^^xsd:integer ;
+  exif:width "4000"^^xsd:integer ;
+  schema:potentialAction <https://example.org/images/entrance> .
+
+# The image service, to get the image at other sizes
+<https://example.org/images/entrance> a iiif_image:ImageService ;
+  dcterms:conformsTo <http://iiif.io/api/image/3/level1.json> ;
+  exif:height "3000"^^xsd:integer ;
+  exif:width "4000"^^xsd:integer .
+
+<https://example.org/iiif/walk/canvas/2> a iiif:Canvas ;
+  rdfs:label "The pond"@en ;
+  exif:height "2000"^^xsd:integer ;
+  exif:width "3000"^^xsd:integer ;
+  as:items ( <https://example.org/iiif/walk/page/2> ) .
+
+<https://example.org/iiif/walk/page/2> a as:OrderedCollectionPage ;
+  as:items ( <https://example.org/iiif/walk/annotation/2> ) .
+
+<https://example.org/iiif/walk/annotation/2> a oa:Annotation ;
+  oa:motivatedBy iiif:painting ;
+  oa:hasTarget <https://example.org/iiif/walk/canvas/2> ;
+  oa:hasBody <https://example.org/images/pond.jpg> .
+
+# An image without a service
+<https://example.org/images/pond.jpg> a dctypes:StillImage ;
+  dc:format "image/jpeg" ;
+  exif:height "2000"^^xsd:integer ;
+  exif:width "3000"^^xsd:integer .
+
+<https://example.org/iiif/walk/canvas/3> a iiif:Canvas ;
+  rdfs:label "The ducks"@en ;
+  exif:height "1080"^^xsd:integer ;
+  exif:width "1920"^^xsd:integer ;
+  ebu:duration "12.5"^^xsd:double ;
+  as:items ( <https://example.org/iiif/walk/page/3> ) .
+
+<https://example.org/iiif/walk/page/3> a as:OrderedCollectionPage ;
+  as:items ( <https://example.org/iiif/walk/annotation/3> ) .
+
+<https://example.org/iiif/walk/annotation/3> a oa:Annotation ;
+  oa:motivatedBy iiif:painting ;
+  oa:hasTarget <https://example.org/iiif/walk/canvas/3> ;
+  oa:hasBody <https://example.org/videos/ducks.mp4> .
+
+<https://example.org/videos/ducks.mp4> a dctypes:MovingImage ;
+  dc:format "video/mp4" ;
+  exif:height "1080"^^xsd:integer ;
+  exif:width "1920"^^xsd:integer ;
+  ebu:duration "12.5"^^xsd:double .
+
+# Not a manifest: the plugin answers with a 404
+<https://example.org/iiif/not-a-manifest> rdfs:label "Not a manifest"@en .

@@ -1,12 +1,9 @@
 # IIIF plugin for Trifid
 
-> [!IMPORTANT]
-> This plugin is not used anymore and some things might be broken.
-> If you have a specific use case for this plugin, please open an issue.
+A Trifid plugin that gives [IIIF Presentation 3](https://iiif.io/api/presentation/3.0/) manifests, for images and audio/visual files, from their description in a SPARQL endpoint.
 
-A trifid plugin to provide data about image and audio/visual files.
-
-It provides data using the [schema](https://iiif.io/api/presentation/3/context.json) defined by the [International Image Interoperability Framework](https://iiif.io)
+It reads the manifest as RDF, with the vocabulary of the [IIIF context](https://iiif.io/api/presentation/3/context.json), and gives it as JSON-LD framed with that context, the format IIIF viewers read.
+The [`examples`](./examples) directory has a dummy manifest, the manifest the plugin gives for it, and an instance to try it.
 
 ## Installation
 
@@ -21,6 +18,11 @@ npm install @zazuko/trifid-plugin-iiif
 This is how you can configure the plugin:
 
 ```yaml
+globals:
+  endpoints:
+    default:
+      url: https://website/query
+
 plugins:
   # […] your other plugins
   iiif:
@@ -29,26 +31,48 @@ plugins:
       - "/data/*"
     config:
       uriPrefix: https://website
-      endpointUrl: https://website/query
-      endpointUser: optional
-      endpointPassword: optional
 ```
 
 The options are:
 
-- `endpointUrl` (required): URL of the SPARQL endpoint to fetch the data from.
-- `endpointUser`: user to connect to the SPARQL endpoint.
-- `endpointPassword`: password to connect to the SPARQL endpoint.
-- `uriPrefix`: prefix to build the URI of the resource from the path of the request.
+- `endpoint`: the name of the SPARQL endpoint of `globals.endpoints` to read the manifests from, `default` by default.
+- `endpointUrl`: the URL of a SPARQL endpoint to read the manifests from, instead of an endpoint of `globals.endpoints`.
+  - `endpointUser`: the user to connect to it.
+  - `endpointPassword`: the password to connect to it.
+- `uriPrefix`: the prefix to build the IRI of the manifest from the path of the request.
+
+The instance doesn't start without an endpoint: either `endpointUrl`, or an endpoint of `globals.endpoints` with the name of `endpoint`.
+The queries are sent with `POST`, and the `CONSTRUCT` and `DESCRIBE` queries ask for `application/n-triples, text/turtle;q=0.9`.
 
 The plugin only answers on the configured `paths`, which are [Fastify routes](https://fastify.dev/docs/latest/Reference/Routes/#url-building) (wildcards like `/data/*` are supported).
 By default, the plugin is mounted on `/iiif/` and accepts `GET` requests.
 
-With `uriPrefix`, the URI of the resource is the `uriPrefix` followed by the path of the request.
-With the configuration above, http://localhost:8080/data/1 will use the URI <https://website/data/1> to fetch all the related data from the https://website/query SPARQL endpoint.
+With `uriPrefix`, the IRI of the manifest is the `uriPrefix` followed by the path of the request.
+With the configuration above, http://localhost:8080/data/1 gives the manifest <https://website/data/1>.
 
-If no `uriPrefix` is given, the plugin uses the value of the `uri` query parameter as the URI of the resource.
-For example, with `paths: [/iiif/]` and no `uriPrefix`, http://localhost:8080/iiif/?uri=https://website/data/1 will use the URI <https://website/data/1>.
+Without `uriPrefix`, the IRI of the manifest is the value of the `uri` query parameter.
+For example, with `paths: [/iiif/]`, http://localhost:8080/iiif/?uri=https://website/data/1 gives the manifest <https://website/data/1>.
 
-The resource must have the `http://iiif.io/api/presentation/3#Manifest` type; the response is then the manifest, as JSON-LD.
-Otherwise, or if there is no URI to look up (no `uriPrefix` and no `uri` query parameter), the response is a `404`.
+## Responses
+
+The resource must have the `http://iiif.io/api/presentation/3#Manifest` type.
+The response is then the manifest, with the `application/ld+json;profile="http://iiif.io/api/presentation/3/context.json"` content type.
+
+The response is a `404` when the resource is not a manifest, when there is no IRI (no `uriPrefix` and no `uri` query parameter), or when the IRI cannot be put in a SPARQL query (a relative IRI, or one with a space or one of `<>"{}|^`\`).
+When the endpoint fails, the response is a `500`.
+
+To frame the manifest, the plugin loads the IIIF context and the contexts it references (such as the W3C annotation context) the first time, then keeps them.
+To avoid loading them, give them to `preloadDocument(url, document)`, exported by the plugin.
+
+## Data
+
+The plugin reads, from the manifest:
+
+- its canvases, in the order of the `as:items` RDF list of the manifest;
+- their annotation pages (`as:OrderedCollectionPage`), in the order of the `as:items` list of each canvas;
+- their annotations (`oa:Annotation`), in the order of the `as:items` list of each page;
+- the bodies of the annotations (`oa:hasBody`), with their type (`dctypes:StillImage`, `dctypes:MovingImage`, …), and their image service (`schema:potentialAction`, an `iiif_image:ImageService` with a `dcterms:conformsTo` profile and optional `exif:height` and `exif:width`);
+
+then the description of these resources, with a `DESCRIBE` query.
+`height`, `width` and `duration` are given as JSON numbers.
+See [the example](./examples) for the shape of the data.

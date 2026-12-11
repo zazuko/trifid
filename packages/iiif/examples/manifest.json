@@ -1,0 +1,127 @@
+{
+  "@context": "http://iiif.io/api/presentation/3/context.json",
+  "id": "https://example.org/iiif/walk",
+  "type": "Manifest",
+  "label": {
+    "fr": [
+      "Une promenade au parc"
+    ],
+    "en": [
+      "A walk in the park"
+    ]
+  },
+  "items": [
+    {
+      "id": "https://example.org/iiif/walk/canvas/1",
+      "type": "Canvas",
+      "label": {
+        "en": [
+          "The entrance"
+        ]
+      },
+      "height": 3000,
+      "width": 4000,
+      "items": [
+        {
+          "id": "https://example.org/iiif/walk/page/1",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://example.org/iiif/walk/annotation/1",
+              "type": "Annotation",
+              "body": {
+                "id": "https://example.org/images/entrance/full/max/0/default.jpg",
+                "type": "Image",
+                "format": "image/jpeg",
+                "height": 3000,
+                "width": 4000,
+                "service": [
+                  {
+                    "id": "https://example.org/images/entrance",
+                    "type": "ImageService3",
+                    "profile": "level1",
+                    "height": 3000,
+                    "width": 4000
+                  }
+                ]
+              },
+              "target": "https://example.org/iiif/walk/canvas/1",
+              "motivation": "painting"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "https://example.org/iiif/walk/canvas/2",
+      "type": "Canvas",
+      "label": {
+        "en": [
+          "The pond"
+        ]
+      },
+      "height": 2000,
+      "width": 3000,
+      "items": [
+        {
+          "id": "https://example.org/iiif/walk/page/2",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://example.org/iiif/walk/annotation/2",
+              "type": "Annotation",
+              "body": {
+                "id": "https://example.org/images/pond.jpg",
+                "type": "Image",
+                "format": "image/jpeg",
+                "height": 2000,
+                "width": 3000
+              },
+              "target": "https://example.org/iiif/walk/canvas/2",
+              "motivation": "painting"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "https://example.org/iiif/walk/canvas/3",
+      "type": "Canvas",
+      "duration": 12.5,
+      "label": {
+        "en": [
+          "The ducks"
+        ]
+      },
+      "height": 1080,
+      "width": 1920,
+      "items": [
+        {
+          "id": "https://example.org/iiif/walk/page/3",
+          "type": "AnnotationPage",
+          "items": [
+            {
+              "id": "https://example.org/iiif/walk/annotation/3",
+              "type": "Annotation",
+              "body": {
+                "id": "https://example.org/videos/ducks.mp4",
+                "type": "Video",
+                "format": "video/mp4",
+                "duration": 12.5,
+                "height": 1080,
+                "width": 1920
+              },
+              "target": "https://example.org/iiif/walk/canvas/3",
+              "motivation": "painting"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "en": [
+      "Two photos and a short video of a walk in the park."
+    ]
+  }
+}
