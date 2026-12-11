@@ -22,6 +22,48 @@ const settingsPresets = [
   'QLeverSettings',
 ];
 
+// Options of the Graph Explorer workspace that change what it displays. They
+// are booleans, and are given to the `Workspace` component as they are; an
+// option that is not configured keeps the default of graph-explorer.
+const displayOptionNames = [
+  'hidePanels',
+  'hideToolbar',
+  'hideScrollBars',
+  'hideHalo',
+  'hideNavigator',
+  'collapseNavigator',
+  'hideTutorial',
+  'leftPanelInitiallyOpen',
+  'rightPanelInitiallyOpen',
+] as const;
+
+/**
+ * Read the display options of the workspace from the configuration.
+ *
+ * A value can be a boolean, or the string `true` or `false`, as given by an
+ * `env:` value; any other value fails, so that a typo surfaces at startup.
+ *
+ * @param config The configuration of the plugin.
+ * @returns The configured display options.
+ */
+const readDisplayOptions = (config: Record<string, unknown>): Record<string, boolean> => {
+  const displayOptions: Record<string, boolean> = {};
+  for (const name of displayOptionNames) {
+    const value = config[name];
+    if (value === undefined || value === null) {
+      continue;
+    }
+    if (typeof value === 'boolean') {
+      displayOptions[name] = value;
+    } else if (value === 'true' || value === 'false') {
+      displayOptions[name] = value === 'true';
+    } else {
+      throw new Error(`The \`${name}\` option must be a boolean, got: ${JSON.stringify(value)}`);
+    }
+  }
+  return displayOptions;
+};
+
 const factory: TrifidPlugin = async (trifid) => {
   const { config, server, render, subpath } = trifid;
   const {
@@ -96,6 +138,8 @@ const factory: TrifidPlugin = async (trifid) => {
     );
   }
 
+  const displayOptions = readDisplayOptions(config);
+
   return {
     defaultConfiguration: async () => {
       return {
@@ -144,6 +188,7 @@ const factory: TrifidPlugin = async (trifid) => {
               language: getLanguage(request),
               languages,
               settingsPreset,
+              displayOptions,
             }),
           },
           { title },

@@ -82,6 +82,8 @@ const props = {
   },
   languages: graphExplorerConfig.languages,
   language: graphExplorerConfig.language,
+  // The display options of the workspace, such as `hidePanels`, checked by the plugin
+  ...graphExplorerConfig.displayOptions,
 };
 
 // `renderTo` is the mount helper exposed by graph-explorer; it uses the React 19

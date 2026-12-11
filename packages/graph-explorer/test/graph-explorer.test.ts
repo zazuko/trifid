@@ -168,6 +168,74 @@ describe('trifid-plugin-graph-explorer settings preset', () => {
   });
 });
 
+describe('trifid-plugin-graph-explorer display options', () => {
+  it('should not set any display option by default', async () => {
+    await using instance = await startInstance();
+    const res = await instance.fetch('/graph-explorer/');
+    deepStrictEqual(readConfig(res.body, 'https://example.org/').config.displayOptions, {});
+  });
+
+  it('should forward the configured display options to the client', async () => {
+    await using instance = await startInstance({
+      hidePanels: true,
+      hideToolbar: false,
+      hideScrollBars: true,
+      hideHalo: true,
+      hideNavigator: false,
+      collapseNavigator: true,
+      hideTutorial: false,
+      leftPanelInitiallyOpen: false,
+      rightPanelInitiallyOpen: true,
+    });
+    const res = await instance.fetch('/graph-explorer/');
+    deepStrictEqual(readConfig(res.body, 'https://example.org/').config.displayOptions, {
+      hidePanels: true,
+      hideToolbar: false,
+      hideScrollBars: true,
+      hideHalo: true,
+      hideNavigator: false,
+      collapseNavigator: true,
+      hideTutorial: false,
+      leftPanelInitiallyOpen: false,
+      rightPanelInitiallyOpen: true,
+    });
+  });
+
+  it('should accept `true` and `false` as strings, as given by `env:` values', async () => {
+    await using instance = await startInstance({ hidePanels: 'true', hideHalo: 'false' });
+    const res = await instance.fetch('/graph-explorer/');
+    deepStrictEqual(readConfig(res.body, 'https://example.org/').config.displayOptions, {
+      hidePanels: true,
+      hideHalo: false,
+    });
+  });
+
+  it('should reject a display option that is not a boolean', async () => {
+    await assertRejection(
+      startInstance({ hidePanels: 'yes' }),
+      /The `hidePanels` option must be a boolean, got: "yes"/,
+    );
+  });
+
+  it('should give the display options to the workspace', async () => {
+    await using instance = await startInstance({ hidePanels: true });
+    const script = (await instance.fetch('/graph-explorer/static/app.js')).body;
+    let props: Record<string, unknown> | undefined;
+    runInNewContext(script, {
+      graphExplorerConfig: { displayOptions: { hidePanels: true }, languages: [], language: 'en' },
+      document: { getElementById: () => ({}) },
+      GraphExplorer: {
+        Workspace: {},
+        renderTo: (_component: unknown, _element: unknown, workspaceProps: typeof props) => {
+          props = workspaceProps;
+        },
+      },
+    });
+    strictEqual(props?.hidePanels, true);
+    strictEqual(props?.language, 'en');
+  });
+});
+
 describe('trifid-plugin-graph-explorer served under a subpath', () => {
   const startUnderSubpath = () => startInstance({}, '/SUBPATH');
 
