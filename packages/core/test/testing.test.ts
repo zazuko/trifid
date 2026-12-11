@@ -60,12 +60,22 @@ describe('trifid-core/test', () => {
       await using instance = await startTestInstance({
         hello: { module: helloPlugin, config: { name: 'test' } },
       });
-      match(instance.url, /^http:\/\/.+:\d+$/);
+      match(instance.url, /^http:\/\/127\.0\.0\.1:\d+$/);
 
       const response = await instance.fetch('/hello');
       strictEqual(response.status, 200);
       strictEqual(response.contentType, 'text/plain');
       strictEqual(response.body, 'hello test');
+    });
+
+    it('should listen on the given address', async () => {
+      await using instance = await startTestInstance(
+        { hello: { module: helloPlugin } },
+        { host: '::1' },
+      );
+      match(instance.url, /^http:\/\/\[::1\]:\d+$/);
+
+      strictEqual((await instance.fetch('/hello')).body, 'hello world');
     });
 
     it('should serve the instance under a subpath', async () => {
@@ -114,6 +124,13 @@ describe('trifid-core/test', () => {
           ]),
         ),
         'http://127.0.0.1:8080',
+      );
+    });
+
+    it('should put an IPv6 address in brackets', () => {
+      strictEqual(
+        getListenerURL(serverWith([{ address: '::1', port: 8080, family: 'IPv6' }])),
+        'http://[::1]:8080',
       );
     });
 

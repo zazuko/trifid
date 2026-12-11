@@ -27,6 +27,7 @@ import { closeConnectionsWhenClosing } from './lib/shutdown.ts';
 import pluginsAssembler from './lib/plugins/assembler.ts';
 import applyPlugins from './lib/plugins/apply.ts';
 import templateEngine from './lib/templateEngine.ts';
+import { getAddressURL } from './lib/testing/listener.ts';
 import { errorsHandler, isResponseDone, notFoundHandler } from './lib/handlers/index.ts';
 
 import type {
@@ -303,12 +304,7 @@ const trifid = async (
     });
 
     // Log server address
-    const fastifyAddresses = server.addresses().map((address) => {
-      if (typeof address === 'string') {
-        return address;
-      }
-      return `http://${address.address}:${address.port}`;
-    });
+    const fastifyAddresses = server.addresses().map(getAddressURL);
     logger.info(`Server listening on ${fastifyAddresses.join(', ')}`);
 
     return server;
