@@ -91,7 +91,8 @@ The labels are shown in the first of these languages:
 3. the configured `highlightLanguage`;
 4. the default language of the instance (`globals.languages.default`).
 
-A resource without a label in that language shows a label in another language, and otherwise the end of its IRI.
+A resource without a label in that language shows a label in the first of the `preferredLanguages` that has one (a label in `de-CH` matches `de`), then in any other language, and otherwise the end of its IRI.
+The label properties keep their priority: the languages are tried for each of the `labelProperties`, in their order.
 
 ### Property order
 

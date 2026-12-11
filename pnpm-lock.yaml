@@ -409,8 +409,8 @@ importers:
         specifier: ^3.0.1
         version: 3.0.1
       '@zazuko/rdf-entity-webcomponent':
-        specifier: ^0.8.0
-        version: 0.8.0
+        specifier: ^0.8.1
+        version: 0.8.1
       lit:
         specifier: ^3.3.3
         version: 3.3.3
@@ -2444,8 +2444,8 @@ packages:
   '@zazuko/prefixes@3.0.1':
     resolution: {integrity: sha512-H+SZWBkiLfaQWw9Z6oCaq8Lp3w+yYdIc4snhGH6cI4Blxin85ly+W/KwIdp+pURA1XA7EESab97licxBOBqiKw==}
 
-  '@zazuko/rdf-entity-webcomponent@0.8.0':
-    resolution: {integrity: sha512-oBsKidQ7V/D2o7LIWPalj7FwgZ4Xbr/mpHbeDLJYm4t0u3JJUxcqzXj6x4pJA2JCISBoUikqMfa1IBEq5Zjegw==}
+  '@zazuko/rdf-entity-webcomponent@0.8.1':
+    resolution: {integrity: sha512-o30OWnsWDV0fd6oQIs3jzRupOFhbbNf1NLJkQxbFo9CGLogrmvb+VTqGKNvFXXcjJ4vyVLyZTLhbHEZjVdT+Fg==}
 
   '@zazuko/rdf-fetch@1.0.2':
     resolution: {integrity: sha512-y2W6Lo/o6sE4cnjc/KZg4u3fFMW4IB1mysm2QZBcbyC7qTTAAISZibc2j5FabCjdLMSOkvmp0Z0TAXHdhioX7A==}
@@ -6208,7 +6208,7 @@ snapshots:
 
   '@zazuko/prefixes@3.0.1': {}
 
-  '@zazuko/rdf-entity-webcomponent@0.8.0':
+  '@zazuko/rdf-entity-webcomponent@0.8.1':
     dependencies:
       '@rdfjs/data-model': 2.1.2
       '@rdfjs/dataset': 2.0.3

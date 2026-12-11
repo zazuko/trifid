@@ -126,6 +126,46 @@ describe('renderer options', () => {
     });
   });
 
+  describe('language of the labels', () => {
+    const iri = 'http://example.org/thing';
+    const dataset = rdf.dataset(
+      (
+        [
+          ['Thing', 'en'],
+          ['Chose', 'fr'],
+          ['Cosa', 'it'],
+        ] as const
+      ).map(([label, language]) =>
+        rdf.quad(rdf.namedNode(iri), rdf.ns.rdfs.label, rdf.literal(label, language)),
+      ),
+    );
+
+    /**
+     * Render the entity for a user, and get its label.
+     *
+     * @param language The language of the user.
+     * @param preferredLanguages The configured preferred languages.
+     * @returns The label of the entity.
+     */
+    const labelFor = async (language: string, preferredLanguages: string[]) => {
+      const render = createEntityRenderer({ options: { preferredLanguages } });
+      const { entityLabel } = await render(createRequest({}, language, 'header'), {
+        dataset,
+        entityRoot: iri,
+      });
+      return entityLabel;
+    };
+
+    it('should show the label in the language of the user', async () => {
+      strictEqual(await labelFor('it', ['en', 'fr', 'de', 'it']), 'Cosa');
+    });
+
+    it('should fall back to the preferred languages, in their order', async () => {
+      strictEqual(await labelFor('de', ['de', 'fr', 'it', 'en']), 'Chose');
+      strictEqual(await labelFor('de', ['de', 'it', 'fr', 'en']), 'Cosa');
+    });
+  });
+
   describe('propertyOrder', () => {
     const iri = 'http://example.org/entity';
     const properties = {
