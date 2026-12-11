@@ -550,6 +550,9 @@ importers:
       sparql-http-client:
         specifier: ^3.1.0
         version: 3.1.0
+      trifid-core:
+        specifier: workspace:^
+        version: link:../core
     devDependencies:
       '@rdfjs/types':
         specifier: ^2.0.1
@@ -572,9 +575,6 @@ importers:
       rimraf:
         specifier: ^6.1.4
         version: 6.1.4
-      trifid-core:
-        specifier: workspace:^
-        version: link:../core
       trifid-handler-fetch:
         specifier: workspace:^
         version: link:../handler-fetch
