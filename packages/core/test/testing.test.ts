@@ -7,9 +7,12 @@ import {
   createFakeLogger,
   createPluginArgument,
   fetchText,
+  getListenerURL,
   startFakeSparqlEndpoint,
   startTestInstance,
 } from '../lib/testing/index.ts';
+
+import type { FastifyInstance } from 'fastify';
 
 import type { TrifidPlugin } from '../types/index.ts';
 
@@ -89,6 +92,37 @@ describe('trifid-core/test', () => {
       await instance.close();
       await instance.close();
       await rejects(fetch(`${instance.url}/`));
+    });
+  });
+
+  describe('getListenerURL', () => {
+    /**
+     * A server that only knows its addresses.
+     *
+     * @param addresses The addresses of the server.
+     * @returns The server.
+     */
+    const serverWith = (addresses: unknown[]) =>
+      ({ addresses: () => addresses }) as FastifyInstance;
+
+    it('should give the URL of the first address', () => {
+      strictEqual(
+        getListenerURL(
+          serverWith([
+            { address: '127.0.0.1', port: 8080, family: 'IPv4' },
+            { address: '::1', port: 8080, family: 'IPv6' },
+          ]),
+        ),
+        'http://127.0.0.1:8080',
+      );
+    });
+
+    it('should give a socket path as it is', () => {
+      strictEqual(getListenerURL(serverWith(['/run/trifid.sock'])), '/run/trifid.sock');
+    });
+
+    it('should fail when the server does not listen', () => {
+      throws(() => getListenerURL(serverWith([])), /^Error: The listener is not listening$/);
     });
   });
 

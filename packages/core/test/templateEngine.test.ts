@@ -1,5 +1,7 @@
 import { describe, it } from 'node:test';
-import { ok, rejects } from 'node:assert';
+import { ok, rejects, strictEqual } from 'node:assert';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -11,6 +13,94 @@ const supportDir = join(dirname(fileURLToPath(import.meta.url)), 'support', 'tem
 const request = { session: new Map() } as unknown as FastifyRequest;
 
 describe('template engine', () => {
+  describe('configuration', () => {
+    it('should fail without template files', async () => {
+      await rejects(templateEngine({ files: null }, new Map()), /^Error: no files defined$/);
+    });
+
+    it("should fail without a 'main' template", async () => {
+      await rejects(
+        templateEngine({ files: { main: '' } }, new Map()),
+        /^Error: no 'main' template was defined$/,
+      );
+    });
+
+    it('should render the body in the configured layout, with the options', async () => {
+      const { render } = await templateEngine(
+        { files: { main: join(supportDir, 'layout.hbs') }, title: 'Default title' },
+        new Map(),
+      );
+
+      strictEqual(
+        await render(request, join(supportDir, 'partial.hbs'), { value: 'hello' }),
+        '<layout title="Default title">partial says hello</layout>\n',
+      );
+      strictEqual(
+        await render(
+          request,
+          join(supportDir, 'partial.hbs'),
+          { value: 'hello' },
+          { title: 'Page title' },
+        ),
+        '<layout title="Page title">partial says hello</layout>\n',
+      );
+    });
+  });
+
+  describe('render', () => {
+    it('should merge the session and the locals with the ones of the context', async () => {
+      const locals = new Map<string, unknown>([['site', 'from locals']]);
+      const { render } = await templateEngine({}, locals, '/sub/');
+      const requestWithSession = {
+        session: new Map([
+          ['lang', 'fr'],
+          ['other', 'from session'],
+        ]),
+      } as unknown as FastifyRequest;
+
+      const html = await render(requestWithSession, join(supportDir, 'context.hbs'), {
+        session: { lang: 'de' },
+        locals: { extra: 'from context' },
+      });
+
+      ok(
+        html.includes(
+          '[lang=de][other=from session][site=from locals][extra=from context][subpath=/sub/]',
+        ),
+        html,
+      );
+      // The request session is not changed
+      strictEqual(requestWithSession.session.get('lang'), 'fr');
+    });
+
+    it('should render without a request', async () => {
+      const { render } = await templateEngine({}, new Map());
+
+      const html = await render(
+        undefined as unknown as FastifyRequest,
+        join(supportDir, 'context.hbs'),
+        {},
+      );
+
+      ok(html.includes('[lang=][other=][site=][extra=][subpath=/]'), html);
+    });
+
+    it('should keep the compiled templates', async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'trifid-template-'));
+      try {
+        const templatePath = join(dir, 'page.hbs');
+        await writeFile(templatePath, 'first version');
+        const { render } = await templateEngine({}, new Map());
+
+        ok((await render(request, templatePath, {})).includes('first version'));
+        await rm(templatePath);
+        ok((await render(request, templatePath, {})).includes('first version'));
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    });
+  });
+
   describe('partials', () => {
     it('should fail to start if a partial file does not exist', async () => {
       await rejects(

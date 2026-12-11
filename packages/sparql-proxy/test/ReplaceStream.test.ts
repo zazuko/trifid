@@ -192,4 +192,16 @@ describe('ReplaceStream', () => {
     equal(await firstChunk, text.slice(0, text.length - (search.length - 1)));
     input.end();
   });
+  it('should pass the text through when the searched string is empty', async () => {
+    equal(await run(['some ', 'text', ''], '', 'X'), 'some text');
+  });
+
+  it('should replace the occurrences in string chunks, when they are not decoded', async () => {
+    const output: string[] = [];
+    const replaceStream = new ReplaceStream('http://a.example/', 'B/', { decodeStrings: false });
+    for await (const chunk of Readable.from(['x http://a.exa', 'mple/ y']).pipe(replaceStream)) {
+      output.push(chunk.toString());
+    }
+    equal(output.join(''), 'x B/ y');
+  });
 });
