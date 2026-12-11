@@ -1,9 +1,42 @@
-import { strictEqual } from 'node:assert';
+import { ok, strictEqual } from 'node:assert';
 import { describe, it } from 'node:test';
+import { runInNewContext } from 'node:vm';
 
 import { assertRejection, createPluginArgument, startTestInstance } from 'trifid-core/test';
 
 import trifidPluginFactory from '../index.ts';
+
+/**
+ * Run the inline script of the page that sets the endpoints and the default
+ * query, as a browser on the given page would.
+ *
+ * @param body The HTML of the page.
+ * @param pageUrl The URL of the page in the browser.
+ * @returns The values set by the script, as JSON, and its global variables.
+ */
+const readSettings = (body: string, pageUrl: string) => {
+  const script = body.match(
+    /const defaultQuery = [\s\S]*?requestConfig\.endpoint = endpoint\n/,
+  )?.[0];
+  ok(script, 'the page should set the endpoint');
+  const context: Record<string, unknown> = {
+    URL,
+    window: { location: { href: pageUrl } },
+    Yasgui: { defaults: { requestConfig: {} } },
+  };
+  const settings = runInNewContext(
+    `${script}; JSON.stringify({ endpoint: Yasgui.defaults.requestConfig.endpoint, catalogueEndpoints, defaultQuery })`,
+    context,
+  ) as string;
+  return {
+    settings: JSON.parse(settings) as {
+      endpoint: string;
+      catalogueEndpoints: string[];
+      defaultQuery: string;
+    },
+    context,
+  };
+};
 
 describe('trifid-plugin-yasgui', () => {
   describe('trifidPluginFactory', () => {
@@ -51,7 +84,40 @@ describe('trifid-plugin-yasgui', () => {
     it('should resolve the default endpoint against the URL of the page', async () => {
       await using instance = await startInstance();
       const res = await instance.fetch('/sparql/');
-      strictEqual(res.body.includes(`endpoint = '${instance.url}/query'`), true);
+      const { settings } = readSettings(res.body, 'https://example.org/sparql/');
+      strictEqual(settings.endpoint, 'https://example.org/query');
+      strictEqual(JSON.stringify(settings.catalogueEndpoints), '["https://example.org/query"]');
+    });
+
+    it('should not use the Host header for the endpoint', async () => {
+      await using instance = await startInstance();
+      const res = await instance.fetch('/sparql/', { host: 'attacker.example' });
+      strictEqual(res.body.includes('attacker.example'), false);
+    });
+
+    it('should not run code given in the Host header', async () => {
+      await using instance = await startInstance();
+      const res = await instance.fetch('/sparql/', { host: "a'+(pwned=1)+'b.example" });
+      const { settings, context } = readSettings(res.body, 'https://example.org/sparql/');
+      strictEqual(context.pwned, undefined);
+      strictEqual(settings.endpoint, 'https://example.org/query');
+    });
+
+    it('should keep the configured values as they are', async () => {
+      const catalog = ["https://example.com/it's", 'https://example.com/query'];
+      const defaultQuery = "SELECT * WHERE { ?s ?p '</script><script>alert(1)</script>' }";
+      await using instance = await startTestInstance({
+        yasgui: {
+          module: trifidPluginFactory,
+          config: { endpointUrl: 'https://example.com/query', catalog, defaultQuery },
+        },
+      });
+      const res = await instance.fetch('/sparql/');
+      strictEqual(res.body.includes('</script><script>alert(1)'), false);
+      const { settings } = readSettings(res.body, 'https://example.org/sparql/');
+      strictEqual(settings.endpoint, 'https://example.com/query');
+      strictEqual(JSON.stringify(settings.catalogueEndpoints), JSON.stringify(catalog));
+      strictEqual(settings.defaultQuery, defaultQuery);
     });
   });
 });
@@ -91,6 +157,7 @@ describe('trifid-plugin-yasgui served under a subpath', () => {
   it('should resolve the default endpoint under the subpath', async () => {
     await using instance = await startInstance();
     const res = await instance.fetch('/SUBPATH/sparql/');
-    strictEqual(res.body.includes(`endpoint = '${instance.url}/SUBPATH/query'`), true);
+    const { settings } = readSettings(res.body, 'https://example.org/SUBPATH/sparql/');
+    strictEqual(settings.endpoint, 'https://example.org/SUBPATH/query');
   });
 });

@@ -3,7 +3,7 @@ import { dirname } from 'node:path';
 
 import { resolve } from 'import-meta-resolve';
 import fastifyStatic from '@fastify/static';
-import { getRequestUrl, joinSubpath } from 'trifid-core';
+import { getRequestUrl, joinSubpath, serializeForScript } from 'trifid-core';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { TrifidPlugin } from 'trifid-core';
@@ -80,25 +80,27 @@ const trifidFactory: TrifidPlugin = async (trifid) => {
           return reply;
         }
 
-        // Read SPARQL endpoint URL from configuration and resolve with full URL.
         // A root-relative path (such as `/query`) points at this instance, so it is resolved under the subpath.
+        // A relative endpoint is resolved by the browser, against the URL of the page: resolving it here would
+        // use the `Host` header, which the client controls.
         const endpointPath =
           endpoint.startsWith('/') && !endpoint.startsWith('//')
             ? joinSubpath(subpath, endpoint)
             : endpoint;
-        const endpointUrl = new URL(endpointPath, fullUrl);
 
-        const catalogueEndpoints = JSON.stringify([...catalogOption, endpointUrl]);
-
+        // The values used in the inline script are serialized with `serializeForScript`
         const content = await render(
           request,
           view,
           {
-            endpointUrl: endpointUrl.toString(),
-            catalogueEndpoints,
+            endpoint: serializeForScript(endpointPath),
+            catalog: serializeForScript(catalogOption),
+            defaultQuery: serializeForScript(defaultQueryOption),
             urlShortener,
             mapKind: mapKindOption,
-            defaultQuery: JSON.stringify(defaultQueryOption),
+            // Kept for custom templates
+            endpointUrl: endpointPath,
+            catalogueEndpoints: serializeForScript([...catalogOption, endpointPath]),
           },
           { title: 'YASGUI' },
         );

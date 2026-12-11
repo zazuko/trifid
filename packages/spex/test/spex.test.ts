@@ -1,5 +1,6 @@
-import { strictEqual } from 'node:assert';
+import { ok, strictEqual } from 'node:assert';
 import { describe, it } from 'node:test';
+import { runInNewContext } from 'node:vm';
 
 import { startTestInstance } from 'trifid-core/test';
 
@@ -17,6 +18,22 @@ const startInstance = (subpath?: string) =>
     { subpath },
   );
 
+/**
+ * Run the inline script of the page that reads the SPEX options, as a browser
+ * on the given page would.
+ *
+ * @param body The HTML of the page.
+ * @param pageUrl The URL of the page in the browser.
+ * @returns The options given to SPEX, as JSON, and the global variables of the script.
+ */
+const readOptions = (body: string, pageUrl: string) => {
+  const script = body.match(/const options = .*;\n.*options\.sparqlEndpoint = .*;\n/)?.[0];
+  ok(script, 'the page should set the SPEX options');
+  const context: Record<string, unknown> = { URL, window: { location: { href: pageUrl } } };
+  const options = runInNewContext(`${script}; options`, context) as Record<string, unknown>;
+  return { options, context };
+};
+
 describe('trifid-plugin-spex', () => {
   it('can serve SPEX', async () => {
     await using instance = await startInstance();
@@ -32,10 +49,11 @@ describe('trifid-plugin-spex', () => {
     strictEqual(res.redirected, true); // Check the redirection
   });
 
-  it('should serve the static JavaScript file', async () => {
+  it('should serve the static JavaScript file as JavaScript', async () => {
     await using instance = await startInstance();
     const res = await instance.fetch('/spex/static/spex.umd.cjs');
     strictEqual(res.status, 200);
+    strictEqual(res.contentType, 'text/javascript');
   });
 
   it('should serve the static CSS file', async () => {
@@ -47,16 +65,34 @@ describe('trifid-plugin-spex', () => {
   it('should resolve the configured endpoint against the URL of the page', async () => {
     await using instance = await startInstance();
     const res = await instance.fetch('/spex/');
-    strictEqual(res.body.includes(`"sparqlEndpoint":"${instance.url}/test"`), true);
+    const { options } = readOptions(res.body, 'https://example.org/spex/');
+    strictEqual(options.sparqlEndpoint, 'https://example.org/test');
   });
 
-  it('should resolve the endpoint for each request, not only for the first one', async () => {
+  it('should not use the Host header for the endpoint', async () => {
     await using instance = await startInstance();
-    const { body: firstBody } = await instance.fetch('/spex/', { host: 'first.example' });
-    const { body: secondBody } = await instance.fetch('/spex/', { host: 'second.example' });
+    const res = await instance.fetch('/spex/', { host: 'attacker.example' });
+    strictEqual(res.body.includes('attacker.example'), false);
+  });
 
-    strictEqual(firstBody.includes('"sparqlEndpoint":"http://first.example/test"'), true);
-    strictEqual(secondBody.includes('"sparqlEndpoint":"http://second.example/test"'), true);
+  it('should not run code given in the Host header', async () => {
+    await using instance = await startInstance();
+    const res = await instance.fetch('/spex/', { host: "a'+(pwned=1)+'b.example" });
+    const { options, context } = readOptions(res.body, 'https://example.org/spex/');
+    strictEqual(context.pwned, undefined);
+    strictEqual(options.sparqlEndpoint, 'https://example.org/test');
+  });
+
+  it('should keep the configured values as they are', async () => {
+    const prefixes = ["it's", '</script><script>alert(1)</script>'];
+    await using instance = await startTestInstance({
+      spex: { module: trifidPluginFactory, config: { url: 'https://example.com/query', prefixes } },
+    });
+    const res = await instance.fetch('/spex/');
+    strictEqual(res.body.includes('</script><script>alert(1)'), false);
+    const { options } = readOptions(res.body, 'https://example.org/spex/');
+    strictEqual(options.sparqlEndpoint, 'https://example.com/query');
+    strictEqual(JSON.stringify(options.prefixes), JSON.stringify(prefixes));
   });
 });
 
@@ -82,6 +118,7 @@ describe('trifid-plugin-spex served under a subpath', () => {
   it('should resolve a root-relative endpoint under the subpath', async () => {
     await using instance = await startInstance('/SUBPATH');
     const res = await instance.fetch('/SUBPATH/spex/');
-    strictEqual(res.body.includes(`"sparqlEndpoint":"${instance.url}/SUBPATH/test"`), true);
+    const { options } = readOptions(res.body, 'https://example.org/SUBPATH/spex/');
+    strictEqual(options.sparqlEndpoint, 'https://example.org/SUBPATH/test');
   });
 });

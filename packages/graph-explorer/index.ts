@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 
 import { resolve } from 'import-meta-resolve';
 import fastifyStatic from '@fastify/static';
-import { getRequestUrl, joinSubpath } from 'trifid-core';
+import { getRequestUrl, joinSubpath, serializeForScript } from 'trifid-core';
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { TrifidPlugin } from 'trifid-core';
@@ -110,10 +110,11 @@ const factory: TrifidPlugin = async (trifid) => {
           request,
           view,
           {
-            // Just forward all the config as a string
-            graphExplorerConfig: JSON.stringify({
-              // Read SPARQL endpoint URL from configuration and resolve with the current full URL
-              endpointUrl: new URL(endpointPath, fullUrl).href,
+            // Forward all the config, serialized for the inline script
+            graphExplorerConfig: serializeForScript({
+              // A relative endpoint is resolved by the browser, against the URL of the page:
+              // resolving it here would use the `Host` header, which the client controls
+              endpointUrl: endpointPath,
 
               // All other configured options
               acceptBlankNodes,
@@ -122,7 +123,7 @@ const factory: TrifidPlugin = async (trifid) => {
               language,
               languages,
               settingsPreset,
-            }).replace(/'/g, "\\'"),
+            }),
           },
           { title },
         );

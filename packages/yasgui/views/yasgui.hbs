@@ -56,8 +56,9 @@
 
   <script>
     const defaultQuery = {{{ defaultQuery }}}
-    const catalogueEndpoints = [...new Set(JSON.parse('{{{ catalogueEndpoints }}}'))]
-    Yasgui.defaults.requestConfig.endpoint = '{{ endpointUrl }}'
+    const endpoint = new URL({{{ endpoint }}}, window.location.href).toString()
+    const catalogueEndpoints = [...new Set([...{{{ catalog }}}, endpoint])]
+    Yasgui.defaults.requestConfig.endpoint = endpoint
     Yasgui.defaults.endpointCatalogueOptions.getData = () => {
       return catalogueEndpoints.map((endpoint) => {
         return { endpoint }
