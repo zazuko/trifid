@@ -21,47 +21,76 @@ export const supportedTypes = [
 ];
 
 /**
+ * Get the text of a JSON-LD value: the IRI of a node, the value of a typed or
+ * language-tagged literal, or the value itself.
+ *
+ * @param value The value.
+ * @returns Its text, empty for a missing value.
+ */
+const textOf = (value: unknown): string => {
+  if (value && typeof value === 'object') {
+    const object = value as Record<string, unknown>;
+    return String(object['@id'] ?? object['@value'] ?? '');
+  }
+  return String(value ?? '');
+};
+
+/**
+ * Quote a CSV cell.
+ *
+ * @param text The text of the cell.
+ * @returns The quoted cell, with its quotes escaped.
+ */
+const cell = (text: string): string => `"${text.replace(/"/g, '""')}"`;
+
+/**
+ * Get a row for each value of each key of a JSON-LD node.
+ *
+ * @param node The node.
+ * @returns The cells of the rows: the key, and the text of the value.
+ */
+const nodeRows = (node: Record<string, unknown>): Array<[string, string]> => {
+  const rows: Array<[string, string]> = [];
+  for (const [key, value] of Object.entries(node)) {
+    for (const item of Array.isArray(value) ? value : [value]) {
+      rows.push([key, textOf(item)]);
+    }
+  }
+  return rows;
+};
+
+/**
  * Convert a JSON-LD object to a CSV string.
  * Works for simple JSON-LD objects got from a DESCRIBE query.
+ *
+ * The description of a single subject has a `key` and a `value` column, with
+ * a row for each value, including its `@id`. The description of several
+ * subjects, whose JSON-LD has a top-level `@graph`, has a `subject` column
+ * first, with the IRI (or the blank node) of the subject of each row.
  *
  * @param jsonLD JSON-LD object to convert to CSV
  * @returns CSV string
  */
 const jsonLDToCSV = (jsonLD: Record<string, unknown>): string => {
-  const rows = ['"key","value"'];
+  const graph = jsonLD['@graph'];
+  const nodes = (Array.isArray(graph) ? graph : [jsonLD]).filter(
+    (node): node is Record<string, unknown> => Boolean(node) && typeof node === 'object',
+  );
 
-  /**
-   * Get the text of a value: the IRI of a node, the value of a typed or
-   * language-tagged literal, or the value itself.
-   *
-   * @param value The value.
-   * @returns Its text, empty for a missing value.
-   */
-  const textOf = (value: unknown): string => {
-    if (value && typeof value === 'object') {
-      const object = value as Record<string, unknown>;
-      return String(object['@id'] ?? object['@value'] ?? '');
+  let rows: string[];
+  const [firstNode] = nodes;
+  if (nodes.length > 1) {
+    rows = ['"subject","key","value"'];
+    for (const node of nodes) {
+      const subject = cell(textOf(node));
+      for (const [key, value] of nodeRows(node)) {
+        rows.push(`${subject},${cell(key)},${cell(value)}`);
+      }
     }
-    return String(value ?? '');
-  };
-
-  /**
-   * Add a row for each value of a key.
-   *
-   * @param key The key.
-   * @param value Its value, or array of values.
-   */
-  const processValue = (key: string, value: unknown) => {
-    const escapedKey = key.replace(/"/g, '""');
-    for (const item of Array.isArray(value) ? value : [value]) {
-      rows.push(`"${escapedKey}","${textOf(item).replace(/"/g, '""')}"`);
-    }
-  };
-
-  // Process each entry of the JSON-LD object
-  for (const key in jsonLD) {
-    if (Object.prototype.hasOwnProperty.call(jsonLD, key)) {
-      processValue(key, jsonLD[key]);
+  } else {
+    rows = ['"key","value"'];
+    for (const [key, value] of firstNode ? nodeRows(firstNode) : []) {
+      rows.push(`${cell(key)},${cell(value)}`);
     }
   }
 
