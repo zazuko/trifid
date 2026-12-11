@@ -66,7 +66,7 @@ const resolveConfig = async (
   config.template = mergeConfig(...sources.map((c) => c.template));
 
   // plugins are replaced as a whole, by name
-  const plugins: Record<string, TrifidPluginConfig> = {};
+  const plugins: Record<string, TrifidPluginConfig | null> = {};
   for (const c of sources) {
     for (const [name, plugin] of Object.entries(c.plugins ?? {})) {
       plugins[name] = plugin;

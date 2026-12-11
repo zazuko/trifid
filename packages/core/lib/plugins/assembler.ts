@@ -17,6 +17,13 @@ const assembler = async (
     ...loadedPlugins,
   };
 
+  // A plugin configured as `null` is disabled, even a built-in one
+  for (const [name, plugin] of Object.entries(config.plugins ?? {})) {
+    if (plugin === null) {
+      delete plugins[name];
+    }
+  }
+
   return sort(
     Object.entries(plugins).map(([name, plugin]): [string, StandardizedPlugin] => {
       return [name, standardize(plugin)];

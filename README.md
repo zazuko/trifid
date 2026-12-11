@@ -260,6 +260,13 @@ plugins:
 A local `module` path starts with `.` or `/`; relative paths are resolved from the current working directory.
 Use `file:` (see [Configuration values](#configuration-values)) to resolve it from the directory of the configuration file instead.
 
+To disable a plugin set by an extended configuration file, or a built-in plugin such as `health` (see [Health check](#health-check)), set it to `null`:
+
+```yaml
+plugins:
+  health: null
+```
+
 #### Built-in plugins
 
 Trifid Core provides some generic plugins:

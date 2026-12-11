@@ -1,5 +1,5 @@
 import { describe, it } from 'node:test';
-import { deepEqual, doesNotReject, equal, ok, doesNotThrow } from 'node:assert';
+import { deepEqual, doesNotReject, equal, ok, doesNotThrow, strictEqual } from 'node:assert';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -180,6 +180,16 @@ describe('config handler', () => {
 
     equal(config.globals?.value, 'env:TRIFID_TEST_EXTENDS_B');
     equal(config.globals?.path, join(currentDir, 'support', 'extends-env', 'static'));
+  });
+
+  it('should let a plugin set to `null` replace the plugin of an extended file', async () => {
+    const currentDir = dirname(fileURLToPath(import.meta.url));
+    const config = await handler({
+      extends: [`${currentDir}/support/extends-order/first.json`],
+      plugins: { shared: null },
+    });
+
+    strictEqual(config.plugins?.shared, null);
   });
 
   it('should throw in case of infinite loop', () => {

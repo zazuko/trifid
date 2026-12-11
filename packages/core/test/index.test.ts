@@ -152,6 +152,16 @@ describe('trifid instance', () => {
     });
   });
 
+  describe('plugins', () => {
+    it('should disable a built-in plugin set to `null`', async () => {
+      await using enabled = await start();
+      strictEqual((await enabled.fetch('/healthz')).status, 200);
+
+      await using disabled = await start({ config: { plugins: { health: null } } });
+      strictEqual((await disabled.fetch('/healthz')).status, 404);
+    });
+  });
+
   describe('request bodies', () => {
     it('should read an `application/sparql-query` body as a string', async () => {
       await using instance = await start();

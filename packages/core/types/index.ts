@@ -110,8 +110,11 @@ export interface TrifidConfig {
   globals?: ConfigRecord;
   /** Template settings. */
   template?: ConfigRecord;
-  /** Plugins. */
-  plugins?: Record<string, TrifidPluginConfig>;
+  /**
+   * Plugins, by name. A plugin set to `null` is disabled: it removes the
+   * plugin of the same name of an extended configuration, or a built-in one.
+   */
+  plugins?: Record<string, TrifidPluginConfig | null>;
 }
 
 /**
