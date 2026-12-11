@@ -26,6 +26,28 @@ const testPage: TrifidPlugin = async () => ({
 });
 
 /**
+ * A page rendered with the `i18n` helper, after `delay` milliseconds.
+ */
+const templatePage: TrifidPlugin = async ({ render }) => ({
+  defaultConfiguration: async () => ({ methods: ['GET'], paths: ['/page'] }),
+  routeHandler: async () => async (request: FastifyRequest, reply: FastifyReply) => {
+    const { delay = '0' } = request.query as { delay?: string };
+    await new Promise((resolve) => setTimeout(resolve, Number(delay)));
+    const page = await render(request, resolve(currentDir, 'support/views/translated.hbs'), {});
+    reply.type('text/html').send(page);
+    return reply;
+  },
+});
+
+/**
+ * Get the translation in a page rendered by `templatePage`.
+ *
+ * @param page The page.
+ * @returns The translation.
+ */
+const getTranslation = (page: string) => page.match(/<p id="translation">(.*?)<\/p>/)?.[1];
+
+/**
  * Start a Trifid instance with the i18n plugin and the test page.
  *
  * @param defaultLocale The default locale.
@@ -100,6 +122,36 @@ describe('trifid-plugin-i18n', () => {
     const res = await instance.fetch('/', { headers: { 'accept-language': 'fr-CH, de;q=0.5' } });
     strictEqual(res.body, 'test-fr');
     strictEqual(res.setCookies.length, 0);
+  });
+
+  it('should translate the templates in the language of their own request', async () => {
+    await using instance = await startTestInstance({
+      i18n: {
+        module: trifidPluginFactory,
+        config: { directory: resolve(currentDir, 'support/locales'), updateFiles: false },
+      },
+      templatePage: { module: templatePage },
+    });
+
+    // The French request starts and ends while the German one waits
+    const [de, fr] = await Promise.all([
+      instance.fetch('/page?lang=de&delay=300'),
+      new Promise((resolve) => setTimeout(resolve, 50)).then(() => instance.fetch('/page?lang=fr')),
+    ]);
+    strictEqual(getTranslation(fr.body), 'test-fr');
+    strictEqual(getTranslation(de.body), 'test-de');
+  });
+
+  it('should translate the templates in the default language', async () => {
+    await using instance = await startTestInstance({
+      i18n: {
+        module: trifidPluginFactory,
+        config: { directory: resolve(currentDir, 'support/locales'), updateFiles: false },
+      },
+      templatePage: { module: templatePage },
+    });
+
+    strictEqual(getTranslation((await instance.fetch('/page')).body), 'test-en');
   });
 
   it('should use the default language of `globals.languages` as the default locale', async () => {
