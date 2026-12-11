@@ -98,7 +98,10 @@ for (const base of urls) {
       strictEqual(response.status, 200);
       match(response.headers.get('content-type') ?? '', /^text\/turtle/);
       ok(body.includes('Amy Farrah Fowler'), body);
-      strictEqual(body.includes('http://example.org/'), false, body);
+      // The IRIs of the dataset are rewritten to the instance
+      const hosts = [...body.matchAll(/<([^>]+)>/g)].map((found) => new URL(found[1]!).host);
+      ok(hosts.includes(new URL(base).host), body);
+      strictEqual(hosts.includes('example.org'), false, body);
     });
 
     it('should answer 404 for an entity that does not exist', async () => {
