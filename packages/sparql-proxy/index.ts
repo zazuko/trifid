@@ -9,6 +9,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { TrifidPlugin } from 'trifid-core';
 
 import ReplaceStream from './lib/ReplaceStream.ts';
+import { getProxyContentType } from './lib/contentType.ts';
 import { createQueryLogger, getOptions } from './lib/config.ts';
 import {
   DEFAULT_ENDPOINT_NAME,
@@ -78,6 +79,9 @@ const factory: TrifidPlugin = async (trifid) => {
        * @param reply Reply.
        */
       const handler = async (request: FastifyRequest, reply: FastifyReply) => {
+        // Browsers must use the media type of the responses, and not guess another one
+        reply.header('X-Content-Type-Options', 'nosniff');
+
         const queryParams = request.query as ProxyQueryParameters;
 
         // Select the endpoint, and remember it in a cookie
@@ -205,10 +209,8 @@ const factory: TrifidPlugin = async (trifid) => {
           reply
             .status(response.status)
             .header('Server-Timing', `sparql-proxy;dur=${duration};desc="Querying the endpoint"`);
-          const contentType = response.headers.get('content-type');
-          if (contentType) {
-            reply.header('content-type', contentType);
-          }
+          // Only the types of SPARQL results, RDF and plain text are passed on
+          reply.header('content-type', getProxyContentType(response.headers.get('content-type')));
           reply.send(responseStream);
           return reply;
         } catch (error) {
