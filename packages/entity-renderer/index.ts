@@ -26,6 +26,7 @@ import {
   parseCollectionPaging,
   renderPageNavigation,
 } from './lib/collection.ts';
+import { streamNTriples } from './lib/ntriples.ts';
 
 import { createEntityRenderer } from './renderer/entity.ts';
 import { createMetadataProvider } from './renderer/metadata.ts';
@@ -313,6 +314,13 @@ const factory: TrifidPlugin = async (trifid) => {
             // Make sure the Content-Type is lower case and without parameters (e.g. charset)
             const fixedContentType = fixContentTypeHeader(entityContentType);
             const quadStream = parsers.import(fixedContentType, entityStream);
+
+            // N-Triples is streamed: large descriptions are not loaded in memory
+            if (acceptHeader === 'application/n-triples') {
+              dereferencedCounter.add(1, { format: acceptHeader, endpoint_name: endpointName });
+              reply.type(acceptHeader).send(streamNTriples(quadStream, entityStream));
+              return reply;
+            }
 
             if (sparqlSupportedTypes.includes(acceptHeader)) {
               dereferencedCounter.add(1, { format: acceptHeader, endpoint_name: endpointName });
