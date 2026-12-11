@@ -101,6 +101,22 @@ describe('@zazuko/trifid-entity-renderer links with unsafe schemes', () => {
     }
   });
 
+  for (const path of ['/amy', '/amy?debug=true']) {
+    it(`should not link any IRI with an unsafe scheme in the page of \`${path}\``, async () => {
+      const { endpoint, instance } = await start();
+      await using _endpoint = endpoint;
+      await using _instance = instance;
+
+      const res = await instance.fetch(path, { host: 'example.org', headers: html });
+
+      strictEqual(res.status, 200);
+      // The IRIs are still shown, but as text
+      strictEqual(res.body.includes('javascript:alert(document.domain)'), true);
+      const unsafe = links(res.body).filter((link) => /^\s*javascript:/i.test(link));
+      deepStrictEqual(unsafe, []);
+    });
+  }
+
   it('should show the IRIs with an unsafe scheme as text in the debug table', async () => {
     const { endpoint, instance } = await start();
     await using _endpoint = endpoint;
@@ -111,7 +127,10 @@ describe('@zazuko/trifid-entity-renderer links with unsafe schemes', () => {
     strictEqual(res.status, 200);
     const debug = table(res.body, 'debug');
     strictEqual(debug === undefined, false);
-    strictEqual(links(debug as string).includes('http://example.org/bob'), true);
+    strictEqual(
+      links(debug as string).some((link) => link === 'http://example.org/bob'),
+      true,
+    );
     for (const link of links(debug as string)) {
       strictEqual(link.startsWith('http://'), true, link);
     }
