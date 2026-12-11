@@ -64,7 +64,7 @@ plugins:
 | `propertyOrder`      | `[]`                       | The properties to display first, in this order (see below)                              |
 | `showImages`         | `true`                     | Show the values of `schema:image` and `foaf:img` as images                              |
 | `preferredLanguages` | `["en", "fr", "de", "it"]` | The languages to show the labels in, ordered by priority                                |
-| `highlightLanguage`  | language of the session    | Highlight the literals in this language, and show the label of the resource in it first |
+| `highlightLanguage`  | default language           | Highlight the literals in this language, and show the label of the resource in it first |
 | `embedBlankNodes`    | `true`                     | Show the blank nodes used as objects inline                                             |
 | `embedNamedNodes`    | `false`                    | Show the named nodes used as objects inline                                             |
 | `embedLists`         | `true`                     | Show the RDF lists as ordered lists                                                     |
@@ -81,6 +81,17 @@ labelProperties:
   - http://schema.org/name
   - http://www.w3.org/2000/01/rdf-schema#label
 ```
+
+### Language of the labels
+
+The labels are shown in the first of these languages:
+
+1. the `highlightLanguage` query parameter, for one request;
+2. the language selected by the user, with the `lang` query parameter, the `i18n` cookie, or the `Accept-Language` header of the browser (see [Language selection](https://github.com/zazuko/trifid#language-selection));
+3. the configured `highlightLanguage`;
+4. the default language of the instance (`globals.languages.default`).
+
+A resource without a label in that language shows a label in another language, and otherwise the end of its IRI.
 
 ### Property order
 
@@ -207,8 +218,8 @@ The following query parameters change the rendering of a single request:
 
 - `technicalCues`, `compactMode`, `simplifiedMode`, `embedBlankNodes`, `embedNamedNodes`, `embedLists`, `debug` and `showNamedGraphs`: override the [rendering option](#rendering-options) of the same name, with `true` or `false`
 - `maxLevel`: override the `maxLevel` rendering option
-- `lang`: the language to show the labels in first; the configured `preferredLanguages` follow it
-- `highlightLanguage`: highlight the literals in this language (by default, the configured `highlightLanguage`, or the language of the current session)
+- `lang`: select the language of the session, as on any page of Trifid (see [Language selection](https://github.com/zazuko/trifid#language-selection)); it is remembered in a cookie, and the labels are shown in it
+- `highlightLanguage`: show the labels in this language, and highlight the literals in it, for this request only; any language can be given
 - `format`: the format of the response, see [Formats](#formats)
 - `membersAfter`, `membersBefore` and `membersOrder`: select a page of the members of a collection, and their order (`asc` or `desc`), see `collectionPaging` below
 - `disableSchemaUrlRedirect`: see `enableSchemaUrlRedirect` below

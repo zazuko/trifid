@@ -175,9 +175,14 @@ const getRendererConfig = (req: any, options: Record<string, any> = {}) => {
     ];
   }
 
-  // The configured `highlightLanguage` wins over the language of the session
+  // The language the user asked for (with the `lang` query parameter, earlier
+  // with the `i18n` cookie, or with the preferences of the browser) wins over
+  // the configured `highlightLanguage`, which replaces the default language
+  const languageSource = req.session.get('languageSource');
+  const isUserLanguage = languageSource !== undefined && languageSource !== 'default';
   rendererConfig.highlightLanguage =
-    req.query.highlightLanguage || options.highlightLanguage || currentLanguage;
+    req.query.highlightLanguage ||
+    (isUserLanguage ? currentLanguage : options.highlightLanguage || currentLanguage);
 
   if (req.query.compactMode !== undefined) {
     rendererConfig.compactMode = toBoolean(req.query.compactMode);

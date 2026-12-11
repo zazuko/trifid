@@ -21,12 +21,18 @@ import {
  *
  * @param query Query parameters.
  * @param currentLanguage Language stored in the session.
+ * @param languageSource Where the language of the session comes from.
  * @returns The request.
  */
-const createRequest = (query: Record<string, string> = {}, currentLanguage = 'en') => ({
+const createRequest = (
+  query: Record<string, string> = {},
+  currentLanguage = 'en',
+  languageSource = 'default',
+) => ({
   query,
   session: {
-    get: (key: string) => (key === 'currentLanguage' ? currentLanguage : undefined),
+    get: (key: string) =>
+      ({ currentLanguage, languageSource })[key as 'currentLanguage' | 'languageSource'],
   },
 });
 
@@ -52,11 +58,21 @@ describe('renderer options', () => {
       strictEqual(config.highlightLanguage, 'fr');
     });
 
-    it('should prefer the configured `highlightLanguage` to the language of the session', () => {
+    it('should prefer the configured `highlightLanguage` to the default language', () => {
       const config = getRendererConfig(createRequest({}, 'fr'), { highlightLanguage: 'de' });
 
       strictEqual(config.highlightLanguage, 'de');
     });
+
+    for (const source of ['query', 'cookie', 'header']) {
+      it(`should prefer the language of the user (${source}) to the configured one`, () => {
+        const config = getRendererConfig(createRequest({}, 'fr', source), {
+          highlightLanguage: 'de',
+        });
+
+        strictEqual(config.highlightLanguage, 'fr');
+      });
+    }
 
     it('should prefer the `highlightLanguage` query parameter to the configured one', () => {
       const config = getRendererConfig(createRequest({ highlightLanguage: 'it' }, 'fr'), {
