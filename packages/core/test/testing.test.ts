@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import { describe, it } from 'node:test';
 import { deepStrictEqual, match, ok, rejects, strictEqual, throws } from 'node:assert';
 
@@ -182,6 +183,28 @@ describe('trifid-core/test', () => {
       strictEqual(response.status, 201);
       strictEqual(response.contentType, 'text/turtle');
       strictEqual(response.body, 'hello streamed');
+    });
+
+    it('should abort the signal of a request when the client goes away', async () => {
+      const controller = new AbortController();
+      const { promise: sawAbort, resolve } = Promise.withResolvers<void>();
+      await using endpoint = await startFakeSparqlEndpoint(async (request) => {
+        controller.abort();
+        await once(request.signal, 'abort');
+        resolve();
+        return {};
+      });
+
+      await rejects(fetchText(endpoint.url, { signal: controller.signal }), { name: 'AbortError' });
+      await sawAbort;
+      strictEqual(endpoint.requests[0]?.signal.aborted, true);
+    });
+
+    it('should not abort the signal of a request that was answered', async () => {
+      await using endpoint = await startFakeSparqlEndpoint();
+
+      await fetchText(endpoint.url);
+      strictEqual(endpoint.requests[0]?.signal.aborted, false);
     });
 
     it('should answer with a 500 when the handler fails', async () => {

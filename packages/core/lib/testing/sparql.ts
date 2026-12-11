@@ -16,6 +16,12 @@ export interface FakeSparqlRequest {
   query: string;
   /** The raw request body. */
   body: string;
+  /**
+   * Aborted when the client closes the connection before the response is
+   * complete, for example because it aborted the query. A handler can wait
+   * for it to simulate a query that never ends.
+   */
+  signal: AbortSignal;
 }
 
 /**
@@ -94,6 +100,13 @@ export const startFakeSparqlEndpoint = async (
   const errors: unknown[] = [];
 
   const server = createServer(async (req, res) => {
+    const controller = new AbortController();
+    res.on('close', () => {
+      if (!res.writableFinished) {
+        controller.abort();
+      }
+    });
+
     try {
       const chunks: Buffer[] = [];
       for await (const chunk of req) {
@@ -109,6 +122,7 @@ export const startFakeSparqlEndpoint = async (
           body,
         ),
         body,
+        signal: controller.signal,
       };
       requests.push(request);
 
@@ -120,6 +134,9 @@ export const startFakeSparqlEndpoint = async (
       for (const [index, part] of parts.entries()) {
         if (index > 0) {
           await sleep(10);
+        }
+        if (controller.signal.aborted) {
+          return;
         }
         res.write(part);
       }

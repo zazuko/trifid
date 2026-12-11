@@ -2,7 +2,7 @@ import { Readable, pipeline } from 'node:stream';
 import { performance } from 'node:perf_hooks';
 
 import { metrics } from '@opentelemetry/api';
-import { getRequestUrl } from 'trifid-core';
+import { getRequestSignal, getRequestUrl } from 'trifid-core';
 
 import type { ReadableStream } from 'node:stream/web';
 import type { FastifyReply, FastifyRequest } from 'fastify';
@@ -191,6 +191,8 @@ const factory: TrifidPlugin = async (trifid) => {
               Accept: acceptHeader,
             },
             body: new URLSearchParams({ query }),
+            // Stop the query when the client goes away
+            signal: getRequestSignal(request),
           });
           const duration = performance.now() - start;
 
@@ -202,7 +204,7 @@ const factory: TrifidPlugin = async (trifid) => {
               responseStream,
               new ReplaceStream(rewriteResponse.origin, rewriteResponse.replacement),
               (error) => {
-                if (error) {
+                if (error && !getRequestSignal(request).aborted) {
                   logger.warn(`Error while rewriting the results: ${error.message}`);
                 }
               },
@@ -219,6 +221,11 @@ const factory: TrifidPlugin = async (trifid) => {
           reply.send(responseStream);
           return reply;
         } catch (error) {
+          if (getRequestSignal(request).aborted) {
+            // The client went away, so there is no one to answer
+            logger.debug('The client went away before the endpoint answered');
+            return reply;
+          }
           logger.error('Error while querying the endpoint');
           logger.error(error);
           reply.code(500).send('Error while querying the endpoint');

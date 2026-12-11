@@ -11,7 +11,8 @@ import { isSafeIri } from '../../lib/iri.ts';
  * labelNamespace: If specified, only fetches labels for iris starting with this
  * chunkSize: The number of labels to be fetched by each query
  * concurrency: Number of concurrent queries'
- * timeout: The timeout. Will return the successful chunks
+ * timeout: The timeout of each chunk. Will abort it, and return the successful chunks
+ * signal: A signal that aborts the label queries, such as the signal of the request
  * labelQuery: The query used to fetch the labels
  * predicates: The predicates a label can be found under
  * maxTerms: The maximum number of terms to fetch labels for
@@ -101,6 +102,7 @@ class LabelLoader {
   chunkSize: number;
   queue: PQueue;
   logger: any;
+  signal: AbortSignal | undefined;
 
   constructor(options: any) {
     const {
@@ -117,6 +119,7 @@ class LabelLoader {
       timeout,
       logger,
       headers,
+      signal,
     } = options;
 
     this.query = query;
@@ -136,6 +139,7 @@ class LabelLoader {
       timeout: timeout || 1000,
     });
     this.logger = logger;
+    this.signal = signal;
   }
 
   labelFilter(pointer: any, term: any) {
@@ -180,7 +184,7 @@ class LabelLoader {
     return result;
   }
 
-  async fetchLabels(iris: any[]) {
+  async fetchLabels(iris: any[], signal?: AbortSignal) {
     const uris = iris
       .map((x) => this.replaceIri(x.value))
       .filter(isSafeIri)
@@ -197,6 +201,7 @@ class LabelLoader {
       ask: false,
       rewriteResponse: this.rewriteResponse,
       headers: this.headers,
+      signal,
     });
     // Make sure the Content-Type is lower case and without parameters (e.g. charset)
     const fixedContentType = (response.contentType.split(';')[0] ?? '').trim().toLocaleLowerCase();
@@ -231,32 +236,28 @@ class LabelLoader {
     }
 
     const datasets: any[] = [];
-    let cancelled = false;
-    let onCancelled: () => void = () => {};
-    const cancellation = new Promise<void>((resolve) => {
-      onCancelled = resolve;
-    });
 
     /*
      * A chunk failing means the endpoint is not keeping up (the queue times out
-     * each task), so the chunks that have not started yet are dropped instead of
-     * being sent anyway. `queue.clear()` rejects their promises with an
-     * `AbortError`, which lands in the `catch` below where `cancel()` is a no-op.
-     * The race below returns without waiting for the chunks already running.
+     * each task), so the other chunks are aborted instead of being sent anyway:
+     * the waiting ones are removed from the queue, and the queries of the
+     * running ones are aborted. The labels of the chunks that succeeded are
+     * still returned. The signal of the loader (the request, for example)
+     * aborts them all too.
      */
+    const batch = new AbortController();
+    const signal = this.signal ? AbortSignal.any([batch.signal, this.signal]) : batch.signal;
     const cancel = () => {
-      if (cancelled) {
-        return;
+      if (!batch.signal.aborted) {
+        this.logger?.debug('Aborted the label chunks that had not finished yet');
+        batch.abort();
       }
-      cancelled = true;
-      this.queue.clear();
-      this.logger?.debug('Dropped the label chunks that had not started yet');
-      onCancelled();
     };
 
     const tasks = chunks.map((chunk) =>
       this.queue
-        .add(() => this.fetchLabels(chunk))
+        // The signal of a task aborts when it times out, or when the batch is aborted
+        .add(({ signal: taskSignal }) => this.fetchLabels(chunk, taskSignal ?? signal), { signal })
         .then((dataset) => {
           if (dataset) {
             datasets.push(dataset);
@@ -265,7 +266,7 @@ class LabelLoader {
         .catch(() => cancel()),
     );
 
-    await Promise.race([Promise.all(tasks), cancellation]);
+    await Promise.all(tasks);
 
     return datasets;
   }

@@ -22,6 +22,7 @@ import {
   defaultSubpath,
 } from './lib/config/default.ts';
 import { normalizeSubpath } from './lib/subpath.ts';
+import { trackRequestSignal } from './lib/request.ts';
 import pluginsAssembler from './lib/plugins/assembler.ts';
 import applyPlugins from './lib/plugins/apply.ts';
 import templateEngine from './lib/templateEngine.ts';
@@ -46,8 +47,9 @@ export {
 // files and build URLs under the configured subpath
 export { normalizeSubpath, joinSubpath } from './lib/subpath.ts';
 
-// Export the request helpers, to get the URL the client requested
-export { getRequestUrl } from './lib/request.ts';
+// Export the request helpers, to get the URL the client requested, and a signal
+// that aborts when the client goes away
+export { getRequestSignal, getRequestUrl } from './lib/request.ts';
 
 // Export the helper to put values in an inline script of a template
 export { serializeForScript } from './lib/script.ts';
@@ -194,6 +196,11 @@ const trifid = async (
   server.register(fastifyCors, {
     credentials: true,
     origin: true,
+  });
+
+  // Track each request, so that `getRequestSignal` can tell when its client goes away
+  server.addHook('onRequest', async (request, reply) => {
+    trackRequestSignal(request, reply);
   });
 
   // Add support for cookies

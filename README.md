@@ -192,6 +192,18 @@ Each endpoint has a name and a `url`.
 Plugins query the `default` endpoint unless they select another one by name.
 A root-relative URL, such as `/query`, points at a route of the instance itself (for example the SPARQL proxy or the fetch handler), under `server.subpath`.
 
+The `query` function given to plugins accepts a `signal` option to abort a query.
+Give it the signal of `getRequestSignal`, exported by `trifid-core`, which aborts when the client goes away before the response is complete, so that the endpoint stops running a query whose result nobody will read:
+
+```js
+import { getRequestSignal } from 'trifid-core';
+
+const result = await query('ASK { ?s ?p ?o }', { ask: true, signal: getRequestSignal(request) });
+```
+
+An aborted query rejects with an `AbortError`, or its response stream fails with it.
+Prefer it to `request.signal`: Fastify aborts that one as soon as the body of a `POST` request has been read, while the client is still waiting.
+
 ### Plugins
 
 The `plugins` block lists the plugins to load, by name.

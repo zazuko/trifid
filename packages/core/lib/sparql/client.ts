@@ -3,6 +3,8 @@
  * DESCRIBE queries, and rewrites their results.
  */
 
+import { pipeline } from 'node:stream';
+
 import replaceStream from 'string-replace-stream';
 import ParsingClient from 'sparql-http-client/ParsingClient.js';
 import SimpleClient from 'sparql-http-client/SimpleClient.js';
@@ -30,6 +32,31 @@ export const generateClient = (sparqlEndpoint: string, options: QueryOptions): S
   };
 
   /**
+   * Get the clients to run one query. The clients do not take an abort signal
+   * for each query, so a query with a signal gets its own clients, whose
+   * `fetch` passes the signal on.
+   *
+   * @param signal The signal that aborts the query.
+   * @returns The clients.
+   */
+  const getClients = (signal?: AbortSignal) => {
+    if (!signal) {
+      return clients;
+    }
+
+    const fetch = clients.simple.fetch;
+    const fetchWithSignal: typeof fetch = (url, init) => fetch(url, { ...init, signal });
+    return {
+      parsing: new ParsingClient({
+        endpointUrl: sparqlEndpoint,
+        ...options,
+        fetch: fetchWithSignal,
+      }),
+      simple: new SimpleClient({ endpointUrl: sparqlEndpoint, ...options, fetch: fetchWithSignal }),
+    };
+  };
+
+  /**
    *
    * @param query The SPARQL query to use.
    * @param options Query options.
@@ -40,13 +67,14 @@ export const generateClient = (sparqlEndpoint: string, options: QueryOptions): S
     const isSelect = options && options.select;
     const headers = (options && options.headers) || {};
     const rewriteResponse = (options && options.rewriteResponse) || [];
+    const { parsing, simple } = getClients(options.signal);
 
     if (isAsk) {
-      return await clients.parsing.query.ask(query, { headers });
+      return await parsing.query.ask(query, { headers });
     }
 
     if (isSelect) {
-      const selectResults = await clients.parsing.query.select(query, { headers });
+      const selectResults = await parsing.query.select(query, { headers });
       const replacedSelectResults = selectResults.map((row) => {
         for (const key of Object.keys(row)) {
           const term = row[key];
@@ -67,20 +95,26 @@ export const generateClient = (sparqlEndpoint: string, options: QueryOptions): S
       return replacedSelectResults;
     }
 
-    const result = await clients.simple.query.construct(query, { headers });
+    const result = await simple.query.construct(query, { headers });
     const contentType = result.headers.get('Content-Type') || 'application/n-triples';
     const body = result.body as unknown as NodeJS.ReadableStream;
 
-    // Function to apply all replacements in sequence
+    // Apply all replacements in sequence. `pipeline` passes an error of the
+    // body (such as an aborted query) on to the returned stream, and destroying
+    // the returned stream closes the body.
     const applyReplacements = (
       stream: NodeJS.ReadableStream,
       replacements: Array<RewriteResponseOptions>,
     ): NodeJS.ReadableStream => {
-      let pipeline = stream;
-      for (const replacement of replacements) {
-        pipeline = pipeline.pipe(replaceStream(replacement.find, replacement.replace));
+      if (replacements.length === 0) {
+        return stream;
       }
-      return pipeline;
+      const streams = replacements.map((replacement) =>
+        replaceStream(replacement.find, replacement.replace),
+      );
+      // Errors are given to the returned stream, there is nothing more to do here
+      pipeline([stream, ...streams], () => {});
+      return streams[streams.length - 1] as NodeJS.ReadableStream;
     };
 
     return {
