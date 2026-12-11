@@ -101,7 +101,7 @@ To use your own configuration file, pass it with `--config` (see [Configuration]
 The following parameters are available:
 
 - `-c` or `--config`: Expects a path to a config as value, which will be used by Trifid (default: the value of the `TRIFID_CONFIG` environment variable, or [`instances/docker-sparql/config.yaml`](./packages/trifid/instances/docker-sparql/config.yaml))
-- `-p` or `--port`: Expects a port number as value, which will be used by the HTTP listener of Trifid
+- `-p` or `--port`: Expects a port number as value, from `0` to `65535`, which will be used by the HTTP listener of Trifid; `0` picks a free port
 - `--sparql-endpoint-url`: Expects a SPARQL HTTP query interface URL value.
   It sets the `SPARQL_ENDPOINT_URL` environment variable, so it only has an effect with configurations that read that variable (`env:SPARQL_ENDPOINT_URL`), such as the default one.
 - `--dataset-base-url`: Expects a Base URL value, which will be used to translate the request URLs
