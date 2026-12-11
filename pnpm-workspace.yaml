@@ -16,3 +16,8 @@ allowBuilds:
 overrides:
   # @lit-labs/ssr only declares the type definitions up to Node.js 24, but Trifid targets Node.js 26
   "@lit-labs/ssr>@types/node:peer": ">=20.0.0"
+  # Security fixes for transitive dependencies that still ask for older versions:
+  # c8 (through test-exclude), nodemon and the GCP resource detector of OpenTelemetry
+  # (through gaxios and rimraf 5); the API used by these packages is unchanged
+  "glob@<14.0.6": "^14.0.6"
+  "minimatch@<11.0.8": "^11.0.8"
