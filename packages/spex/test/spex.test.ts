@@ -49,6 +49,20 @@ describe('trifid-plugin-spex', () => {
     strictEqual(res.redirected, true); // Check the redirection
   });
 
+  it('should keep the query string when it adds the trailing slash', async () => {
+    await using instance = await startInstance();
+    const res = await instance.fetch('/spex?a=b&c=%2F', { redirect: 'manual' });
+    strictEqual(res.status, 302);
+    strictEqual(res.headers.get('location'), '/spex/?a=b&c=%2F');
+  });
+
+  it('should keep the subpath when it adds the trailing slash', async () => {
+    await using instance = await startInstance('/SUBPATH');
+    const res = await instance.fetch('/SUBPATH/spex?a=b', { redirect: 'manual' });
+    strictEqual(res.status, 302);
+    strictEqual(res.headers.get('location'), '/SUBPATH/spex/?a=b');
+  });
+
   it('should serve the static JavaScript file as JavaScript', async () => {
     await using instance = await startInstance();
     const res = await instance.fetch('/spex/static/spex.umd.cjs');

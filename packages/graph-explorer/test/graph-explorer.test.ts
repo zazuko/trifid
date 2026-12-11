@@ -53,6 +53,14 @@ describe('trifid-plugin-graph-explorer', () => {
     strictEqual(res.redirected, true); // Check the redirection
   });
 
+  it('should keep the query string when it adds the trailing slash', async () => {
+    await using instance = await startInstance();
+    const resources = 'resources=http%3A%2F%2Fexample.org%2Falice;http%3A%2F%2Fexample.org%2Fbob';
+    const res = await instance.fetch(`/graph-explorer?${resources}`, { redirect: 'manual' });
+    strictEqual(res.status, 302);
+    strictEqual(res.headers.get('location'), `/graph-explorer/?${resources}`);
+  });
+
   it('can serve static CSS style', async () => {
     await using instance = await startInstance();
     const res = await instance.fetch('/graph-explorer/static/style.css');
