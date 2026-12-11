@@ -8,6 +8,9 @@ on:
     types:
       - opened
 
+# The project is updated with the BACKLOG_PAT token, so GITHUB_TOKEN needs no permission
+permissions: {}
+
 jobs:
   add-to-project:
     runs-on: ubuntu-latest
