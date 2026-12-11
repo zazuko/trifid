@@ -56,3 +56,32 @@ describe('plugins routing', () => {
     strictEqual((await inject('other.example')).statusCode, 404);
   });
 });
+
+describe('plugin argument', () => {
+  /**
+   * A plugin that answers with the URL of the instance.
+   */
+  const instanceUrlPlugin: TrifidPlugin = async ({ getInstanceUrl }) => ({
+    defaultConfiguration: async () => ({ paths: ['/instance-url'], methods: ['GET'] }),
+    routeHandler: async () => async (_request, reply) => {
+      reply.send(getInstanceUrl());
+    },
+  });
+
+  it('should give the URL of the instance, with the port it listens on, whatever the Host header', async () => {
+    await using instance = await startTestInstance({ plugin: { module: instanceUrlPlugin } });
+
+    const response = await instance.fetch('/instance-url', { host: 'attacker.example' });
+    strictEqual(response.body, `${instance.url}/`);
+  });
+
+  it('should give the URL of the instance under its subpath', async () => {
+    await using instance = await startTestInstance(
+      { plugin: { module: instanceUrlPlugin } },
+      { subpath: '/SUBPATH' },
+    );
+
+    const response = await instance.fetch('/SUBPATH/instance-url');
+    strictEqual(response.body, `${instance.url}/SUBPATH/`);
+  });
+});

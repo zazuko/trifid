@@ -102,6 +102,7 @@ export type PluginArgumentOverrides = Partial<Omit<TrifidPluginArgument, 'query'
  * - `query` fails, since there is no endpoint;
  * - `render` returns an empty string;
  * - `notFound` answers with a `404`;
+ * - `getInstanceUrl` gives `http://localhost/`, under the subpath;
  * - `server` is not available.
  *
  * @param overrides The fields to override.
@@ -116,6 +117,7 @@ export const createPluginArgument = ({
   hosts: [],
   config: {},
   subpath: '/',
+  getInstanceUrl: () => `http://localhost${overrides.subpath ?? '/'}`,
   logger: createFakeLogger().logger,
   server: unavailableServer,
   render: async () => '',
