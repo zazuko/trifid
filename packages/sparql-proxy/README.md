@@ -79,6 +79,9 @@ The query is read from:
 - the `query` query parameter, for `GET` requests
 - the `query` field of a form (`application/x-www-form-urlencoded`), or the whole body with the `application/sparql-query` content type, for `POST` requests
 
+A `POST` body larger than 1 MiB is answered with a `413` status.
+To accept larger queries, raise the limit, in bytes, with the `server.options.bodyLimit` option of the Trifid configuration.
+
 The plugin always sends the query to the endpoint as a `POST` request with a form `query` field.
 It forwards the `Accept` header of the request, or sends `Accept: application/sparql-results+json` if the request has none.
 A `format` query parameter that is configured in `formats` replaces it.
