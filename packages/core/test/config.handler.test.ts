@@ -1,5 +1,5 @@
 import { describe, it } from 'node:test';
-import { doesNotReject, equal, ok, doesNotThrow } from 'node:assert';
+import { deepEqual, doesNotReject, equal, ok, doesNotThrow } from 'node:assert';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -147,6 +147,16 @@ describe('config handler', () => {
       equal(config.server?.logLevel, 'error');
       equal(config.template?.title, 'own');
     });
+  });
+
+  it('should replace the arrays of the extended files, and merge their objects', async () => {
+    const currentDir = dirname(fileURLToPath(import.meta.url));
+    const config = await handler({
+      extends: [`${currentDir}/support/extends-order/first.json`],
+      globals: { languages: { supported: ['en', 'de'] } },
+    });
+
+    deepEqual(config.globals?.languages, { default: 'en', supported: ['en', 'de'] });
   });
 
   it('should throw in case of infinite loop', () => {

@@ -1,10 +1,9 @@
-import merge from 'lodash/merge.js';
-
 import type { EventEmitter } from 'node:events';
 
 import type { FastifyInstance, FastifyReply, FastifyRequest, HTTPMethods } from 'fastify';
 import type { Logger } from 'pino';
 
+import { mergeConfig } from '../config/merge.ts';
 import { initQuery } from '../sparql/index.ts';
 import { joinSubpath } from '../subpath.ts';
 import type { SPARQLEndpointConfig } from '../sparql/index.ts';
@@ -116,7 +115,7 @@ const apply = async (context: ApplyContext, plugins: Array<[string, Standardized
       paths,
       hosts,
       methods,
-      config: merge({}, globals, config),
+      config: mergeConfig<Record<string, unknown>>(globals, config),
     };
 
     const { render, registerHelper } = templateEngine;

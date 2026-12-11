@@ -1,7 +1,6 @@
 import fs from 'node:fs/promises';
 import { dirname } from 'node:path';
 
-import merge from 'lodash/merge.js';
 import JSON5 from 'json5';
 import { parse } from 'yaml';
 import cloneDeep from 'lodash/cloneDeep.js';
@@ -21,6 +20,7 @@ import {
   templateResolver,
 } from './resolvers.ts';
 import { defaultPort, maxDepth } from './default.ts';
+import { mergeConfig } from './merge.ts';
 
 const resolveConfig = async (
   rawConfig: TrifidConfigWithExtends,
@@ -53,10 +53,10 @@ const resolveConfig = async (
   // configuration itself overrides all the files it extends
   const sources = [...configs, config];
 
-  // template, globals and server parts are deep-merged
-  config.globals = merge({}, ...sources.map((c) => c.globals ?? {}));
-  config.server = merge({}, ...sources.map((c) => c.server ?? {}));
-  config.template = merge({}, ...sources.map((c) => c.template ?? {}));
+  // template, globals and server parts are deep-merged; arrays are replaced
+  config.globals = mergeConfig(...sources.map((c) => c.globals));
+  config.server = mergeConfig(...sources.map((c) => c.server));
+  config.template = mergeConfig(...sources.map((c) => c.template));
 
   // plugins are replaced as a whole, by name
   const plugins: Record<string, TrifidPluginConfig> = {};

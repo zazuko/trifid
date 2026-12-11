@@ -1,7 +1,16 @@
 {
   "globals": {
     "value": "first",
-    "first": "first"
+    "first": "first",
+    "languages": {
+      "default": "en",
+      "supported": [
+        "en",
+        "fr",
+        "de",
+        "it"
+      ]
+    }
   },
   "server": {
     "logLevel": "debug"
