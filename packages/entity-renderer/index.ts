@@ -28,6 +28,7 @@ import {
 } from './lib/collection.ts';
 import { streamNTriples } from './lib/ntriples.ts';
 import { EndpointError, fromEndpoint } from './lib/endpoint.ts';
+import { persistRenderingOptions } from './lib/renderingOptions.ts';
 
 import { createEntityRenderer } from './renderer/entity.ts';
 import { createMetadataProvider } from './renderer/metadata.ts';
@@ -58,6 +59,7 @@ const factory: TrifidPlugin = async (trifid) => {
   // where it matters and otherwise treated as opaque.
   const config = trifid.config as Record<string, any>;
   const mergedConfig: Record<string, any> = { ...defaultConfiguration, ...config };
+  const rememberRenderingOptions = [true, 'true'].includes(mergedConfig.persistRenderingOptions);
   const entityRenderer = createEntityRenderer({ options: config, logger, query });
   const metadataProvider = createMetadataProvider({
     options: mergedConfig,
@@ -178,13 +180,19 @@ const factory: TrifidPlugin = async (trifid) => {
           throw e;
         };
 
-        const q = request.query as Record<string, any>;
         const currentPath = request.url.split('?')[0];
         // Check if it is a path that needs to be ignored (check of type is already done at the load of the plugin)
         if (ignoredPaths.includes(currentPath)) {
           await notFound(request, reply);
           return;
         }
+
+        // The rendering options given earlier by the user apply, unless the
+        // request gives them again
+        if (rememberRenderingOptions) {
+          persistRenderingOptions(request, reply);
+        }
+        const q = request.query as Record<string, any>;
 
         // Get the endpoint name from the query parameter or from the cookie (if allowed)
         const savedEndpointName = request.cookies.endpointName || DEFAULT_ENDPOINT_NAME;

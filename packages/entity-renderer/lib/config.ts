@@ -1,4 +1,6 @@
 export const defaultConfiguration = {
+  // Remember the rendering options given in the query string in a cookie
+  persistRenderingOptions: false,
   resourceNoSlash: true,
   resourceExistsQuery: 'ASK { <{{iri}}> ?p ?o }',
   resourceGraphQuery: 'DESCRIBE <{{iri}}>',
