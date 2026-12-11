@@ -101,7 +101,7 @@ To use your own configuration file, pass it with `--config` (see [Configuration]
 The following parameters are available:
 
 - `-c` or `--config`: Expects a path to a config as value, which will be used by Trifid (default: the value of the `TRIFID_CONFIG` environment variable, or [`instances/docker-sparql/config.yaml`](./packages/trifid/instances/docker-sparql/config.yaml))
-- `-p` or `--port`: Expects a port number as value, which will be used by the HTTP listener of Trifid
+- `-p` or `--port`: Expects a port number as value, from `0` to `65535`, which will be used by the HTTP listener of Trifid; `0` picks a free port
 - `--sparql-endpoint-url`: Expects a SPARQL HTTP query interface URL value.
   It sets the `SPARQL_ENDPOINT_URL` environment variable, so it only has an effect with configurations that read that variable (`env:SPARQL_ENDPOINT_URL`), such as the default one.
 - `--dataset-base-url`: Expects a Base URL value, which will be used to translate the request URLs
@@ -150,7 +150,7 @@ extends:
 ```
 
 `extends` is a list, so a file can extend several files.
-Relative paths are resolved from the directory of the configuration file.
+Relative paths are resolved from the directory of the configuration file, or from the current working directory for a configuration given as an object to `trifid-core`.
 Values set in the file itself override the values from the files it extends.
 When several files are listed, a later file overrides an earlier one.
 
@@ -343,6 +343,13 @@ plugins:
 A local `module` path starts with `.` or `/`; relative paths are resolved from the current working directory.
 Use `file:` (see [Configuration values](#configuration-values)) to resolve it from the directory of the configuration file instead.
 
+To disable a plugin set by an extended configuration file, or a built-in plugin such as `health` (see [Health check](#health-check)), set it to `null`:
+
+```yaml
+plugins:
+  health: null
+```
+
 #### Built-in plugins
 
 Trifid Core provides some generic plugins:
@@ -403,6 +410,9 @@ Other values of the `template` block are available as variables in the templates
 The URLs of `styles` and `scripts` are written in the pages as given.
 With a [subpath](#serving-under-a-subpath), a path must include it, such as `/SUBPATH/static-assets/style.css`.
 
+A page can set its own layout options, such as the `options` of the `trifid-core/plugins/view.js` plugin, or the last argument of the `render` function given to the plugins.
+They override the values of the `template` block, except `styles` and `scripts`: the URLs of the page are added after the ones of every page, once each.
+
 #### Variables and helpers of the templates
 
 Besides the variables given by the plugin that renders the page, every template gets:
@@ -429,7 +439,7 @@ String values in `server`, `globals`, `plugins` and `template` can start with on
 
 - `env:NAME`: the value of the `NAME` environment variable.
   If the variable is not set, the value is an empty string and Trifid prints a warning.
-- `file:PATH`: `PATH` resolved from the directory of the configuration file.
+- `file:PATH`: `PATH` resolved from the directory of the configuration file, or from the current working directory for a configuration given as an object to `trifid-core`.
 - `cwd:PATH`: `PATH` resolved from the current working directory.
 
 Absolute paths are kept as they are.
@@ -491,6 +501,8 @@ With that configuration, a resource whose IRI is `http://example.org/path/resour
 
 The subpath applies to everything the instance exposes: plugin routes, static assets, the templates, and the IRI rewriting.
 The URLs that the configuration gives to the browser are used as given, and must include the subpath: the `styles` and `scripts` of the [`template`](#template) block, and the `target` of the redirect plugin.
+
+A `GET` request to the subpath without its trailing slash, such as `/SUBPATH`, is redirected to `/SUBPATH/`, keeping its query string.
 Endpoint URLs that are configured as root-relative paths (such as `url: /query`) keep pointing at the instance, so they resolve under the subpath as well and do not need to be changed.
 
 The default value is `/`, which keeps the historical behaviour, so existing configurations are unaffected.
@@ -717,6 +729,27 @@ The plugins that come with Trifid can be used by their name, like `@zazuko/trifi
 
 Trifid answers `GET /healthz` (under `server.subpath`) with `200` and the body `OK`, followed by a line break (`OK\n`, as `text/plain`).
 Use it for the health checks of your container orchestrator or load balancer.
+
+### Stopping the server
+
+On `SIGTERM` or `SIGINT`, the `trifid` and `trifid-core` commands stop gracefully: they stop accepting new requests, wait for the requests in progress, run the `close` handlers of the plugins, send the pending telemetry (see [OpenTelemetry](#opentelemetry)), and exit with the code `0`.
+If the requests in progress are not done within 10 seconds, or if a second signal arrives, they exit with the code `1` instead.
+
+An application that uses `trifid-core` as a library handles the signals itself: importing it installs no signal handler.
+It can call `closeOnSignals(server)`, exported by `trifid-core`, to get the same behaviour, or close the server and then call `shutdownTelemetry()` in its own handler:
+
+```js
+import trifid, { shutdownTelemetry } from 'trifid-core';
+
+const instance = await trifid(config);
+const server = await instance.start();
+
+process.once('SIGTERM', async () => {
+  await server.close();
+  await shutdownTelemetry();
+  // …
+});
+```
 
 ### Reverse Proxy
 

@@ -21,10 +21,15 @@ interface ExportedTraces {
 
 /**
  * A script that loads the OpenTelemetry setup, records a span, says that it
- * is ready, and then waits to be stopped.
+ * is ready, and then waits to be stopped. The setup installs no signal
+ * handler: on SIGTERM, the script stops the telemetry, as the CLI does.
  */
 const script = `
-await import(${JSON.stringify(otelUrl)});
+const { shutdownTelemetry } = await import(${JSON.stringify(otelUrl)});
+process.on('SIGTERM', async () => {
+  await shutdownTelemetry();
+  process.exit(0);
+});
 const { trace } = await import('@opentelemetry/api');
 trace.getTracer('trifid-test').startSpan('trifid-test-span').end();
 process.stdout.write('ready\\n');

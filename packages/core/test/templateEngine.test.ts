@@ -1,5 +1,5 @@
 import { describe, it } from 'node:test';
-import { ok, rejects, strictEqual } from 'node:assert';
+import { deepStrictEqual, ok, rejects, strictEqual } from 'node:assert';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -71,6 +71,55 @@ describe('template engine', () => {
       );
       // The request session is not changed
       strictEqual(requestWithSession.session.get('lang'), 'fr');
+    });
+
+    it('should add the styles and scripts of the page after the configured ones', async () => {
+      const { render } = await templateEngine(
+        {
+          files: { main: join(supportDir, 'assets-layout.hbs') },
+          styles: ['a.css', 'b.css'],
+          scripts: ['a.js', 'b.js'],
+        },
+        new Map(),
+      );
+      const partial = join(supportDir, 'partial.hbs');
+
+      strictEqual(
+        await render(request, partial, { value: 'hello' }),
+        '[style=a.css][style=b.css][script=a.js][script=b.js]partial says hello\n',
+      );
+      strictEqual(
+        await render(
+          request,
+          partial,
+          { value: 'hello' },
+          { styles: ['c.css'], scripts: ['c.js'] },
+        ),
+        '[style=a.css][style=b.css][style=c.css][script=a.js][script=b.js][script=c.js]partial says hello\n',
+      );
+      // A URL that is already there is not added again
+      strictEqual(
+        await render(request, partial, { value: 'hello' }, { styles: ['b.css'], scripts: 'c.js' }),
+        '[style=a.css][style=b.css][script=a.js][script=b.js][script=c.js]partial says hello\n',
+      );
+    });
+
+    it('should not change the locals and the session values shared between requests', async () => {
+      const site = { name: 'from locals', tags: ['a', 'b'] };
+      const supportedLanguages = ['en', 'fr'];
+      const locals = new Map<string, unknown>([['site', site]]);
+      const { render } = await templateEngine({}, locals);
+      const requestWithSession = {
+        session: new Map<string, unknown>([['supportedLanguages', supportedLanguages]]),
+      } as unknown as FastifyRequest;
+
+      await render(requestWithSession, join(supportDir, 'context.hbs'), {
+        session: { supportedLanguages: ['de'] },
+        locals: { site: { name: 'from context', tags: ['c'] } },
+      });
+
+      deepStrictEqual(site, { name: 'from locals', tags: ['a', 'b'] });
+      deepStrictEqual(supportedLanguages, ['en', 'fr']);
     });
 
     it('should render without a request', async () => {

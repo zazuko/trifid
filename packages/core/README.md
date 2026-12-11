@@ -32,7 +32,7 @@ The default export creates an instance:
 import trifid from 'trifid-core';
 
 const instance = await trifid({
-  extends: ['cwd:config.yaml'],
+  extends: ['config.yaml'],
   server: {
     listener: { port: 3000 },
   },
@@ -47,7 +47,7 @@ await instance.start();
 - `config`: the configuration, once the files it extends are merged and its values resolved.
 
 The configuration is an object, with the same properties as a [configuration file](https://github.com/zazuko/trifid#configuration).
-As it has no directory, give absolute paths, or paths with the `cwd:` prefix, which are resolved from the current directory.
+As it has no directory, its relative paths (`extends`, `file:` values) are resolved from the current directory.
 `additionalPlugins` gives plugins by name, as in `plugins`, but with the plugin function itself as `module`; the plugins of the configuration win over them.
 
 The package also exports helpers for plugins:
@@ -104,7 +104,7 @@ describe('my plugin', () => {
 ```
 
 - `startTestInstance(plugins, options)` starts an instance with the given plugins, whose `module` is the plugin function itself.
-  The options are `port` (`0` by default, a random free port), `subpath`, `logLevel` (`warn` by default), and `config`, any other configuration (`globals`, `template`, `plugins`, …).
+  The options are `port` (`0` by default, a random free port), `host` (`127.0.0.1` by default), `subpath`, `logLevel` (`warn` by default), and `config`, any other configuration (`globals`, `template`, `plugins`, …).
   The instance has the Fastify `server`, the `url` it listens on (the origin, without the subpath), and a `close()` method; `await using` closes it at the end of the block.
   Its `fetch(path, init)` always reads the response body: an unread body keeps the connection open, and closing the instance then waits for the keep-alive timeout.
   The path includes the subpath, if any.

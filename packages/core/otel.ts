@@ -18,11 +18,12 @@ const otelEndpoint =
   process.env.OTEL_EXPORTER_OTLP_METRICS_ENDPOINT;
 const otelDisabled = process.env.OTEL_SDK_DISABLED === 'true';
 
-if (!otelEndpoint || otelDisabled) {
-  const exitHandler = () => process.exit(0);
-  process.on('SIGTERM', exitHandler);
-  process.on('SIGINT', exitHandler);
-} else {
+/**
+ * The running OpenTelemetry SDK, if telemetry is enabled.
+ */
+let sdk: NodeSDK | undefined;
+
+if (otelEndpoint && !otelDisabled) {
   const configMetricsInterval = process.env.OTEL_METRIC_EXPORT_INTERVAL
     ? parseInt(process.env.OTEL_METRIC_EXPORT_INTERVAL, 10)
     : 30000;
@@ -34,7 +35,7 @@ if (!otelEndpoint || otelDisabled) {
     exportIntervalMillis: configMetricsInterval,
   });
 
-  const sdk = new NodeSDK({
+  sdk = new NodeSDK({
     resource: resourceFromAttributes({
       [ATTR_SERVICE_NAME]: 'trifid',
     }),
@@ -56,19 +57,35 @@ if (!otelEndpoint || otelDisabled) {
     // eslint-disable-next-line no-console
     console.error('Failed to start the OpenTelemetry SDK', error);
   }
-
-  const shutdown = async () => {
-    try {
-      await Promise.race([
-        sdk.shutdown(),
-        new Promise<void>((resolve) => setTimeout(resolve, SHUTDOWN_TIMEOUT_MS)),
-      ]);
-    } catch {
-      // ignore shutdown errors, we are exiting anyway
-    } finally {
-      process.exit(0);
-    }
-  };
-  process.on('SIGTERM', shutdown);
-  process.on('SIGINT', shutdown);
 }
+
+/**
+ * Export the pending telemetry and stop the OpenTelemetry SDK, waiting at most
+ * a few seconds for the collector. It does nothing when telemetry is disabled,
+ * or already stopped, and it never rejects.
+ *
+ * No signal handler is installed when this module is imported, so that an
+ * application that uses Trifid as a library keeps control over its shutdown:
+ * call this function once the server is closed.
+ */
+export const shutdownTelemetry = async (): Promise<void> => {
+  const current = sdk;
+  if (!current) {
+    return;
+  }
+  sdk = undefined;
+
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    await Promise.race([
+      current.shutdown(),
+      new Promise<void>((resolve) => {
+        timer = setTimeout(resolve, SHUTDOWN_TIMEOUT_MS);
+      }),
+    ]);
+  } catch {
+    // Telemetry is best-effort: ignore the errors of the shutdown
+  } finally {
+    clearTimeout(timer);
+  }
+};

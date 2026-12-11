@@ -182,7 +182,14 @@
       "type": "object",
       "patternProperties": {
         ".*": {
-          "$ref": "#/definitions/plugin"
+          "anyOf": [
+            {
+              "$ref": "#/definitions/plugin"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     }

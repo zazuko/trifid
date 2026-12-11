@@ -242,6 +242,9 @@ Without a known `format` value, the format is negotiated using the `Accept` head
 The HTML page is returned when the request has no `Accept` header, or when none of these media types is acceptable.
 A wildcard accepts them all, and then gives Turtle: `Accept: */*`, which tools like `curl` and `fetch` send by default, returns Turtle, while browsers ask for HTML.
 
+The CSV output has a row for each value: a `key` (the predicate, or `@id` and `@type`) and a `value` column.
+When the description has several subjects, such as the resource and the nodes it links to, a `subject` column comes first, with the subject of each row.
+
 N-Triples is streamed: the triples are sent while the endpoint returns them, without loading the whole description in memory, which suits large resources.
 As N-Triples has no graphs, the triples are written without their graph names.
 The other formats are serialized once the whole description has been read.

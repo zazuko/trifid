@@ -82,6 +82,13 @@ describe('getRewriteConfiguration', () => {
       );
     });
 
+    it('should drop the fragment', () => {
+      strictEqual(
+        getRewriteConfiguration(true, 'http://example.org/data/#fragment').datasetBaseUrl,
+        'http://example.org/data/',
+      );
+    });
+
     it('should normalize the URL', () => {
       strictEqual(
         getRewriteConfiguration(true, 'HTTP://Example.org').datasetBaseUrl,
@@ -139,6 +146,15 @@ describe('getRewriteConfiguration', () => {
       const { replaceIri } = getRewriteConfiguration(true, 'http://example.org/data/');
 
       strictEqual(replaceIri('https://trifid.test/resource'), 'http://example.org/data/resource');
+    });
+
+    it('should keep the `$` of a dataset base URL as they are', () => {
+      const { replaceIri } = getRewriteConfiguration(true, "http://example.org/a$&b$'c$1/");
+
+      strictEqual(
+        replaceIri('https://trifid.test/resource'),
+        "http://example.org/a$&b$'c$1/resource",
+      );
     });
   });
 });
