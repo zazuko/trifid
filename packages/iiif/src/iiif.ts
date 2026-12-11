@@ -1,81 +1,91 @@
-import rdf from '@zazuko/env';
-import through2 from 'through2';
+/**
+ * Read a IIIF manifest from the endpoint, as RDF.
+ */
 
-import type { Quad, Term } from '@rdfjs/types';
-import type SparqlClient from 'sparql-http-client';
+import rdf from '@zazuko/env-node';
 
+import type { NamedNode } from '@rdfjs/types';
+
+import { isSafeIri } from './iri.ts';
 import ns from './ns.ts';
 import queries from './queries.ts';
 
-type Through2Callback = (error?: Error | null, data?: Quad | null) => void;
+import type { GraphResponse, SparqlRunner } from './sparql.ts';
 
-const fixBlankNodes = () =>
-  through2.obj((chunk: Quad, _enc: string, callback: Through2Callback) => {
-    // Fix the blank nodes prefixes
-    if (chunk.subject.termType === 'BlankNode') {
-      chunk.subject.value = `_:${chunk.subject.value}`;
-    }
-    if (chunk.object.termType === 'BlankNode') {
-      chunk.object.value = `_:${chunk.object.value}`;
-    }
-    callback(null, chunk);
-  });
+/**
+ * The types of the resources of a manifest, which are described.
+ */
+const describedTypes = [
+  ns.iiifPrezi('Manifest'),
+  ns.iiifPrezi('Canvas'),
+  ns.as('OrderedCollectionPage'),
+  ns.oa('Annotation'),
+  ns.dctypes('StillImage'),
+  ns.dctypes('MovingImage'),
+  ns.dctypes('Sound'),
+];
 
-const filterOutAsItems = () =>
-  through2.obj((chunk: Quad, _enc: string, callback: Through2Callback) => {
-    if (chunk.predicate.value === ns.as.items.value) {
-      callback(null);
-    } else {
-      callback(null, chunk);
-    }
-  });
+const asItems = ns.as('items');
 
-interface ClientOptions {
-  operation?: 'get' | 'postUrlencoded' | 'postDirect';
-}
-
-const createApi = (client: SparqlClient, clientOptions: ClientOptions) => {
-  const exists = async (iri: Term) => {
-    const query = queries.manifestExists(iri);
-    return await client.query.ask(query, clientOptions);
-  };
-
-  const getBasicDataset = async (iri: Term) => {
-    const dataset = rdf.dataset();
-    const query = queries.discoverManifest(iri);
-    const stream = await client.query.construct(query, clientOptions);
-    await dataset.import(stream.pipe(fixBlankNodes()));
-    return dataset;
-  };
-
-  const augmentDataset = async (dataset: ReturnType<typeof rdf.dataset>) => {
-    const ptr = rdf.clownface({ dataset });
-
-    // Find all important nodes (the namespace proxies are typed as possibly
-    // `undefined` under `noUncheckedIndexedAccess`, but always resolve at runtime)
-    const nodes = ptr.has(
-      ns.rdf.type as Term,
-      [
-        ns.iiifPrezi.Manifest,
-        ns.iiifPrezi.Canvas,
-        ns.as.OrderedCollectionPage,
-        ns.oa.Annotation,
-        ns.dctypes.StillImage,
-        ns.dctypes.MovingImage,
-      ] as Term[],
-    ).terms;
-
-    // And describe them
-    const stream = await client.query.construct(queries.describeNodes(nodes), clientOptions);
-    await dataset.import(stream.pipe(fixBlankNodes()).pipe(filterOutAsItems()));
-    return dataset;
-  };
-
-  return {
-    exists,
-    getBasicDataset,
-    augmentDataset,
-  };
+/**
+ * Parse the answer of a `CONSTRUCT` or `DESCRIBE` query into a dataset.
+ *
+ * @param graph The answer.
+ * @returns The quads.
+ */
+const parseGraph = async ({ response, contentType }: GraphResponse) => {
+  // The media type, without parameters such as `charset`
+  const mediaType = (contentType.split(';')[0] ?? '').trim().toLowerCase();
+  const quads = rdf.formats.parsers.import(mediaType, response as never);
+  if (!quads) {
+    throw new Error(`Unsupported content type of the SPARQL endpoint: ${contentType}`);
+  }
+  return rdf.dataset().import(quads);
 };
 
-export { createApi };
+/**
+ * Tell whether the resource is a IIIF manifest.
+ *
+ * @param sparql The query runner.
+ * @param iri The IRI of the resource.
+ * @returns Whether it is a manifest.
+ */
+export const isManifest = (sparql: SparqlRunner, iri: NamedNode): Promise<boolean> =>
+  sparql.ask(queries.manifestExists(iri));
+
+/**
+ * Load a manifest: its structure (canvases, pages, annotations, bodies and
+ * services, with their lists), then the description of these resources.
+ *
+ * @param sparql The query runner.
+ * @param iri The IRI of the manifest.
+ * @returns The quads of the manifest.
+ */
+export const loadManifest = async (
+  sparql: SparqlRunner,
+  iri: NamedNode,
+): Promise<ReturnType<typeof rdf.dataset>> => {
+  const dataset = await parseGraph(await sparql.graph(queries.discoverManifest(iri)));
+
+  // Only IRIs can be described: a blank node in a query is a new one. They come
+  // from the endpoint, so they are checked before being put in the query.
+  const resources = rdf
+    .clownface({ dataset })
+    .has(rdf.ns.rdf.type, describedTypes)
+    .terms.filter(
+      (term): term is NamedNode => term.termType === 'NamedNode' && isSafeIri(term.value),
+    );
+  // A `DESCRIBE` without any resource is not a valid query
+  if (resources.length === 0) {
+    return dataset;
+  }
+
+  const description = await parseGraph(await sparql.graph(queries.describeNodes(resources)));
+  for (const quad of description) {
+    // The lists of items come from the structure, in their order
+    if (!quad.predicate.equals(asItems)) {
+      dataset.add(quad);
+    }
+  }
+  return dataset;
+};
