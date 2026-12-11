@@ -72,12 +72,13 @@ plugins:
 ## Requests
 
 Without `paths`, the plugin handles `/query` and `/query/`, for the `GET` and `POST` methods.
-Send the queries to `/query`: apart from the [service description](#service-description), the requests to `/query/` are redirected to `/query` and lose their query string.
+Send the queries to `/query`: apart from the [service description](#service-description), the requests to `/query/` are redirected to `/query`, with their query string.
+The redirect has a `302` status for `GET` requests, and a `307` status for `POST` requests, so that the client sends the body again.
 
 The query is read from:
 
 - the `query` query parameter, for `GET` requests
-- the `query` field of a form (`application/x-www-form-urlencoded`), or the whole body with the `application/sparql-query` content type, for `POST` requests
+- the `query` field of a form (`application/x-www-form-urlencoded`) or of a JSON object (`application/json`), or the whole body with the `application/sparql-query` content type, for `POST` requests
 
 A `POST` body larger than 25 MiB is answered with a `413` status.
 To change this limit, set the `server.options.bodyLimit` option of the Trifid configuration, in bytes.
@@ -85,6 +86,17 @@ To change this limit, set the `server.options.bodyLimit` option of the Trifid co
 The plugin always sends the query to the endpoint as a `POST` request with a form `query` field.
 It forwards the `Accept` header of the request, or sends `Accept: application/sparql-results+json` if the request has none.
 A `format` query parameter that is configured in `formats` replaces it.
+
+The response of the endpoint is passed on with its status and its body.
+Its `Content-Type` is kept for SPARQL results (`application/sparql-results+json`, `application/sparql-results+xml`, `application/json`, `text/csv`, `text/tab-separated-values`), RDF (`text/turtle`, `application/n-triples`, `application/n-quads`, `application/trig`, `application/ld+json`, `application/rdf+xml`, `text/n3`) and `text/plain`, with its `charset` parameter.
+Any other type, such as the `text/html` of an error page, is sent as `text/plain`, and the responses have an `X-Content-Type-Options: nosniff` header, so that a browser never runs a page of the endpoint from the origin of the instance.
+
+The other errors are answered by the plugin:
+
+- an unknown endpoint name in the `endpoint` query parameter gets a `404` (see [Selecting an endpoint](#selecting-an-endpoint));
+- `?rewrite=true` without a `datasetBaseUrl` for the endpoint gets a `400` (see [Letting clients opt out](#letting-clients-opt-out));
+- an endpoint that cannot be reached gets a `500`, with `Error while querying the endpoint` as body;
+- if the plugin is configured to answer other methods than `GET` and `POST` (with `methods`), they get a `405`.
 
 ## Service description
 
@@ -229,7 +241,7 @@ This alone does not enable the rewriting of this plugin: `rewrite` still has to 
 ### Letting clients opt out
 
 With `allowRewriteToggle` enabled (the default), a client can override the configured behaviour per request using the `rewrite` query parameter, for example `?rewrite=false` to get the raw IRIs of the data.
-`?rewrite=true` requires a `datasetBaseUrl` to be configured for the endpoint.
+`?rewrite=true` requires a `datasetBaseUrl` to be configured for the endpoint: without it, the request gets a `400` status.
 
 ### Rewriting and subpaths
 

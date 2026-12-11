@@ -23,10 +23,13 @@ import {
 } from './lib/config/default.ts';
 import { normalizeSubpath } from './lib/subpath.ts';
 import { trackRequestSignal } from './lib/request.ts';
+import { closeConnectionsWhenClosing } from './lib/shutdown.ts';
+import { getCorsOptions } from './lib/cors.ts';
 import pluginsAssembler from './lib/plugins/assembler.ts';
 import applyPlugins from './lib/plugins/apply.ts';
 import templateEngine from './lib/templateEngine.ts';
-import { errorsHandler, notFoundHandler } from './lib/handlers/index.ts';
+import { getAddressURL } from './lib/testing/listener.ts';
+import { errorsHandler, isResponseDone, notFoundHandler } from './lib/handlers/index.ts';
 
 import type {
   ConfigRecord,
@@ -50,6 +53,12 @@ export { normalizeSubpath, joinSubpath } from './lib/subpath.ts';
 // Export the request helpers, to get the URL the client requested, and a signal
 // that aborts when the client goes away
 export { getRequestSignal, getRequestUrl } from './lib/request.ts';
+
+// Export the shutdown helpers: the command-line tools close the server on
+// SIGTERM and SIGINT; an application that embeds Trifid can do the same
+export { shutdownTelemetry } from './otel.ts';
+export { closeOnSignals } from './lib/shutdown.ts';
+export type { CloseOnSignalsOptions } from './lib/shutdown.ts';
 
 // Export the helper to put values in an inline script of a template
 export { serializeForScript } from './lib/script.ts';
@@ -82,6 +91,7 @@ export type {
   TemplateEngineInstance,
   TrifidConfig,
   TrifidConfigWithExtends,
+  TrifidCorsConfig,
   TrifidPlugin,
   TrifidPluginArgument,
   TrifidPluginConfig,
@@ -128,6 +138,9 @@ const trifid = async (
 
   const serverOptions = fullConfig?.server?.options || {};
 
+  // Read the CORS configuration first, so that a wrong one stops the start
+  const corsOptions = getCorsOptions(fullConfig?.server?.cors);
+
   // Template configuration
   const template = fullConfig?.template || {};
 
@@ -163,9 +176,12 @@ const trifid = async (
     ...serverOptions,
   });
 
-  // Register fastifyCompress and add custom compressible mime-types (in addition to mime-db)
+  // Register fastifyCompress and add custom compressible mime-types (in addition to mime-db).
+  // Only the responses are compressed: the request bodies are not decompressed, as a small
+  // compressed body could inflate to a large one, bypassing the body limit.
   await server.register(fastifyCompress, {
     customTypes: /(turtle|n-triples|n-quads|trig|json)(;.+)?$/,
+    globalDecompression: false,
   });
 
   // Add support for `application/sparql-query` content type. Fastify reads the
@@ -197,16 +213,18 @@ const trifid = async (
   };
   server.addHook('onRequest', addSessionHandler);
 
-  // Add required plugins
-  server.register(fastifyCors, {
-    credentials: true,
-    origin: true,
-  });
+  // Add the CORS headers, unless CORS is disabled
+  if (corsOptions) {
+    server.register(fastifyCors, corsOptions);
+  }
 
   // Track each request, so that `getRequestSignal` can tell when its client goes away
   server.addHook('onRequest', async (request, reply) => {
     trackRequestSignal(request, reply);
   });
+
+  // Let the server close once the responses in progress are sent
+  closeConnectionsWhenClosing(server);
 
   // Add support for cookies
   server.register(fastifyCookie);
@@ -222,8 +240,9 @@ const trifid = async (
   const { render } = templateEngineInstance;
 
   // Add error and not found handlers (requires template engine to be ready)
-  server.setErrorHandler(errorsHandler);
-  const notFoundHandlerFn = await notFoundHandler({ render });
+  // The errors are logged with the logger of the instance, as the one of Fastify is disabled
+  server.setErrorHandler(errorsHandler({ logger }));
+  const notFoundHandlerFn = await notFoundHandler({ render, subpath });
   server.setNotFoundHandler(notFoundHandlerFn);
 
   // Wrapper exposed to plugins: uses reply.callNotFound() (which switches the
@@ -231,8 +250,14 @@ const trifid = async (
   // compression) and waits for the raw response to be fully written before
   // resolving.  This lets async plugin handlers return safely without
   // wrapThenable racing and sending a second, empty response.
+  // It resolves at once when the response is already sent, or when the client
+  // is gone: `finish` and `close` will not be emitted anymore.
   const notFound = (_request: FastifyRequest, reply: FastifyReply): Promise<void> =>
     new Promise<void>((resolve) => {
+      if (isResponseDone(reply)) {
+        resolve();
+        return;
+      }
       const onDone = () => {
         reply.raw.off('finish', onDone);
         reply.raw.off('close', onDone);
@@ -290,12 +315,7 @@ const trifid = async (
     });
 
     // Log server address
-    const fastifyAddresses = server.addresses().map((address) => {
-      if (typeof address === 'string') {
-        return address;
-      }
-      return `http://${address.address}:${address.port}`;
-    });
+    const fastifyAddresses = server.addresses().map(getAddressURL);
     logger.info(`Server listening on ${fastifyAddresses.join(', ')}`);
 
     return server;

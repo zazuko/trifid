@@ -33,12 +33,12 @@ const resolveConfig = async (
     );
   }
 
-  const currentPath = fileFullPath ?? process.cwd();
-
   const config = parser(rawConfig);
   addDefaultFields(config);
 
-  const context = dirname(currentPath);
+  // `file:` values are resolved from the directory of the configuration file,
+  // or from the current working directory for a configuration object
+  const context = fileFullPath ? dirname(fileFullPath) : process.cwd();
 
   // fetch all configuration files from which this one is extending
   let configs: TrifidConfig[] = [];
@@ -48,6 +48,13 @@ const resolveConfig = async (
       config.extends.map((configPath) => resolveConfigFile(configPath, depth + 1)),
     );
   }
+
+  // apply all resolvers to the values of this configuration; the extended
+  // configurations are already resolved, against their own directory
+  config.plugins = pluginsResolver(config.plugins, context);
+  config.globals = globalsResolver(config.globals, context);
+  config.server = serverResolver(config.server, context);
+  config.template = templateResolver(config.template, context);
 
   // merge all fields: a later file overrides an earlier one, and the
   // configuration itself overrides all the files it extends
@@ -59,18 +66,13 @@ const resolveConfig = async (
   config.template = mergeConfig(...sources.map((c) => c.template));
 
   // plugins are replaced as a whole, by name
-  const plugins: Record<string, TrifidPluginConfig> = {};
+  const plugins: Record<string, TrifidPluginConfig | null> = {};
   for (const c of sources) {
     for (const [name, plugin] of Object.entries(c.plugins ?? {})) {
       plugins[name] = plugin;
     }
   }
-
-  // apply all resolvers
-  config.plugins = pluginsResolver(plugins, context);
-  config.globals = globalsResolver(config.globals, context);
-  config.server = serverResolver(config.server, context);
-  config.template = templateResolver(config.template, context);
+  config.plugins = plugins;
 
   // we don't need the extends field anymore
   delete config.extends;

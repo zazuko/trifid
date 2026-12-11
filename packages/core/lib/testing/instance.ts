@@ -25,6 +25,8 @@ export interface TestInstanceOptions {
   subpath?: string;
   /** The port to listen on, `0` (a random free port) by default. */
   port?: number;
+  /** The address to listen on, `127.0.0.1` by default. */
+  host?: string;
   /**
    * Additional configuration (`extends`, `globals`, `template`, `plugins`, …),
    * merged with the options above.
@@ -41,7 +43,7 @@ export interface TestInstanceOptions {
 export interface TestInstance extends AsyncDisposable {
   /** The Fastify server. */
   server: FastifyInstance;
-  /** The origin the instance listens on, without the subpath (`http://0.0.0.0:41234`). */
+  /** The origin the instance listens on, without the subpath (`http://127.0.0.1:41234`). */
   url: string;
   /**
    * Send a request to the instance, and read the whole response body.
@@ -55,7 +57,8 @@ export interface TestInstance extends AsyncDisposable {
 }
 
 /**
- * Create and start a Trifid instance for a test, on a random port.
+ * Create and start a Trifid instance for a test, on a random port of the
+ * loopback interface.
  *
  * @param plugins The plugins of the instance, by name.
  * @param options The options of the instance.
@@ -65,13 +68,13 @@ export const startTestInstance = async (
   plugins: Record<string, TestPluginEntry> = {},
   options: TestInstanceOptions = {},
 ): Promise<TestInstance> => {
-  const { logLevel = 'warn', subpath, port = 0, config = {} } = options;
+  const { logLevel = 'warn', subpath, port = 0, host = '127.0.0.1', config = {} } = options;
 
   const instance = await trifid(
     merge(
       {
         server: {
-          listener: { port },
+          listener: { port, host },
           logLevel,
           ...(subpath ? { subpath } : {}),
         },

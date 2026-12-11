@@ -1,0 +1,12 @@
+server:
+  listener:
+    host: 127.0.0.1
+    port: 0
+  logLevel: info
+  logFormat: json
+
+plugins:
+  slow:
+    module: file:slow.ts
+    paths: /slow
+    methods: GET

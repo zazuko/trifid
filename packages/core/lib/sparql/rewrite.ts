@@ -107,15 +107,14 @@ export const getRewriteConfiguration = (
 
   const datasetBaseUrlValue = new URL(datasetBaseUrl);
   datasetBaseUrlValue.search = '';
-  datasetBaseUrlValue.searchParams.forEach((_value, key) =>
-    datasetBaseUrlValue.searchParams.delete(key),
-  );
+  datasetBaseUrlValue.hash = '';
   const datasetBaseUrlString = datasetBaseUrlValue.toString();
 
   return {
     rewrite: rewriteValue,
     datasetBaseUrl: datasetBaseUrlString,
-    replaceIri: (iri) => iri.replace(iriOrigin(iri), datasetBaseUrlString),
+    // A replacement function, so that a `$` of the base URL is not read as a pattern
+    replaceIri: (iri) => iri.replace(iriOrigin(iri), () => datasetBaseUrlString),
     iriOrigin,
   };
 };

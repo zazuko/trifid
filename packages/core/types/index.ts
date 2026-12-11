@@ -77,6 +77,24 @@ export interface TrifidPluginConfig {
 }
 
 /**
+ * Cross-Origin Resource Sharing (CORS) configuration of the server.
+ */
+export interface TrifidCorsConfig {
+  /**
+   * The origins (such as `https://example.com`) whose pages can read the
+   * responses; a string can hold several origins, separated by commas.
+   * Without origins, or with `*`, any origin can read them.
+   */
+  origins?: string | string[];
+  /**
+   * Allow the browsers to send cookies and authorization with the requests of
+   * the allowed origins (`Access-Control-Allow-Credentials: true`). It needs
+   * a list of origins, without `*`. Defaults to `false`.
+   */
+  credentials?: boolean;
+}
+
+/**
  * Trifid server configuration.
  */
 export interface TrifidServerConfig {
@@ -96,6 +114,12 @@ export interface TrifidServerConfig {
   logLevel?: LogLevel;
   /** The log format. */
   logFormat?: LogFormat;
+  /**
+   * Cross-Origin Resource Sharing: `false` disables it, and an object
+   * restricts it to some origins. By default, any origin can read the
+   * responses, without credentials.
+   */
+  cors?: boolean | TrifidCorsConfig;
   /** Server options. */
   options?: ConfigRecord;
 }
@@ -110,8 +134,11 @@ export interface TrifidConfig {
   globals?: ConfigRecord;
   /** Template settings. */
   template?: ConfigRecord;
-  /** Plugins. */
-  plugins?: Record<string, TrifidPluginConfig>;
+  /**
+   * Plugins, by name. A plugin set to `null` is disabled: it removes the
+   * plugin of the same name of an extended configuration, or a built-in one.
+   */
+  plugins?: Record<string, TrifidPluginConfig | null>;
 }
 
 /**
@@ -257,9 +284,11 @@ export interface QueryOptions {
   /** Replace strings in the response. */
   rewriteResponse?: RewriteResponseOptions[];
   /**
-   * A signal to abort the query, such as `request.signal`, which is aborted
-   * when the client disconnects. The query then rejects with an `AbortError`,
-   * or its response stream fails with it.
+   * A signal to abort the query, such as `getRequestSignal(request)`, which is
+   * aborted when the client goes away before the response is complete. The
+   * query then rejects with an `AbortError`, or its response stream fails with
+   * it. Prefer it to `request.signal`, which Fastify aborts as soon as the body
+   * of a `POST` request has been read.
    */
   signal?: AbortSignal;
   /**

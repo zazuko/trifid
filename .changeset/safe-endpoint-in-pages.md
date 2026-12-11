@@ -12,8 +12,8 @@ The URL was then put in an inline script, inside `JSON.parse('…')`: a forged h
 - The relative endpoint is now resolved by the browser, against the URL of the page.
 - The values of the inline scripts are serialized with `serializeForScript`, so a `'` or a `</script>` in the configuration (such as in a prefix or the default query) no longer breaks the page.
 
-For custom templates (`template` option):
+Custom templates (`template` option) must be updated, as the endpoint can now be a path, to resolve in the browser:
 
-- SPEX: `options.sparqlEndpoint` can now be a path, to resolve with `new URL(options.sparqlEndpoint, window.location.href)`.
+- SPEX: resolve `options.sparqlEndpoint` with `new URL(options.sparqlEndpoint, window.location.href)`.
 - YASGUI: `endpointUrl` can now be a path; the new `endpoint` and `catalog` variables hold the endpoint and the catalog as JavaScript values.
-- Graph Explorer: `endpointUrl` can now be a path.
+- Graph Explorer: resolve `graphExplorerConfig.endpointUrl` with `new URL(graphExplorerConfig.endpointUrl, window.location.href)`.

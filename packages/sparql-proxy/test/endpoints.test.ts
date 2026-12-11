@@ -437,6 +437,19 @@ describe('sparql-proxy with multiple endpoints', () => {
       equal(response.headers.get('location'), `/query?${search}`);
     });
 
+    it('should redirect to a path on the instance, whatever the Host header', async () => {
+      const url = await startWithEndpoints();
+      const search = new URLSearchParams({ query: 'ASK { ?s ?p ?o }' });
+
+      const response = await fetchText(`${url}/query/?${search}`, {
+        host: 'x//evil.example',
+        headers: { 'x-forwarded-host': 'y//evil.example' },
+      });
+
+      equal(response.status, 302);
+      equal(response.headers.get('location'), `/query?${search}`);
+    });
+
     it('should forward the query of a GET request to the selected endpoint', async () => {
       const url = await startWithEndpoints();
       const search = new URLSearchParams({ query: 'ASK { ?s ?p ?o }', endpoint: 'other' });

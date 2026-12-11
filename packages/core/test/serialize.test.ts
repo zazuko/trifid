@@ -211,11 +211,13 @@ describe('serializeQuadStream', () => {
       strictEqual(await serialize('', 'text/csv'), '"key","value"\n');
     });
 
-    it('should give the subjects of a description with several subjects', async () => {
+    it('should give the values of each subject of a description with several subjects', async () => {
       const serialized = await serialize(
         [
           '<http://example.org/s> <http://example.org/p> "x" .',
+          '<http://example.org/s> <http://example.org/q> <http://example.org/t> .',
           '<http://example.org/t> <http://example.org/p> "y" .',
+          '<http://example.org/t> <http://example.org/p> "z" .',
           '',
         ].join('\n'),
         'text/csv',
@@ -223,7 +225,16 @@ describe('serializeQuadStream', () => {
 
       strictEqual(
         serialized,
-        '"key","value"\n"@graph","http://example.org/s"\n"@graph","http://example.org/t"\n',
+        [
+          '"subject","key","value"',
+          '"http://example.org/s","@id","http://example.org/s"',
+          '"http://example.org/s","http://example.org/p","x"',
+          '"http://example.org/s","http://example.org/q","http://example.org/t"',
+          '"http://example.org/t","@id","http://example.org/t"',
+          '"http://example.org/t","http://example.org/p","y"',
+          '"http://example.org/t","http://example.org/p","z"',
+          '',
+        ].join('\n'),
       );
     });
 

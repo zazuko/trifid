@@ -53,6 +53,20 @@ describe('trifid-plugin-graph-explorer', () => {
     strictEqual(res.redirected, true); // Check the redirection
   });
 
+  it('should redirect to a path on the instance, whatever the Host header', async () => {
+    await using instance = await startInstance();
+    const forwardedHeaders: Record<string, string>[] = [
+      {},
+      { 'x-forwarded-host': 'x//evil.example' },
+      { 'x-forwarded-host': 'evil.example', 'x-forwarded-proto': 'javascript:alert(1)//' },
+    ];
+    for (const headers of forwardedHeaders) {
+      const res = await instance.fetch('/graph-explorer', { host: 'x//evil.example', headers });
+      strictEqual(res.status, 302);
+      strictEqual(res.headers.get('location'), '/graph-explorer/');
+    }
+  });
+
   it('should keep the query string when it adds the trailing slash', async () => {
     await using instance = await startInstance();
     const resources = 'resources=http%3A%2F%2Fexample.org%2Falice;http%3A%2F%2Fexample.org%2Fbob';

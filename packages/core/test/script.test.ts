@@ -1,4 +1,4 @@
-import { deepStrictEqual, strictEqual } from 'node:assert';
+import { deepStrictEqual, strictEqual, throws } from 'node:assert';
 import { describe, it } from 'node:test';
 import { runInNewContext } from 'node:vm';
 
@@ -38,6 +38,13 @@ describe('serializeForScript', () => {
     );
     strictEqual(value, JSON.stringify({ a: "'+(pwned=1)+'" }));
     strictEqual(context.pwned, undefined);
+  });
+
+  it("should not give back a value with a double quote inside JSON.parse('…')", () => {
+    throws(
+      () => runInNewContext(`JSON.parse('${serializeForScript({ a: '"' })}')`),
+      (error: Error) => error.name === 'SyntaxError',
+    );
   });
 
   it('should serialize undefined as null', () => {

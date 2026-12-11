@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
-import { deepEqual, doesNotReject, equal, ok, doesNotThrow } from 'node:assert';
-import { dirname } from 'node:path';
+import { deepEqual, doesNotReject, equal, ok, doesNotThrow, strictEqual } from 'node:assert';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import handler from '../lib/config/handler.ts';
@@ -157,6 +157,39 @@ describe('config handler', () => {
     });
 
     deepEqual(config.globals?.languages, { default: 'en', supported: ['en', 'de'] });
+  });
+
+  it('should resolve the paths of a configuration object from the current working directory', async () => {
+    const config = await handler({ globals: { path: 'file:static' } });
+
+    equal(config.globals?.path, join(process.cwd(), 'static'));
+  });
+
+  it('should resolve the values of an extended file only once', async (t) => {
+    const currentDir = dirname(fileURLToPath(import.meta.url));
+    process.env.TRIFID_TEST_EXTENDS_A = 'env:TRIFID_TEST_EXTENDS_B';
+    process.env.TRIFID_TEST_EXTENDS_B = 'resolved twice';
+    t.after(() => {
+      delete process.env.TRIFID_TEST_EXTENDS_A;
+      delete process.env.TRIFID_TEST_EXTENDS_B;
+    });
+
+    const config = await handler({
+      extends: [`${currentDir}/support/extends-env/config.json`],
+    });
+
+    equal(config.globals?.value, 'env:TRIFID_TEST_EXTENDS_B');
+    equal(config.globals?.path, join(currentDir, 'support', 'extends-env', 'static'));
+  });
+
+  it('should let a plugin set to `null` replace the plugin of an extended file', async () => {
+    const currentDir = dirname(fileURLToPath(import.meta.url));
+    const config = await handler({
+      extends: [`${currentDir}/support/extends-order/first.json`],
+      plugins: { shared: null },
+    });
+
+    strictEqual(config.plugins?.shared, null);
   });
 
   it('should throw in case of infinite loop', () => {

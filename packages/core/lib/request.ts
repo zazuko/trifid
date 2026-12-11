@@ -1,18 +1,81 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 
 /**
+ * A host as it can appear in a URL: a DNS name or an IPv4 address, or an IPv6
+ * address in brackets, with an optional port.
+ */
+const hostPattern = /^(?:[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.?|\[[0-9a-f:.]+\])(?::\d{1,5})?$/i;
+
+/**
+ * Check that a host can be used in a URL.
+ *
+ * @param host The host, with an optional port.
+ * @returns The host, if it is valid.
+ */
+const validHost = (host: unknown): string | undefined => {
+  if (typeof host !== 'string' || host.length > 261 || !hostPattern.test(host)) {
+    return undefined;
+  }
+  if (!URL.canParse(`http://${host}/`)) {
+    return undefined;
+  }
+  return host;
+};
+
+/**
+ * Get the address and the port of the socket the request came in on.
+ *
+ * @param request The request.
+ * @returns The host, with the port, or `undefined` if the socket does not tell.
+ */
+const getSocketHost = (request: FastifyRequest): string | undefined => {
+  const { localAddress, localPort } = request.raw.socket ?? {};
+  if (!localAddress || !localPort) {
+    return undefined;
+  }
+  const address = localAddress.includes(':') ? `[${localAddress}]` : localAddress;
+  return validHost(`${address}:${localPort}`);
+};
+
+/**
  * Get the full URL of a request, as the client sent it: protocol, host, port
  * (when the `Host` header has one), path and query string.
  *
  * Behind a proxy, with the `trustProxy` server option, the protocol and the
  * host come from the `X-Forwarded-Proto` and `X-Forwarded-Host` headers.
  *
+ * As these headers come from the client, they are checked: the protocol must
+ * be `http` or `https`, and the host a DNS name, an IPv4 address or an IPv6
+ * address in brackets, with an optional port. Otherwise, the protocol of the
+ * connection is used, and the `Host` header, or else the address the server
+ * listens on.
+ *
  * @param request The request.
  * @returns The full URL of the request (`https://example.com:8080/path?query`).
  */
 export const getRequestUrl = (request: FastifyRequest): string => {
-  const port = request.port ? `:${request.port}` : '';
-  return `${request.protocol}://${request.hostname}${port}${request.url}`;
+  const requestedProtocol = `${request.protocol ?? ''}`.toLowerCase();
+  const protocol =
+    requestedProtocol === 'http' || requestedProtocol === 'https'
+      ? requestedProtocol
+      : request.raw.socket && 'encrypted' in request.raw.socket && request.raw.socket.encrypted
+        ? 'https'
+        : 'http';
+
+  const host =
+    validHost(request.host) ??
+    validHost(request.headers.host) ??
+    getSocketHost(request) ??
+    'localhost';
+
+  // The path always starts with a slash, so that it cannot change the host
+  const path = request.url.startsWith('/') ? request.url : `/${request.url}`;
+
+  const url = `${protocol}://${host}${path}`;
+  if (!URL.canParse(url)) {
+    return `${protocol}://${host}/`;
+  }
+  return url;
 };
 
 /**

@@ -38,12 +38,13 @@ plugins:
 
 The following options are supported:
 
-- `endpointUrl`: URL of the SPARQL endpoint queried by YASGUI.
-  A path is resolved against the URL of the instance, including its subpath (default: `/query`).
+- `endpointUrl`: URL of the SPARQL endpoint queried by YASGUI (default: `/query`).
+  A path starting with `/` points at the instance, under its subpath: with `server.subpath: /SUBPATH`, `/query` becomes `/SUBPATH/query`.
+  Another relative path, such as `query`, is resolved by the browser against the URL of the YASGUI page (`/sparql/`).
 - `urlShortener`: URL of a URL shortener service.
   YASGUI sends it a `POST` request with the `Content-Type: application/json` header and a body like `{"url": "<long URL of the query>"}`, and expects the short URL as plain text in the response (for example `https://example.com/s/x8Z1a`).
   If `urlShortener` is not defined, the short URL feature is disabled in YASGUI.
-- `template`: Path to an alternative template (default: `views/yasgui.hbs`)
+- `template`: Path to an alternative template (default: `views/yasgui.hbs`), see [Custom template](#custom-template)
 - `catalog`: Array of SPARQL endpoint URLs to show in the endpoint list of the YASGUI interface (default: empty array).
   They are used as given, without being resolved.
   The `endpointUrl` is always added to the list, and duplicates are removed.
@@ -51,6 +52,22 @@ The following options are supported:
 - `defaultQuery`: Default query that will be shown in the YASGUI interface (default: the default query of YASGUI).
 - `mapKind`: Map kind to use in the YASGUI interface (default: `default`; supported values: `default`, `swisstopo`).
   Any other value makes Trifid fail at startup.
+
+## Custom template
+
+A custom template is rendered inside the page layout of Trifid, with these variables:
+
+- `endpoint`: the endpoint URL, as a JavaScript string; `new URL({{{ endpoint }}}, window.location.href)` resolves it in the browser;
+- `catalog`: the `catalog` option, as a JavaScript array;
+- `defaultQuery`: the default query, as a JavaScript string;
+- `catalogueEndpoints`: the `catalog` and the endpoint URL, as a JavaScript array;
+- `endpointUrl`: the endpoint URL, as text;
+- `urlShortener`: the `urlShortener` option, as text;
+- `mapKind`: the `mapKind` option, as text.
+
+The endpoint URL includes the subpath when it starts with `/`, and is not resolved: the browser resolves it.
+The JavaScript values are serialized with `serializeForScript` of `trifid-core`, so that they can be inserted with triple braces in an inline script, such as `const defaultQuery = {{{ defaultQuery }}};`.The variables of all templates, such as `subpath`, are available too: the files of YASGUI are served under `{{subpath}}yasgui-dist/`.
+See the default template, [`views/yasgui.hbs`](./views/yasgui.hbs).
 
 ## Result plugins
 
