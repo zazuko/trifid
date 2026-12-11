@@ -96,6 +96,50 @@ describe('trifid-plugin-spex', () => {
   });
 });
 
+describe('trifid-plugin-spex served at other paths', () => {
+  /**
+   * Fetch the static files that a page of SPEX loads, resolved against the
+   * URL of the page, as a browser would.
+   *
+   * @param subpath The subpath to serve the instance under.
+   * @param page The path of the page.
+   */
+  const assertStaticFiles = async (subpath: string | undefined, page: string) => {
+    await using instance = await startTestInstance(
+      {
+        spex: {
+          module: trifidPluginFactory,
+          paths: ['/explorer', '/explorer/'],
+          config: { url: '/test' },
+        },
+      },
+      { subpath },
+    );
+    const res = await instance.fetch(page);
+    strictEqual(res.status, 200);
+    const script = res.body.match(/<script type="text\/javascript" src="([^"]+)"/)?.[1];
+    const style = res.body.match(/@import url\('([^']+)'\)/)?.[1];
+    ok(script && style, 'the page should load the SPEX script and style');
+    for (const [file, contentType] of [
+      [script, 'text/javascript'],
+      [style, 'text/css'],
+    ]) {
+      const { pathname } = new URL(file as string, `http://localhost${page}`);
+      const asset = await instance.fetch(pathname);
+      strictEqual(asset.status, 200, `${pathname} should be served`);
+      strictEqual(asset.contentType, contentType);
+    }
+  };
+
+  it('should load the static files', async () => {
+    await assertStaticFiles(undefined, '/explorer/');
+  });
+
+  it('should load the static files under a subpath', async () => {
+    await assertStaticFiles('/SUBPATH', '/SUBPATH/explorer/');
+  });
+});
+
 describe('trifid-plugin-spex served under a subpath', () => {
   it('should serve SPEX under the subpath', async () => {
     await using instance = await startInstance('/SUBPATH');
