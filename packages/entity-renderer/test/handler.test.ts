@@ -428,6 +428,34 @@ describe('@zazuko/trifid-entity-renderer dataset base URLs', () => {
   });
 });
 
+describe('@zazuko/trifid-entity-renderer rewriting without a dataset base URL', () => {
+  it('should not rewrite anything in `auto` mode', async () => {
+    const { endpoint, instance } = await startWithFakeEndpoint(
+      (request) =>
+        request.query.includes('http2011')
+          ? selectResult([{ responseCode: '301', location: 'http://example.org/new-amy' }])
+          : defaultAnswer(request),
+      { rewrite: 'auto', followRedirects: true },
+    );
+    await using _endpoint = endpoint;
+    await using _instance = instance;
+
+    const res = await instance.fetch('/amy', { host: 'example.org', headers: html });
+
+    strictEqual(res.status, 301);
+    strictEqual(res.headers.get('location'), 'http://example.org/new-amy');
+  });
+
+  it('should reject rewriting enabled with `true` at startup', async () => {
+    for (const rewrite of [true, 'true']) {
+      await rejects(
+        entityRendererTrifidPlugin(createPluginArgument({ config: { rewrite } })),
+        /Rewriting is enabled but no datasetBaseUrl is configured/,
+      );
+    }
+  });
+});
+
 describe('@zazuko/trifid-entity-renderer additionalRewrites', () => {
   const description = [
     '<http://example.org/amy> <http://schema.org/sameAs> <http://other.example/amy> .',

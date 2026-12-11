@@ -90,8 +90,11 @@ const factory: TrifidPlugin = async (trifid) => {
     }
   >();
   if (datasetBaseUrls.length === 0) {
+    // Without a dataset base URL, there is nothing to rewrite: `auto` disables
+    // the rewriting, and `true` fails, as there is no value to replace
+    sparqlGetRewriteConfiguration(rewriteConfigValue, undefined, subpath);
     dbu.set('default', {
-      rewrite: rewriteConfigValue,
+      rewrite: false,
       replaceIri: (iri) => iri,
       iriOrigin: (iri) => iri,
       datasetBaseUrl: '',
