@@ -31,30 +31,30 @@ const jsonLDToCSV = (jsonLD: Record<string, unknown>): string => {
   const rows = ['"key","value"'];
 
   /**
-   * Process a value and add it to the rows array.
+   * Get the text of a value: the IRI of a node, the value of a typed or
+   * language-tagged literal, or the value itself.
    *
-   * @param key Key of the value.
-   * @param value Value to process.
+   * @param value The value.
+   * @returns Its text, empty for a missing value.
+   */
+  const textOf = (value: unknown): string => {
+    if (value && typeof value === 'object') {
+      const object = value as Record<string, unknown>;
+      return String(object['@id'] ?? object['@value'] ?? '');
+    }
+    return String(value ?? '');
+  };
+
+  /**
+   * Add a row for each value of a key.
+   *
+   * @param key The key.
+   * @param value Its value, or array of values.
    */
   const processValue = (key: string, value: unknown) => {
     const escapedKey = key.replace(/"/g, '""');
-    if (Array.isArray(value)) {
-      // For each array item, check if it's an object with '@id', else use the item directly
-      value.forEach((item) => {
-        const itemValue =
-          item && typeof item === 'object' && (item as Record<string, unknown>)['@id']
-            ? (item as Record<string, unknown>)['@id']
-            : item;
-        rows.push(`"${escapedKey}","${String(itemValue).replace(/"/g, '""')}"`);
-      });
-    } else if (value && typeof value === 'object' && (value as Record<string, unknown>)['@id']) {
-      // Handle object with '@id'
-      rows.push(
-        `"${escapedKey}","${String((value as Record<string, unknown>)['@id']).replace(/"/g, '""')}"`,
-      );
-    } else {
-      // Handle other values (null/undefined will become empty strings)
-      rows.push(`"${escapedKey}","${(value ? String(value) : '').replace(/"/g, '""')}"`);
+    for (const item of Array.isArray(value) ? value : [value]) {
+      rows.push(`"${escapedKey}","${textOf(item).replace(/"/g, '""')}"`);
     }
   };
 

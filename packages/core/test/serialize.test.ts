@@ -190,9 +190,7 @@ describe('serializeQuadStream', () => {
       );
     });
 
-    // Typed and language-tagged literals are compacted to `{ "@value": … }`
-    // objects, which the conversion turns into `[object Object]`
-    it('should give the value of typed and language-tagged literals', { todo: true }, async () => {
+    it('should give the value of typed and language-tagged literals', async () => {
       const serialized = await serialize(
         [
           '<http://example.org/s> <http://example.org/label> "chat"@fr .',
@@ -202,7 +200,10 @@ describe('serializeQuadStream', () => {
         'text/csv',
       );
 
-      ok(!serialized.includes('[object Object]'), serialized);
+      strictEqual(
+        serialized,
+        '"key","value"\n"@id","http://example.org/s"\n"http://example.org/count","3"\n"http://example.org/label","chat"\n',
+      );
     });
   });
 });
