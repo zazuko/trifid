@@ -165,6 +165,23 @@ describe('config handler', () => {
     equal(config.globals?.path, join(process.cwd(), 'static'));
   });
 
+  it('should resolve the values of an extended file only once', async (t) => {
+    const currentDir = dirname(fileURLToPath(import.meta.url));
+    process.env.TRIFID_TEST_EXTENDS_A = 'env:TRIFID_TEST_EXTENDS_B';
+    process.env.TRIFID_TEST_EXTENDS_B = 'resolved twice';
+    t.after(() => {
+      delete process.env.TRIFID_TEST_EXTENDS_A;
+      delete process.env.TRIFID_TEST_EXTENDS_B;
+    });
+
+    const config = await handler({
+      extends: [`${currentDir}/support/extends-env/config.json`],
+    });
+
+    equal(config.globals?.value, 'env:TRIFID_TEST_EXTENDS_B');
+    equal(config.globals?.path, join(currentDir, 'support', 'extends-env', 'static'));
+  });
+
   it('should throw in case of infinite loop', () => {
     const currentDir = dirname(fileURLToPath(import.meta.url));
     return assertRejection(

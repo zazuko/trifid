@@ -49,6 +49,13 @@ const resolveConfig = async (
     );
   }
 
+  // apply all resolvers to the values of this configuration; the extended
+  // configurations are already resolved, against their own directory
+  config.plugins = pluginsResolver(config.plugins, context);
+  config.globals = globalsResolver(config.globals, context);
+  config.server = serverResolver(config.server, context);
+  config.template = templateResolver(config.template, context);
+
   // merge all fields: a later file overrides an earlier one, and the
   // configuration itself overrides all the files it extends
   const sources = [...configs, config];
@@ -65,12 +72,7 @@ const resolveConfig = async (
       plugins[name] = plugin;
     }
   }
-
-  // apply all resolvers
-  config.plugins = pluginsResolver(plugins, context);
-  config.globals = globalsResolver(config.globals, context);
-  config.server = serverResolver(config.server, context);
-  config.template = templateResolver(config.template, context);
+  config.plugins = plugins;
 
   // we don't need the extends field anymore
   delete config.extends;
