@@ -1,0 +1,1 @@
+{{#with (parseJson value)}}id: {{this.[@id]}}, title: {{this.[http://purl.org/dc/terms/title]}}{{else}}nothing{{/with}}

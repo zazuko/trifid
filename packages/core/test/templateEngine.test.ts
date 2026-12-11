@@ -220,4 +220,51 @@ describe('template engine', () => {
       ok(html.includes('not a'), html);
     });
   });
+
+  describe('parseJson helper', () => {
+    const renderParseJson = async (value: unknown, template = 'parse-json.hbs') => {
+      const { render } = await templateEngine({}, new Map());
+      return render(request, join(supportDir, template), { value });
+    };
+
+    it('should give the values of a JSON object, including keys that are IRIs', async () => {
+      const html = await renderParseJson(
+        JSON.stringify({
+          '@id': 'http://example.org/a',
+          'http://purl.org/dc/terms/title': 'Hello',
+        }),
+      );
+
+      ok(html.includes('id: http://example.org/a, title: Hello'), html);
+    });
+
+    it('should give the items of a JSON array', async () => {
+      const html = await renderParseJson('["a", 1, true]', 'parse-json-list.hbs');
+
+      ok(html.includes('[a][1][true]'), html);
+    });
+
+    it('should escape the values it gives', async () => {
+      const html = await renderParseJson(
+        JSON.stringify({ 'http://purl.org/dc/terms/title': '<script>alert(1)</script>' }),
+      );
+
+      strictEqual(html.includes('<script>alert(1)'), false, html);
+      ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'), html);
+    });
+
+    it('should give nothing for a missing or empty value', async () => {
+      for (const value of [undefined, null, '', 42]) {
+        const html = await renderParseJson(value);
+        ok(html.includes('nothing'), `${value}: ${html}`);
+      }
+    });
+
+    it('should fail on invalid JSON', async () => {
+      await rejects(
+        renderParseJson('{"title": '),
+        /^Error: parseJson: the value is not valid JSON/,
+      );
+    });
+  });
 });

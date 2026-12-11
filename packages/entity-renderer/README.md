@@ -43,11 +43,32 @@ The template is rendered inside the page layout of Trifid, with these variables:
 - `entityLabel`: the label of the resource;
 - `entityUrl`: the IRI of the resource, as it is served by the instance;
 - `metadata.namedGraphs`: the named graphs of the resource, when `showNamedGraphs` is enabled, each with `namedGraph` (the IRI of the graph), `namedGraphLabel` (the IRI, shortened with known prefixes) and `quadsCount` (the number of triples of the resource in the graph);
-- `jsonld`: the description of the resource, serialized as JSON-LD;
+- `jsonld`: the description of the resource, serialized as JSON-LD; read it with the `parseJson` helper (see below);
 - `config`: the configuration of the plugin.
 
 The variables of all templates (`subpath`, `session` and `locals`, see [Templates](https://github.com/zazuko/trifid#variables-and-helpers-of-the-templates)) are available too.
 The default template, [`views/render.hbs`](./views/render.hbs), is a good starting point.
+
+The `parseJson` helper of Trifid parses `jsonld`, so that the template can read the values of the resource.
+The shape of the JSON-LD depends on the data:
+
+- a description with a single node, such as a resource without blank nodes, is that node;
+- a description with several nodes has them in a `@graph` list;
+- the classes of a node (`rdf:type`) are in `@type`;
+- a property with a single value has that value, and one with several values has a list;
+- a value is a string for a plain literal, and an object otherwise, with `@value` and `@language` or `@type` for a literal, or `@id` for an IRI or a blank node.
+
+```handlebars
+{{#with (parseJson jsonld)}}
+  {{#if this.[@graph]}}
+    {{#each this.[@graph]}}
+      <p>{{this.[@id]}}</p>
+    {{/each}}
+  {{else}}
+    <h1>{{this.[http://schema.org/name]}}</h1>
+  {{/if}}
+{{/with}}
+```
 
 ## Rendering options
 

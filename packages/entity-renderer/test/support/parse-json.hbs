@@ -1,0 +1,7 @@
+{{#with (parseJson jsonld)}}
+  {{#if this.[@graph]}}
+    {{#each this.[@graph]}}<node>{{this.[@id]}}</node>{{/each}}
+  {{else}}
+    <name>{{this.[http://schema.org/name]}}</name>
+  {{/if}}
+{{/with}}

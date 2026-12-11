@@ -86,6 +86,22 @@ const templateEngine = async (
     },
   );
 
+  // Read the values of a JSON string, such as the `jsonld` variable of the entity renderer.
+  // A missing or empty value gives nothing, so that `{{#with}}` renders its `{{else}}` block;
+  // invalid JSON is an error, rather than an empty object that would hide it.
+  registerHelper('parseJson', (value: unknown) => {
+    if (typeof value !== 'string' || value === '') {
+      return undefined;
+    }
+    try {
+      return JSON.parse(value);
+    } catch (error) {
+      throw new Error(`parseJson: the value is not valid JSON (${(error as Error).message})`, {
+        cause: error,
+      });
+    }
+  });
+
   const templateOptions = mergeConfig<ConfigRecord>(
     defaultConfig,
     defaultOptions,
