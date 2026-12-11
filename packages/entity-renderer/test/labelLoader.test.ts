@@ -20,14 +20,16 @@ import {
  */
 const createLoader = (options: Record<string, unknown> = {}) => {
   let sentQuery = '';
+  let sentOptions: Record<string, unknown> = {};
 
   const loader = new LabelLoader({
     // Defaults first so that a test can override them, except `query` which
     // always has to be the recorder below
     replaceIri: (value: string) => value,
     ...options,
-    query: async (query: string) => {
+    query: async (query: string, queryOptions: Record<string, unknown>) => {
       sentQuery = query;
+      sentOptions = queryOptions;
       return { contentType: 'application/n-triples', response: Readable.from('') };
     },
   });
@@ -35,6 +37,7 @@ const createLoader = (options: Record<string, unknown> = {}) => {
   return {
     loader,
     sentQuery: () => sentQuery,
+    sentOptions: () => sentOptions,
   };
 };
 
@@ -131,6 +134,20 @@ describe('labelLoader', () => {
     ]);
 
     strictEqual(sentQuery(), 'VALUES ?uri { <http://example.org/a> }');
+  });
+
+  it('should send the queries with the operation of the endpoint by default', async () => {
+    const { loader, sentOptions } = createLoader();
+    await loader.fetchLabels(iris);
+
+    strictEqual(sentOptions().operation, undefined);
+  });
+
+  it('should send the queries with the configured operation', async () => {
+    const { loader, sentOptions } = createLoader({ operation: 'postUrlencoded' });
+    await loader.fetchLabels(iris);
+
+    strictEqual(sentOptions().operation, 'postUrlencoded');
   });
 
   it('should expose the default query', () => {

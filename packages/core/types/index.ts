@@ -226,6 +226,15 @@ export interface RewriteResponseOptions {
 }
 
 /**
+ * How a query is sent to the endpoint, as in the SPARQL protocol:
+ *
+ * - `get`: in the query string of a `GET` request;
+ * - `postUrlencoded`: in a `POST` request, as an `application/x-www-form-urlencoded` form;
+ * - `postDirect`: in a `POST` request, as an `application/sparql-query` body.
+ */
+export type QueryOperation = 'get' | 'postUrlencoded' | 'postDirect';
+
+/**
  * Options of a SPARQL query, sent to a given endpoint.
  */
 export interface QueryOptions {
@@ -243,6 +252,12 @@ export interface QueryOptions {
    * or its response stream fails with it.
    */
   signal?: AbortSignal;
+  /**
+   * How the query is sent: `get` by default, or the one configured for the
+   * endpoint. A `POST` keeps long queries out of the URL, which servers and
+   * proxies limit in length, but HTTP caches usually only cache `GET` requests.
+   */
+  operation?: QueryOperation;
 }
 
 /**

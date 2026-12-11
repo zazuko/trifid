@@ -9,7 +9,37 @@ import replaceStream from 'string-replace-stream';
 import ParsingClient from 'sparql-http-client/ParsingClient.js';
 import SimpleClient from 'sparql-http-client/SimpleClient.js';
 
-import type { AnyQueryResult, QueryOptions, RewriteResponseOptions } from '../../types/index.ts';
+import type {
+  AnyQueryResult,
+  QueryOperation,
+  QueryOptions,
+  RewriteResponseOptions,
+} from '../../types/index.ts';
+
+/**
+ * The ways a query can be sent to the endpoint.
+ */
+export const queryOperations: readonly QueryOperation[] = ['get', 'postUrlencoded', 'postDirect'];
+
+/**
+ * Check how a query is sent to the endpoint. The client calls the method of
+ * that name, so any other value is rejected.
+ *
+ * @param value The value to check.
+ * @param name What the value is, for the error message.
+ * @returns The operation, or `undefined` if there is none.
+ */
+export const parseQueryOperation = (value: unknown, name: string): QueryOperation | undefined => {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (!queryOperations.includes(value as QueryOperation)) {
+    throw new TypeError(
+      `${name} must be one of ${queryOperations.map((operation) => `\`${operation}\``).join(', ')}`,
+    );
+  }
+  return value as QueryOperation;
+};
 
 export interface SPARQLClient {
   /** Supported clients. */
@@ -26,6 +56,11 @@ export interface SPARQLClient {
  * @returns The SPARQL client.
  */
 export const generateClient = (sparqlEndpoint: string, options: QueryOptions): SPARQLClient => {
+  // The operation of the endpoint, used when a query does not set one
+  const defaultOperation = parseQueryOperation(
+    options.operation,
+    'The `operation` of the endpoint',
+  );
   const clients = {
     parsing: new ParsingClient({ endpointUrl: sparqlEndpoint, ...options }),
     simple: new SimpleClient({ endpointUrl: sparqlEndpoint, ...options }),
@@ -67,14 +102,16 @@ export const generateClient = (sparqlEndpoint: string, options: QueryOptions): S
     const isSelect = options && options.select;
     const headers = (options && options.headers) || {};
     const rewriteResponse = (options && options.rewriteResponse) || [];
+    const operation =
+      parseQueryOperation(options.operation, 'The `operation` query option') ?? defaultOperation;
     const { parsing, simple } = getClients(options.signal);
 
     if (isAsk) {
-      return await parsing.query.ask(query, { headers });
+      return await parsing.query.ask(query, { headers, operation });
     }
 
     if (isSelect) {
-      const selectResults = await parsing.query.select(query, { headers });
+      const selectResults = await parsing.query.select(query, { headers, operation });
       const replacedSelectResults = selectResults.map((row) => {
         for (const key of Object.keys(row)) {
           const term = row[key];
@@ -95,7 +132,7 @@ export const generateClient = (sparqlEndpoint: string, options: QueryOptions): S
       return replacedSelectResults;
     }
 
-    const result = await simple.query.construct(query, { headers });
+    const result = await simple.query.construct(query, { headers, operation });
     const contentType = result.headers.get('Content-Type') || 'application/n-triples';
     const body = result.body as unknown as NodeJS.ReadableStream;
 

@@ -5,13 +5,20 @@
 
 import type { Logger } from 'pino';
 
-import type { AnyQueryResult, TrifidQuery, TrifidQueryOptions } from '../../types/index.ts';
-import { generateClient } from './client.ts';
+import type {
+  AnyQueryResult,
+  QueryOperation,
+  TrifidQuery,
+  TrifidQueryOptions,
+} from '../../types/index.ts';
+import { generateClient, parseQueryOperation } from './client.ts';
 import type { SPARQLClient } from './client.ts';
 
 export interface SPARQLEndpointConfig {
   /** SPARQL endpoint URL. */
   url: string;
+  /** How the queries are sent to the endpoint, unless a query sets it: `get` by default. */
+  operation?: QueryOperation;
 }
 
 /**
@@ -35,6 +42,8 @@ export const initQuery = (
     if (typeof options?.url !== 'string') {
       throw new Error(`The SPARQL endpoint '${name}' has no URL configured`);
     }
+    // Checked now, so that a wrong value stops the instance from starting
+    parseQueryOperation(options.operation, `The \`operation\` of the SPARQL endpoint '${name}'`);
     logger.debug(`Configured following SPARQL endpoint: ${name}`);
   }
 
