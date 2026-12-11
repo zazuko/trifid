@@ -227,7 +227,7 @@ describe('@zazuko/trifid-entity-renderer description query', () => {
     strictEqual(res.body.trim(), amy);
   });
 
-  it('should log the error and answer with a 404 when the endpoint fails', async () => {
+  it('should log the error and answer with a 502 when the endpoint fails', async () => {
     const { endpoint, instance, messages } = await startWithFakeEndpoint((request) =>
       request.query.startsWith('DESCRIBE')
         ? { status: 500, contentType: 'text/plain', body: 'Internal error' }
@@ -238,7 +238,8 @@ describe('@zazuko/trifid-entity-renderer description query', () => {
 
     const res = await instance.fetch('/amy', { host: 'example.org', headers: html });
 
-    strictEqual(res.status, 404);
+    strictEqual(res.status, 502);
+    strictEqual(res.body, 'Bad Gateway');
     strictEqual(messages.error.length, 1);
     match(
       String(messages.error[0]),
@@ -246,7 +247,7 @@ describe('@zazuko/trifid-entity-renderer description query', () => {
     );
   });
 
-  it('should log the error and answer with a 404 when the description cannot be read', async () => {
+  it('should log the error and answer with a 502 when the description cannot be read', async () => {
     const { endpoint, instance, messages } = await startWithFakeEndpoint((request) =>
       request.query.startsWith('DESCRIBE')
         ? { contentType: 'application/n-triples', body: '<http://example.org/amy> broken' }
@@ -257,8 +258,52 @@ describe('@zazuko/trifid-entity-renderer description query', () => {
 
     const res = await instance.fetch('/amy', { host: 'example.org', headers: html });
 
-    strictEqual(res.status, 404);
+    strictEqual(res.status, 502);
+    strictEqual(res.body, 'Bad Gateway');
     strictEqual(messages.error.length, 1);
+  });
+
+  it('should answer with a 502 when the existence query fails', async () => {
+    const { endpoint, instance, messages } = await startWithFakeEndpoint(() => ({
+      status: 503,
+      contentType: 'text/plain',
+      body: 'Unavailable',
+    }));
+    await using _endpoint = endpoint;
+    await using _instance = instance;
+
+    const res = await instance.fetch('/amy', { host: 'example.org', headers: html });
+
+    strictEqual(res.status, 502);
+    strictEqual(res.body, 'Bad Gateway');
+    strictEqual(messages.error.length, 1);
+  });
+
+  it('should give the other errors to the errors handler of Trifid', async () => {
+    await using endpoint = await startFakeSparqlEndpoint(defaultAnswer);
+    const { logger, messages } = createFakeLogger();
+    await using instance = await startTestInstance(
+      {
+        entityRenderer: {
+          module: async (trifid) =>
+            entityRendererTrifidPlugin({
+              ...trifid,
+              logger,
+              render: async () => {
+                throw new Error('The template is broken');
+              },
+            }),
+        },
+      },
+      { config: { globals: { endpoints: { default: { url: endpoint.url } } } } },
+    );
+
+    const res = await instance.fetch('/amy', { host: 'example.org', headers: html });
+
+    strictEqual(res.status, 500);
+    strictEqual(res.body, 'Internal Server Error');
+    // Logged by the errors handler of Trifid, not by the plugin
+    strictEqual(messages.error.length, 0);
   });
 });
 

@@ -27,6 +27,7 @@ import {
   renderPageNavigation,
 } from './lib/collection.ts';
 import { streamNTriples } from './lib/ntriples.ts';
+import { EndpointError, fromEndpoint } from './lib/endpoint.ts';
 
 import { createEntityRenderer } from './renderer/entity.ts';
 import { createMetadataProvider } from './renderer/metadata.ts';
@@ -132,6 +133,10 @@ const factory: TrifidPlugin = async (trifid) => {
     ignoredPaths = [joinSubpath(subpath, '/query')];
   }
 
+  // The queries of the handler itself: their failures are failures of the endpoint
+  const endpointQuery = ((...args: Parameters<typeof query>) =>
+    fromEndpoint(query(...args))) as typeof query;
+
   return {
     defaultConfiguration: async () => {
       return {
@@ -147,6 +152,32 @@ const factory: TrifidPlugin = async (trifid) => {
        * @param reply Reply.
        */
       const handler = async (request: FastifyRequest, reply: FastifyReply) => {
+        /**
+         * Answer an error: a failure of the endpoint with a `502 Bad Gateway`,
+         * and not with a `404 Not Found` that a cache could keep. The other
+         * errors are given to the errors handler of Trifid.
+         *
+         * @param e The error.
+         * @returns The reply.
+         */
+        const answerError = (e: unknown) => {
+          if (e instanceof InvalidPageError) {
+            reply.code(400).type('text/plain').send(e.message);
+            return reply;
+          }
+          if (getRequestSignal(request).aborted) {
+            // The client went away, which aborted the queries: there is no one to answer
+            logger.debug('The client went away before the entity was rendered');
+            return reply;
+          }
+          if (e instanceof EndpointError) {
+            logger.error(e);
+            reply.code(502).type('text/plain').send('Bad Gateway');
+            return reply;
+          }
+          throw e;
+        };
+
         const q = request.query as Record<string, any>;
         const currentPath = request.url.split('?')[0];
         // Check if it is a path that needs to be ignored (check of type is already done at the load of the plugin)
@@ -207,11 +238,16 @@ const factory: TrifidPlugin = async (trifid) => {
           const askQuery = tmpIsContainer
             ? mergedConfig.containerExistsQuery
             : mergedConfig.resourceExistsQuery;
-          const exists = await query(replaceIriInQuery(askQuery, tmpIri), {
-            ask: true,
-            headers: queryHeaders,
-            signal: getRequestSignal(request),
-          });
+          let exists;
+          try {
+            exists = await endpointQuery(replaceIriInQuery(askQuery, tmpIri), {
+              ask: true,
+              headers: queryHeaders,
+              signal: getRequestSignal(request),
+            });
+          } catch (e) {
+            return answerError(e);
+          }
           if (exists) {
             iriOrigin = value.iriOrigin;
             replaceIri = value.replaceIri;
@@ -246,13 +282,16 @@ const factory: TrifidPlugin = async (trifid) => {
         try {
           // Check if there is a redirect for the IRI
           if (mergedConfig.followRedirects) {
-            const redirect = await query(replaceIriInQuery(mergedConfig.redirectQuery, iri), {
-              ask: false,
-              select: true, // Force the parsing of the response
-              rewriteResponse,
-              headers: queryHeaders,
-              signal: getRequestSignal(request),
-            });
+            const redirect = await endpointQuery(
+              replaceIriInQuery(mergedConfig.redirectQuery, iri),
+              {
+                ask: false,
+                select: true, // Force the parsing of the response
+                rewriteResponse,
+                headers: queryHeaders,
+                signal: getRequestSignal(request),
+              },
+            );
             const entityRedirect = redirect[0];
             if (entityRedirect) {
               const { responseCode, location } = entityRedirect;
@@ -277,7 +316,7 @@ const factory: TrifidPlugin = async (trifid) => {
           const page =
             collectionPaging && !isContainer && !sparqlSupportedTypes.includes(acceptHeader)
               ? await loadCollectionPage({
-                  query,
+                  query: endpointQuery,
                   config: collectionPaging,
                   iri,
                   searchParams: new URL(request.url, 'http://localhost').searchParams,
@@ -299,7 +338,7 @@ const factory: TrifidPlugin = async (trifid) => {
             const describeQueryAcceptHeader = isContainer
               ? mergedConfig.containerGraphQueryAcceptHeader
               : mergedConfig.resourceGraphQueryAcceptHeader;
-            const entity = await query(replaceIriInQuery(describeQuery, iri), {
+            const entity = await endpointQuery(replaceIriInQuery(describeQuery, iri), {
               ask: false,
               rewriteResponse,
               headers: {
@@ -328,12 +367,14 @@ const factory: TrifidPlugin = async (trifid) => {
 
             if (sparqlSupportedTypes.includes(acceptHeader)) {
               dereferencedCounter.add(1, { format: acceptHeader, endpoint_name: endpointName });
-              const serialized = await sparqlSerializeQuadStream(quadStream as never, acceptHeader);
+              const serialized = await fromEndpoint(
+                sparqlSerializeQuadStream(quadStream as never, acceptHeader),
+              );
               reply.type(acceptHeader).send(serialized);
               return reply;
             }
 
-            dataset = await rdf.dataset().import(quadStream as never);
+            dataset = await fromEndpoint(rdf.dataset().import(quadStream as never));
           }
           if (mergedConfig.enableSchemaUrlRedirect && acceptHeader === 'text/html') {
             const disabledSchemaUrlRedirect =
@@ -405,18 +446,7 @@ const factory: TrifidPlugin = async (trifid) => {
             }),
           );
         } catch (e) {
-          if (e instanceof InvalidPageError) {
-            reply.code(400).type('text/plain').send(e.message);
-            return reply;
-          }
-          if (getRequestSignal(request).aborted) {
-            // The client went away, which aborted the queries: there is no one to answer
-            logger.debug('The client went away before the entity was rendered');
-            return reply;
-          }
-          logger.error(e);
-          await notFound(request, reply);
-          return;
+          return answerError(e);
         }
 
         return reply;
