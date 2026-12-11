@@ -107,7 +107,8 @@ This should be used as a Trifid plugin.
 The following options are supported:
 
 - `endpointUrl`: URL to the SPARQL endpoint.
-  A relative URL is resolved against the Trifid instance.
+  A relative URL is resolved against the Trifid instance, from its listener configuration (`server.listener.host` and the port it listens on), never against the `Host` or `X-Forwarded-Host` header of the request.
+  A root-relative path, such as `/query`, points at a route of the instance, under `server.subpath`.
   Defaults to `/query`.
 - `user`: User to connect to the SPARQL endpoint
 - `password`: Password to connect to the SPARQL endpoint
@@ -139,6 +140,6 @@ npm install @zazuko/trifid-plugin-ckan
 
 With this configuration, the service will be exposed at `/ckan` and will require the `organization` query parameter, like this: `/ckan?organization=…`.
 Its value must be the full IRI of the organization, as used as `dcterms:creator` of its datasets, for example `/ckan?organization=https://register.ld.admin.ch/opendataswiss/org/bundesamt-fur-landwirtschaft-blw`.
-A request without this parameter gets a `400` response.
+A request without this parameter gets a `400` response, and so does a request where it is given more than once, or where it is not an absolute IRI, or contains a character that IRIs cannot contain (`<`, `>`, `"`, `{`, `}`, `|`, `^`, `` ` ``, `\`, a space or a control character).
 
 The response is an RDF/XML document (`application/rdf+xml`).
