@@ -44,6 +44,33 @@ The following options are supported:
 The globals of Trifid are merged into the configuration of every plugin.
 `globals.languages`, which configures the languages of the whole instance with `default` and `supported`, is not a list of languages for Graph Explorer: it is ignored, and the default list is used, unless `languages` is set in the configuration of the plugin.
 
+### Display options
+
+These options change what the Graph Explorer workspace displays.
+An option that is not set keeps the default of Graph Explorer.
+
+| Option                    | Default | Effect                                                                       |
+| ------------------------- | ------- | ---------------------------------------------------------------------------- |
+| `hidePanels`              | `false` | Hide the side panels: the class tree, the instances and the connections      |
+| `hideToolbar`             | `false` | Hide the toolbar, with its buttons and the selection of the label language   |
+| `hideScrollBars`          | `false` | Hide the scroll bars of the diagram                                          |
+| `hideHalo`                | `false` | Hide the halo around the selected element, with its navigation buttons       |
+| `hideNavigator`           | `false` | Hide the navigator, the small map of the diagram                             |
+| `collapseNavigator`       | `false` | Show the navigator collapsed                                                 |
+| `hideTutorial`            | `true`  | Hide the tutorial                                                            |
+| `leftPanelInitiallyOpen`  | `true`  | Open the left panel when the page loads                                      |
+| `rightPanelInitiallyOpen` | `false` | Open the right panel when the page loads                                     |
+
+The values are booleans; `true` and `false` are also accepted as strings, as given by `env:` values.
+Trifid rejects any other value at startup.
+
+```yaml
+config:
+  endpointUrl: https://example.com/query
+  hidePanels: true
+  hideNavigator: true
+```
+
 ### Settings presets
 
 Graph Explorer ships several presets that tune the SPARQL queries the data
