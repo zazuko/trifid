@@ -27,7 +27,7 @@ import { closeConnectionsWhenClosing } from './lib/shutdown.ts';
 import pluginsAssembler from './lib/plugins/assembler.ts';
 import applyPlugins from './lib/plugins/apply.ts';
 import templateEngine from './lib/templateEngine.ts';
-import { errorsHandler, notFoundHandler } from './lib/handlers/index.ts';
+import { errorsHandler, isResponseDone, notFoundHandler } from './lib/handlers/index.ts';
 
 import type {
   ConfigRecord,
@@ -238,8 +238,14 @@ const trifid = async (
   // compression) and waits for the raw response to be fully written before
   // resolving.  This lets async plugin handlers return safely without
   // wrapThenable racing and sending a second, empty response.
+  // It resolves at once when the response is already sent, or when the client
+  // is gone: `finish` and `close` will not be emitted anymore.
   const notFound = (_request: FastifyRequest, reply: FastifyReply): Promise<void> =>
     new Promise<void>((resolve) => {
+      if (isResponseDone(reply)) {
+        resolve();
+        return;
+      }
       const onDone = () => {
         reply.raw.off('finish', onDone);
         reply.raw.off('close', onDone);

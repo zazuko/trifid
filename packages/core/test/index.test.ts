@@ -114,6 +114,44 @@ describe('trifid instance', () => {
     });
   });
 
+  describe('not found, once the client is gone', () => {
+    it('should resolve the `notFound` promise', async () => {
+      let state = 'not called';
+      const { promise: done, resolve } = Promise.withResolvers<void>();
+      const plugin: TrifidPlugin = async ({ notFound }) => ({
+        routeHandler: async () => async (request, reply) => {
+          // Wait until the client is gone
+          await new Promise((resolveClose) => {
+            if (reply.raw.destroyed) {
+              resolveClose(undefined);
+            } else {
+              reply.raw.once('close', resolveClose);
+            }
+          });
+          state = 'pending';
+          await Promise.race([
+            notFound(request, reply).then(() => {
+              state = 'resolved';
+            }),
+            new Promise((resolveTimeout) => setTimeout(resolveTimeout, 2000)),
+          ]);
+          resolve();
+        },
+      });
+      await using instance = await startTestInstance({
+        gone: { module: plugin, paths: ['/gone'], methods: ['GET'] },
+      });
+
+      const controller = new AbortController();
+      const response = instance.fetch('/gone', { signal: controller.signal });
+      setTimeout(() => controller.abort(), 100);
+      await response.catch(() => {});
+      await done;
+
+      strictEqual(state, 'resolved');
+    });
+  });
+
   describe('request bodies', () => {
     it('should read an `application/sparql-query` body as a string', async () => {
       await using instance = await start();

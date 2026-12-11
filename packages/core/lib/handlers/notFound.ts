@@ -7,6 +7,16 @@ import type { RenderFunction } from '../../types/index.ts';
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
 
+/**
+ * Tell whether a response is already sent, or can no longer be: its raw
+ * response then emits neither `finish` nor `close` anymore.
+ *
+ * @param reply The reply.
+ * @returns Whether the response is done.
+ */
+export const isResponseDone = (reply: FastifyReply): boolean =>
+  reply.sent || reply.raw.writableFinished || reply.raw.destroyed;
+
 /*
  * Using the factory pattern to create the handler,
  * so that it can have access to the `render` function.
@@ -27,6 +37,11 @@ const factory = async ({ render }: { render: RenderFunction }) => {
    */
   const handler = (request: FastifyRequest, reply: FastifyReply): Promise<void> =>
     new Promise<void>((resolve, reject) => {
+      // The client is gone, or the response was sent meanwhile: nothing to send
+      if (isResponseDone(reply)) {
+        resolve();
+        return;
+      }
       const onDone = () => {
         reply.raw.off('finish', onDone);
         reply.raw.off('close', onDone);
