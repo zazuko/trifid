@@ -132,6 +132,7 @@ Values set in the file itself override the values from the files it extends.
 When several files are listed, a later file overrides an earlier one.
 
 The `globals`, `server` and `template` blocks are merged deeply, so the file only needs to set the values it changes.
+Lists are values as a whole: a list replaces the list of the extended files, instead of being merged with it.
 Plugins are merged by name instead: a plugin entry replaces the entry with the same name as a whole.
 To change a single option of a plugin, repeat the whole entry, including `module`:
 
@@ -177,7 +178,7 @@ Values set in `server.options` override them.
 ### Globals
 
 The `globals` block holds values shared by all plugins.
-It is merged deeply into the `config` of every plugin; values set in the `config` of a plugin take precedence.
+It is merged deeply into the `config` of every plugin; values set in the `config` of a plugin take precedence, and a list replaces the global one.
 
 ```yaml
 globals:
@@ -226,6 +227,8 @@ It also accepts an `operation` option, with the same values, to send one query d
 ```js
 const response = await query(constructQuery, { operation: 'postUrlencoded' });
 ```
+
+`globals.languages` configures the languages of the instance, see [Language selection](#language-selection).
 
 ### Plugins
 
@@ -431,12 +434,37 @@ const content = await render(request, template, {
 
 ## Language selection
 
-Trifid keeps track of the language chosen by the user.
-Adding the `lang` query parameter with `en`, `fr`, `de` or `it` to any URL (for example `?lang=fr`) selects that language.
-The choice is stored in an `i18n` cookie and used for the next requests.
-The default language is `en`.
+Trifid selects a language for each request, among the languages of the instance:
 
-Plugins such as the entity renderer use the selected language, and templates can read it as `session.currentLanguage`.
+1. the `lang` query parameter, added to any URL (for example `?lang=fr`); the choice is stored in an `i18n` cookie for 30 days;
+2. otherwise, the language stored in the `i18n` cookie;
+3. otherwise, the language of the browser: the best supported language of the `Accept-Language` header, where `fr-CH` matches `fr`;
+4. otherwise, the default language.
+
+The languages are set with `globals.languages`:
+
+```yaml
+globals:
+  languages:
+    default: en
+    supported:
+      - en
+      - fr
+      - de
+      - it
+```
+
+| Option      | Default                  | Description                                                               |
+| ----------- | ------------------------ | ------------------------------------------------------------------------- |
+| `supported` | `[en, fr, de, it]`       | The languages that can be selected; any other language is ignored         |
+| `default`   | the first of `supported` | The language of the requests that ask for none of the supported languages |
+
+The languages are matched whatever their case.
+As the pages can depend on the `Accept-Language` header, the HTML responses have a `Vary: Accept-Language` header, so that a cache keeps a page for each language.
+
+Plugins such as the entity renderer and the i18n plugin use the selected language.
+Templates can read it as `session.currentLanguage`, and plugins with `request.session.get('currentLanguage')`.
+The session also gives `defaultLanguage`, `supportedLanguages`, and `languageSource`, which says where the language comes from: `query`, `cookie`, `header` or `default`.
 
 ## Production Best Practices
 

@@ -114,7 +114,7 @@ Each directory can contain multiple files:
 - the same for any other languages…
 - `default.md`: The default content in case the language used by the user is not available as a dedicated file
 
-The language used is the current language of the session (`currentLanguage`, that Trifid sets from the `lang` query parameter or the `i18n` cookie), then the default language of the session (`defaultLanguage`), then `en`.
+The language used is the current language of the session (`currentLanguage`), that Trifid selects from the `lang` query parameter, the `i18n` cookie, the `Accept-Language` header of the browser, or the default language; see [Language selection](https://github.com/zazuko/trifid#language-selection).
 
 If the `default.md` file is not present, the content will be empty in case the language used by the user is not available as a dedicated file.
 A good practice is to always have a `default.md` file.
