@@ -1,4 +1,4 @@
-import { resolve, join } from 'node:path';
+import path from 'node:path';
 
 /**
  * Register a resolver.
@@ -25,13 +25,24 @@ export const registerResolver = (
   return callback(split.join(':'));
 };
 
-export const pathResolver = (base: string, path: string): string => {
-  const resolvedPath = resolve(path);
-  if (resolvedPath === path) {
-    return path;
+/**
+ * Resolve a path against a base, unless it is absolute.
+ *
+ * @param base Base path to resolve from.
+ * @param value Path to resolve.
+ * @param paths The path functions to use, those of the platform by default.
+ * @returns The path.
+ */
+export const pathResolver = (
+  base: string,
+  value: string,
+  paths: Pick<typeof path, 'isAbsolute' | 'join'> = path,
+): string => {
+  if (paths.isAbsolute(value)) {
+    return value;
   }
 
-  return join(base, path);
+  return paths.join(base, value);
 };
 
 /**

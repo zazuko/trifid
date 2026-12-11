@@ -62,9 +62,9 @@ const createPlugin = async (
   const template = typeof config.template === 'string' ? config.template : defaults.template;
 
   // Serve static files from SPEX dist folder
-  const distPath = dirname(resolve('@zazuko/spex', import.meta.url));
+  const distPath = dirname(fileURLToPath(resolve('@zazuko/spex', import.meta.url)));
   server.register(fastifyStatic, {
-    root: distPath.replace(/^file:\/\//, ''),
+    root: distPath,
     prefix: joinSubpath(subpath, '/spex/static/'),
     decorateReply: false,
     // The bundle is a `.cjs` file, which would be served as `application/node`:

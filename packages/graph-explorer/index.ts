@@ -40,9 +40,9 @@ const factory: TrifidPlugin = async (trifid) => {
     typeof template === 'string' && template ? template : `${currentDir}/views/graph-explorer.hbs`;
 
   // Serve static files for graph-explorer
-  const distPath = resolve('graph-explorer/dist', import.meta.url);
+  const distPath = fileURLToPath(resolve('graph-explorer/dist', import.meta.url));
   server.register(fastifyStatic, {
-    root: distPath.replace(/^file:\/\//, ''),
+    root: distPath,
     prefix: joinSubpath(subpath, '/graph-explorer/assets/'),
     decorateReply: false,
   });

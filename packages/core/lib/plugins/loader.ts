@@ -1,4 +1,4 @@
-import { resolve } from 'node:path';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import cloneDeep from 'lodash/cloneDeep.js';
 import { moduleResolve } from 'import-meta-resolve';
@@ -37,10 +37,24 @@ const conditions = ((): Set<string> => {
   return result;
 })();
 
+/**
+ * Tell whether a configured module is a local path, rather than a package
+ * name or a URL: a relative path (`./plugin.js`), or an absolute one, which
+ * also starts with a drive letter on Windows (`C:\plugins\plugin.js`).
+ *
+ * @param modulePath The configured module.
+ * @param paths The path functions to use, those of the platform by default.
+ * @returns Whether it is a local path.
+ */
+export const isLocalModulePath = (
+  modulePath: string,
+  paths: Pick<typeof path, 'isAbsolute'> = path,
+): boolean => modulePath.startsWith('.') || paths.isAbsolute(modulePath);
+
 const resolveModulePath = (modulePath: string): string => {
   // Local paths are resolved against the current working directory.
-  if (['.', '/'].includes(modulePath.slice(0, 1))) {
-    return pathToFileURL(resolve(modulePath)).href;
+  if (isLocalModulePath(modulePath)) {
+    return pathToFileURL(path.resolve(modulePath)).href;
   }
 
   // Prefer Node's own resolution, relative to this module: it honours the

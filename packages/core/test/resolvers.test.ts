@@ -1,5 +1,6 @@
 import { describe, it } from 'node:test';
 import { equal } from 'node:assert';
+import path from 'node:path';
 
 import {
   cwdCallback,
@@ -8,6 +9,7 @@ import {
   envResolver,
   fileCallback,
   fileResolver,
+  pathResolver,
 } from '../lib/resolvers.ts';
 
 describe('resolvers', () => {
@@ -139,5 +141,24 @@ describe('resolvers', () => {
     equal(fileResolver('file:./a/.././test.js', '/path/test'), '/path/test/test.js');
     equal(fileResolver('file:/test.js', '/path/test'), '/test.js');
     equal(fileResolver('file:/a/b/c/test.js', '/path/test'), '/a/b/c/test.js');
+  });
+});
+
+describe('pathResolver', () => {
+  it('should join a relative path to the base', () => {
+    equal(pathResolver('/base', 'a/b'), path.join('/base', 'a/b'));
+    equal(pathResolver('/base', './a/../b'), path.join('/base', 'b'));
+  });
+
+  it('should keep an absolute path as it is, even when it is not normalized', () => {
+    equal(pathResolver('/base', '/a/b/', path.posix), '/a/b/');
+    equal(pathResolver('/base', '/a/../b', path.posix), '/a/../b');
+  });
+
+  it('should keep Windows absolute paths as they are', () => {
+    equal(pathResolver('C:\\base', 'C:\\a\\b', path.win32), 'C:\\a\\b');
+    equal(pathResolver('C:\\base', 'C:/a/b', path.win32), 'C:/a/b');
+    equal(pathResolver('C:\\base', '\\\\server\\share\\a', path.win32), '\\\\server\\share\\a');
+    equal(pathResolver('C:\\base', 'a\\b', path.win32), 'C:\\base\\a\\b');
   });
 });
