@@ -57,7 +57,7 @@
     "esbuild": "^0.28.2",
     "fastify": "^5.12.8",
     "leaflet": "^1.9.4",
-    "rimraf": "^6.1.4",
+    "rimraf": "^6.1.5",
     "typescript": "^7.0.2"
   },
   "publishConfig": {
