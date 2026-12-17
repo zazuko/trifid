@@ -47,7 +47,7 @@
     "@types/node": "^26.6.12",
     "@types/sparql-http-client": "^3.1.0",
     "c8": "^12.0.0",
-    "fastify": "^5.12.8",
+    "fastify": "^5.12.10",
     "rimraf": "^6.1.5",
     "trifid-handler-fetch": "workspace:^",
     "typescript": "^7.0.2"
