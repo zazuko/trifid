@@ -58,7 +58,7 @@
     "fastify": "^5.12.10",
     "leaflet": "^1.9.4",
     "rimraf": "^6.1.5",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "publishConfig": {
     "access": "public",
