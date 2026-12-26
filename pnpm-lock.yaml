@@ -230,8 +230,8 @@ importers:
         specifier: workspace:^
         version: link:../core
       xmlbuilder2:
-        specifier: ^5.1.3
-        version: 5.1.3
+        specifier: ^5.1.4
+        version: 5.1.4
     devDependencies:
       '@rdfjs/types':
         specifier: ^2.0.1
@@ -4196,8 +4196,8 @@ packages:
     resolution: {integrity: sha512-T4rieHaC1EXcES0Kxxj4JWgaUQHDk+qwHcYOCFHfiwKz7tOVPLq7Hjq9dM1WCMhylqMEfP7hMcOIChvotiZegA==}
     engines: {node: '>=4.0.0'}
 
-  xmlbuilder2@5.1.3:
-    resolution: {integrity: sha512-i5FECRa62p5J79xh7VsCOxGbcK+4Az+O8SBpyXihXIv5vt7bU7qjjKzz/R8T2UygT8kluPwftf2B/GNWAazoNA==}
+  xmlbuilder2@5.1.4:
+    resolution: {integrity: sha512-hq3wb8la1ZzZT4ZTSDDPBKChAYHFIaSVbj14DtDN8Bh68S6ZrZcvAByV+3FJgoZoVg4qLDOp/r9vKA3sNEmigQ==}
     engines: {node: '>=22.0'}
 
   xmlbuilder@11.0.1:
@@ -8301,7 +8301,7 @@ snapshots:
       sax: 1.6.1
       xmlbuilder: 11.0.1
 
-  xmlbuilder2@5.1.3:
+  xmlbuilder2@5.1.4:
     dependencies:
       '@oozcitak/dom': 5.2.1
       '@oozcitak/infra': 4.0.0
