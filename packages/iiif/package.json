@@ -50,7 +50,7 @@
     "fastify": "^5.12.10",
     "rimraf": "^6.1.5",
     "trifid-handler-fetch": "workspace:^",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "publishConfig": {
     "access": "public",
