@@ -78,7 +78,7 @@
     "@opentelemetry/semantic-conventions": "^1.45.0",
     "@rdfjs-elements/formats-pretty": "^0.6.9",
     "@types/sparql-http-client": "^3.1.0",
-    "ajv": "^8.20.0",
+    "ajv": "^8.21.0",
     "commander": "^15.1.0",
     "fastify": "^5.12.10",
     "handlebars": "^4.7.10",
