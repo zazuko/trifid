@@ -35,7 +35,7 @@
     "@lit-labs/ssr": "^4.1.0",
     "@opentelemetry/api": "^1.10.0",
     "@rdfjs/formats-common": "^3.1.0",
-    "@rdfjs/to-ntriples": "^3.0.1",
+    "@rdfjs/to-ntriples": "^3.0.2",
     "@zazuko/env": "^3.0.6",
     "@zazuko/prefixes": "^3.0.1",
     "@zazuko/rdf-entity-webcomponent": "^0.8.2",

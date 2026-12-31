@@ -394,8 +394,8 @@ importers:
         specifier: ^3.1.0
         version: 3.1.0
       '@rdfjs/to-ntriples':
-        specifier: ^3.0.1
-        version: 3.0.1
+        specifier: ^3.0.2
+        version: 3.0.2
       '@zazuko/env':
         specifier: ^3.0.6
         version: 3.0.6(@rdfjs/types@2.0.1)(@tpluscode/rdf-ns-builders@7.0.0)(@types/clownface@2.0.10)(@types/rdf-dataset-ext@1.0.8)(@types/rdfjs__data-model@2.0.9)(@types/rdfjs__dataset@2.0.7)(@types/rdfjs__environment@1.0.0)(@types/rdfjs__formats@4.0.1)(@types/rdfjs__namespace@2.0.10)(@types/rdfjs__term-map@2.0.10)(@types/rdfjs__term-set@2.0.9)(@types/rdfjs__traverser@0.1.5)(@zazuko/prefixes@3.0.1)
@@ -2057,8 +2057,8 @@ packages:
   '@rdfjs/term-set@2.0.3':
     resolution: {integrity: sha512-DyXrKWEx+mtAFUZVU7bc3Va6/KZ8PsIp0RVdyWT9jfDgI/HCvNisZaBtAcm+SYTC45o+7WLkbudkk1bfaKVB0A==}
 
-  '@rdfjs/to-ntriples@3.0.1':
-    resolution: {integrity: sha512-gjoPAvh4j7AbGMjcDn/8R4cW+d/FPtbfbMM0uQXkyfBFtNUW2iVgrqsgJ65roLc54Y9A2TTFaeeTGSvY9a0HCQ==}
+  '@rdfjs/to-ntriples@3.0.2':
+    resolution: {integrity: sha512-atmyz11aqRE95CTObbNgX2A2TPEOS40lmBVVGLrnDrEzQtDz3YnAshBkhZnYgslSFQ+8l5n7W2n0gTapG+FMsA==}
 
   '@rdfjs/traverser@0.1.4':
     resolution: {integrity: sha512-53QYlxiQIxH8k4jutjet1EjdZfyKCDSsfqnj2YejAJ1X8mLDMSOsneMM5savBwBR0ROfAhKVtZVb+pego+JLiw==}
@@ -5644,7 +5644,7 @@ snapshots:
   '@rdfjs/serializer-ntriples@2.0.1':
     dependencies:
       '@rdfjs/sink': 2.0.1
-      '@rdfjs/to-ntriples': 3.0.1
+      '@rdfjs/to-ntriples': 3.0.2
       duplex-to: 2.0.0
       readable-stream: 4.8.0
 
@@ -5655,7 +5655,7 @@ snapshots:
       '@rdfjs/prefix-map': 0.1.2
       '@rdfjs/sink': 2.0.1
       '@rdfjs/term-map': 2.0.2
-      '@rdfjs/to-ntriples': 3.0.1
+      '@rdfjs/to-ntriples': 3.0.2
       '@rdfjs/tree': 0.2.1
       readable-stream: 4.8.0
       stream-chunks: 1.0.0
@@ -5666,17 +5666,17 @@ snapshots:
 
   '@rdfjs/term-map@2.0.2':
     dependencies:
-      '@rdfjs/to-ntriples': 3.0.1
+      '@rdfjs/to-ntriples': 3.0.2
 
   '@rdfjs/term-set@2.0.3':
     dependencies:
-      '@rdfjs/to-ntriples': 3.0.1
+      '@rdfjs/to-ntriples': 3.0.2
 
-  '@rdfjs/to-ntriples@3.0.1': {}
+  '@rdfjs/to-ntriples@3.0.2': {}
 
   '@rdfjs/traverser@0.1.4':
     dependencies:
-      '@rdfjs/to-ntriples': 3.0.1
+      '@rdfjs/to-ntriples': 3.0.2
 
   '@rdfjs/tree@0.2.1':
     dependencies:
@@ -8033,7 +8033,7 @@ snapshots:
       '@rdfjs/dataset': 2.0.3
       '@rdfjs/environment': 1.0.0
       '@rdfjs/parser-n3': 2.2.0
-      '@rdfjs/to-ntriples': 3.0.1
+      '@rdfjs/to-ntriples': 3.0.2
       duplex-to: 2.0.0
       nodeify-fetch: 3.1.0
       rdf-transform-triple-to-quad: 2.0.1
